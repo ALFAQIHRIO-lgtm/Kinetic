@@ -22,4 +22,5 @@ android {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.14.2")
+    implementation("androidx.webkit:webkit:1.12.1")
 }
