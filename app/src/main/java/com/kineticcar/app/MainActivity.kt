@@ -83,8 +83,12 @@ class MainActivity : Activity() {
             setOnClickListener {
                 // Stop any previous transport before refreshing the paired-device list.
                 connectionManager.disconnect()
+                session.reset()
+                selectedDevice = null
                 if (requiresBluetoothPermission()) {
+                    session.moveTo(DiagnosticSessionState.PERMISSION_REQUIRED)
                     status.text = "إذن Bluetooth مطلوب لعرض الأجهزة."
+                    updateSessionState()
                     requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), REQUEST_BLUETOOTH)
                 } else {
                     session.reset()
