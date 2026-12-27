@@ -1,7 +1,6 @@
 package com.kineticcar.app
 
 import java.net.URI
-import java.util.Locale
 
 /**
  * Explicit URL policy for the privileged WebView.
