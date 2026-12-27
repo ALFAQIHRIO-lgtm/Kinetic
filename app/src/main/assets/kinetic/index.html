@@ -913,16 +913,15 @@ main.home-layout>.topbar .brand-sub{font-size:10px}
 .kc-home-vehicle-thumb img{width:100%;height:100%;object-fit:contain}
 .kc-home-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:20px;border:1px solid #b8d7f044;border-radius:22px;background:linear-gradient(120deg,#263d59,#14263c);text-align:center;color:#fff}
 .kc-home-empty-icon{font-size:32px}.kc-home-empty small{font-size:12px;color:#c2d3e3}
-.kc-home-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 3px 0}
-.kc-home-section-head b{font-size:16px;color:#f1f6ff}.kc-home-section-head span{font-size:10px;color:#91a9c0}
-.kc-home-actions{display:flex;flex-direction:column;gap:9px}
-.kc-home-action{width:100%;min-height:76px;display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid #b6d4ef32;border-radius:21px;background:linear-gradient(105deg,#263c57,#14273e);color:#f5f8ff;text-align:start;box-shadow:0 8px 20px #0003}
-.kc-home-action.is-featured{border-color:#67b9e16e;background:linear-gradient(105deg,#315575,#172e49);box-shadow:0 9px 24px #0004}
-.kc-home-action-number{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:50%;background:#0b1b2e;color:#e5f1ff;font:900 16px var(--brand);border:1px solid #ffffff20}
+.kc-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:2px;margin-bottom:10px}
+.kc-home-action{width:100%;min-width:0;min-height:70px;display:flex;align-items:center;gap:7px;padding:8px;border:1px solid #b6d4ef32;border-radius:17px;background:linear-gradient(105deg,#263c57,#14273e);color:#f5f8ff;text-align:start;box-shadow:0 6px 15px #0003}
+.kc-home-action.is-featured{border-color:#67b9e16e;background:linear-gradient(105deg,#315575,#172e49);box-shadow:0 7px 18px #0004}
+.kc-home-action-number{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:#0b1b2e;color:#e5f1ff;font:900 13px var(--brand);border:1px solid #ffffff20}
 .kc-home-action-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
-.kc-home-action-copy b{font-size:14px;line-height:1.2}
-.kc-home-action-copy small{font-size:10px;color:#b5c7da}
-.kc-home-action-icon{width:48px;height:48px;flex:none;border-radius:17px;background:linear-gradient(145deg,#f3f7fd,#c8d7e9);display:grid;place-items:center;font-size:23px;color:#15283e}
+.kc-home-action-copy b{font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+.kc-home-action-copy small{font-size:9px;line-height:1.3;color:#b5c7da}
+.kc-home-action-icon{width:36px;height:36px;flex:none;border-radius:12px;background:linear-gradient(145deg,#f3f7fd,#c8d7e9);display:grid;place-items:center;font-size:19px;color:#15283e}
+.kc-home-chevron{display:none}
 .kc-home-utilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .kc-home-utilities .menu-tile{min-width:0;min-height:72px;flex-direction:row;align-items:center;justify-content:flex-start;padding:10px;border-radius:18px;background:linear-gradient(120deg,#263d58,#15283f);border-color:#b7d4ed30}
 .kc-home-utilities .menu-tile .m-ico{width:34px;height:34px;flex:none;background:#ffffff14;border:0}
@@ -2330,10 +2329,7 @@ function home() {
     add.onclick = () => editVehicle();
   }
 
-  // Primary actions — OBD2 is deliberately a first-level dashboard destination.
-  const sectionHead = el('div', null, app, 'kc-home-section-head');
-  el('b', L('الوصول السريع', 'Quick access'), sectionHead);
-  el('span', L('إدارة سيارتك بلمسة واحدة', 'Your garage, one tap away'), sectionHead);
+  // Primary actions — compact two-column dashboard grid; OBD2 remains first-level.
   const actions = el('section', null, app, 'kc-home-actions');
   const actionRows = [
     {n:'01',icon:'🔌',title:L('تشخيص OBD2','OBD2 Diagnostics'),sub:L('اتصال بالقارئ وقراءة أعطال المحرك','Connect adapter and read engine faults'),fn:openObd2FromHome,hot:true},
