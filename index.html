@@ -4107,6 +4107,7 @@ function plans() {
   if (isPro()) addMenuRow(list, { icon: '✅', title: L('النسخة الكاملة مفعّلة', 'Full version active'), sub: L('دفعة واحدة، بدون تجديد', 'One-time purchase, no renewal'), onclick: home });
   else addMenuRow(list, { icon: '⭐', title: L('ميزات Pro', 'Pro features'), sub: L('الاشتراكات والدفع غير متاحة في هذه النسخة التجريبية.', 'Subscriptions and payments are unavailable in this beta build.'), onclick: () => toast(L('لم يتم تفعيل أي اشتراك أو دفع.', 'No subscription or payment was activated.')) });
 }
+const baseHome = home; // Preserve the original home renderer before adding the vault gate.
 home = () => {
   if (!kcVaultReady || !kcVault.unlocked) return kcVaultGate();
   logged = true;
