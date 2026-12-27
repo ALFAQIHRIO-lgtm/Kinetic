@@ -5,7 +5,7 @@
 **Android preview version:** 5.7.1-android-preview  
 **Repository:** `ALFAQIHRIO-lgtm/Kinetic`  
 **Implementation branch:** `test/connection-attempt-lifecycle`  
-**Last verified CI commit:** `533c0b728c242c3322ab0782fcaeaf41923322ac`
+**Last verified CI commit:** `b9e651c09285c45c3456e9e65103559e2e9b67c8`
 
 ## 1. Purpose and scope
 
@@ -100,8 +100,8 @@ The workflow uses JDK 17 and Android SDK 35 and runs:
 
 ### Latest verified run
 
-- Run: [Android build #52](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52187563912)
-- Commit: `533c0b728c242c3322ab0782fcaeaf41923322ac`
+- Run: [Android build #55](https://github.com/ALFAQIHR-lgtm/Kinetic/actions/runs/52187893807)
+- Commit: `b9e651c09285c45c3456e9e65103559e2e9b67c8`
 - Result: **success**
 - Verified steps: diagnostic session JVM unit tests, debug APK assembly and artifact upload.
 - Artifact: `KineticCar-debug-apk` (approximately 1.31 MB).
@@ -203,3 +203,8 @@ The app-owned page is loaded through `WebViewAssetLoader`. `KineticWebViewPolicy
 ## 13. Android OBD2 BLE runtime guard
 
 The packaged Android page checks for `navigator.bluetooth.requestDevice` at runtime. The generic BLE connect control is disabled when Web Bluetooth is unavailable, and connection attempts fail closed with an explanatory message. XTOOL A30M remains explicitly unavailable from the web page; no native Bluetooth or diagnostic-command method is exposed through `KineticNative`. This is a capability guard, not proof that Web Bluetooth is supported by every Android WebView version.
+
+
+## 14. OBD2 screen ↔ native bridge status display
+
+The packaged OBD2 screen now consumes the read-only `KineticNative` bridge to display native session state and capability flags. It does not expose or enable native Bluetooth transport or diagnostic commands. The change is committed as `fcaf62e32eb4d7db592c86f5aa71e65226a329ca`; automated CI verification for this latest UI integration is pending. The latest fully verified build before this UI integration is #55, which passed JVM tests, APK assembly and artifact upload on commit `b9e651c09285c45c3456e9e65103559e2e9b67c8`.
