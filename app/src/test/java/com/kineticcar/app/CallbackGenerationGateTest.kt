@@ -1,11 +1,56 @@
 package com.kineticcar.app
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CallbackGenerationGateTest {
-    @Test fun disconnectInvalidatesQueuedSuccess() { val gate = CallbackGenerationGate(); val token = gate.advance(); gate.advance(); assertFalse(gate.isCurrent(token)) }
-    @Test fun newAttemptInvalidatesOldFailure() { val gate = CallbackGenerationGate(); val old = gate.advance(); val current = gate.advance(); assertFalse(gate.isCurrent(old)); assertTrue(gate.isCurrent(current)) }
-    @Test fun timeoutFailureRemainsCurrentUntilNextAttempt() { val gate = CallbackGenerationGate(); val timedOut = gate.advance(); assertTrue(gate.isCurrent(timedOut)); gate.advance(); assertFalse(gate.isCurrent(timedOut)) }
-    @Test fun disconnectInvalidatesAllQueuedCallbacks() { val gate = CallbackGenerationGate(); val attempt = gate.advance(); assertTrue(gate.isCurrent(attempt)); gate.advance(); assertFalse(gate.isCurrent(attempt)) }
+    @Test
+    fun disconnectInvalidatesQueuedSuccessCallback() {
+        val gate = CallbackGenerationGate()
+        val attempt = gate.advance()
+        gate.advance()
+        var delivered = false
+
+        assertFalse(gate.runIfCurrent(attempt) { delivered = true })
+        assertFalse(delivered)
+    }
+
+    @Test
+    fun newerAttemptInvalidatesOlderFailureCallback() {
+        val gate = CallbackGenerationGate()
+        val oldAttempt = gate.advance()
+        val newAttempt = gate.advance()
+        var delivered = false
+
+        assertFalse(gate.runIfCurrent(oldAttempt) { delivered = true })
+        assertTrue(gate.runIfCurrent(newAttempt) { delivered = true })
+        assertTrue(delivered)
+    }
+
+    @Test
+    fun timeoutFailureRemainsDeliverableUntilAnotherAttemptStarts() {
+        val gate = CallbackGenerationGate()
+        val timedOutAttempt = gate.advance()
+        var deliveries = 0
+
+        assertTrue(gate.runIfCurrent(timedOutAttempt) { deliveries++ })
+        assertEquals(1, deliveries)
+
+        gate.advance()
+        assertFalse(gate.runIfCurrent(timedOutAttempt) { deliveries++ })
+        assertEquals(1, deliveries)
+    }
+
+    @Test
+    fun callbackCanReenterGateToStartANewGeneration() {
+        val gate = CallbackGenerationGate()
+        val attempt = gate.advance()
+        var nextGeneration = 0L
+
+        assertTrue(gate.runIfCurrent(attempt) { nextGeneration = gate.advance() })
+        assertTrue(gate.isCurrent(nextGeneration))
+        assertFalse(gate.isCurrent(attempt))
+    }
 }
