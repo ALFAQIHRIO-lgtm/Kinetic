@@ -104,6 +104,39 @@ class DiagnosticConnectionManagerTest {
     }
 
     @Test
+    fun startingNewAttemptCancelsOldAttemptAndOnlyNewAttemptCanConnect() {
+        val oldTransport = FakeTransport(blockUntilClosed = true)
+        val newTransport = FakeTransport()
+        val transports = java.util.concurrent.ConcurrentLinkedQueue(
+            listOf(oldTransport, newTransport)
+        )
+        val manager = DiagnosticConnectionManager(
+            transportFactory = { transports.remove() },
+            callbackDispatcher = { callback -> callback() },
+            worker = Executors.newSingleThreadExecutor(),
+            scheduler = Executors.newSingleThreadScheduledExecutor()
+        )
+        val oldListener = RecordingListener()
+        val newListener = RecordingListener()
+        try {
+            manager.connect(bluetoothDevice, UUID.randomUUID(), timeoutMs = 5_000, listener = oldListener)
+            assertTrue(oldTransport.connectStarted.await(2, TimeUnit.SECONDS))
+
+            manager.connect(bluetoothDevice, UUID.randomUUID(), listener = newListener)
+
+            assertTrue(waitUntil { newListener.connected.get() == 1 })
+            assertFalse(manager.isConnected.not())
+            assertEquals(0, oldListener.connected.get())
+            assertTrue(oldListener.failures.isEmpty())
+            assertEquals(1, newListener.connecting.get())
+            assertTrue(newListener.failures.isEmpty())
+            assertTrue(oldTransport.closeCount.get() > 0)
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun timeoutClosesTransportAndReportsFailureOnce() {
         val transport = FakeTransport(blockUntilClosed = true)
         val manager = manager(transport)
