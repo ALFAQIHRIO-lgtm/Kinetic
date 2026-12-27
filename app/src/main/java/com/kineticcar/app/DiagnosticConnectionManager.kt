@@ -14,8 +14,9 @@ import java.util.concurrent.TimeUnit
 /** One explicit RFCOMM attempt; UUID must be verified for the exact adapter profile. */
 class DiagnosticConnectionManager(
     private val transportFactory: () -> DiagnosticTransport = { AndroidBluetoothClassicTransport() },
-    private val callbackHandler: Handler = Handler(Looper.getMainLooper()),
-    private val callbackDispatcher: ((() -> Unit) -> Unit) = { callback -> callbackHandler.post(callback) },
+    private val callbackDispatcher: ((() -> Unit) -> Unit) = { callback ->
+        Handler(Looper.getMainLooper()).post(callback)
+    },
     private val worker: ExecutorService = Executors.newSingleThreadExecutor(),
     private val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
 ) : Closeable {
