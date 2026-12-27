@@ -154,6 +154,39 @@ class DiagnosticConnectionManagerTest {
     }
 
     @Test
+    fun closingManagerSuppressesAlreadyQueuedCallbacksAndRejectsNewAttempts() {
+        val transport = FakeTransport()
+        val queuedCallbacks = java.util.Collections.synchronizedList(mutableListOf<() -> Unit>())
+        val manager = DiagnosticConnectionManager(
+            transportFactory = { transport },
+            callbackDispatcher = { callback -> queuedCallbacks.add(callback) },
+            worker = Executors.newSingleThreadExecutor(),
+            scheduler = Executors.newSingleThreadScheduledExecutor()
+        )
+        val listener = RecordingListener()
+
+        manager.connect(bluetoothDevice, UUID.randomUUID(), listener = listener)
+        assertTrue(waitUntil { queuedCallbacks.size >= 2 })
+
+        manager.close()
+        val callbacksToRun = synchronized(queuedCallbacks) { queuedCallbacks.toList().also { queuedCallbacks.clear() } }
+        callbacksToRun.forEach { it() }
+
+        assertEquals(0, listener.connecting.get())
+        assertEquals(0, listener.connected.get())
+        assertTrue(listener.failures.isEmpty())
+        assertFalse(manager.isConnected)
+
+        var rejected = false
+        try {
+            manager.connect(bluetoothDevice, UUID.randomUUID(), listener = RecordingListener())
+        } catch (_: IllegalStateException) {
+            rejected = true
+        }
+        assertTrue("A closed manager must reject new attempts", rejected)
+    }
+
+    @Test
     fun transportFailureIsReportedAndNeverLeavesManagerConnected() {
         val transport = FakeTransport(failConnect = true)
         val manager = manager(transport)
