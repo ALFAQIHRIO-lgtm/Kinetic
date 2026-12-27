@@ -201,6 +201,68 @@ class DiagnosticConnectionManagerTest {
         }
     }
 
+
+    @Test
+    fun disconnectRacingTimeoutNeverDeliversConnectedAndKeepsTerminalCallbacksBounded() {
+        val transport = FakeTransport(blockUntilClosed = true)
+        val manager = manager(transport)
+        val listener = RecordingListener()
+        try {
+            manager.connect(bluetoothDevice, UUID.randomUUID(), timeoutMs = 1_000, listener = listener)
+            assertTrue(transport.connectStarted.await(2, TimeUnit.SECONDS))
+
+            // Deliberately issue disconnect at the timeout boundary. Either terminal
+            // path may win, but stale success must never escape and callbacks stay bounded.
+            Thread.sleep(950)
+            manager.disconnect(listener)
+
+            assertTrue(waitUntil { listener.disconnected.get() == 1 })
+            assertTrue(waitUntil { transport.closeCount.get() > 0 })
+            Thread.sleep(100)
+            assertEquals(0, listener.connected.get())
+            assertTrue("At most one timeout failure may be delivered",
+                synchronized(listener.failures) { listener.failures.size <= 1 })
+            assertFalse(manager.isConnected)
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
+    fun managerAcceptsFreshAttemptAfterPreviousAttemptTimesOut() {
+        val expiredTransport = FakeTransport(blockUntilClosed = true)
+        val replacementTransport = FakeTransport()
+        val transports = java.util.concurrent.ConcurrentLinkedQueue(
+            listOf(expiredTransport, replacementTransport)
+        )
+        val manager = DiagnosticConnectionManager(
+            transportFactory = { transports.remove() },
+            callbackDispatcher = { callback -> callback() },
+            worker = Executors.newSingleThreadExecutor(),
+            scheduler = Executors.newSingleThreadScheduledExecutor()
+        )
+        val expiredListener = RecordingListener()
+        val replacementListener = RecordingListener()
+        try {
+            manager.connect(bluetoothDevice, UUID.randomUUID(), timeoutMs = 1_000, listener = expiredListener)
+            assertTrue(expiredTransport.connectStarted.await(2, TimeUnit.SECONDS))
+            assertTrue(waitUntil {
+                synchronized(expiredListener.failures) { expiredListener.failures.size == 1 }
+            })
+            assertFalse(manager.isConnected)
+            assertTrue(expiredTransport.closeCount.get() > 0)
+
+            manager.connect(bluetoothDevice, UUID.randomUUID(), listener = replacementListener)
+            assertTrue(waitUntil { replacementListener.connected.get() == 1 })
+            assertTrue(manager.isConnected)
+            assertEquals(1, synchronized(expiredListener.failures) { expiredListener.failures.size })
+            assertEquals(0, expiredListener.connected.get())
+            assertTrue(replacementListener.failures.isEmpty())
+        } finally {
+            manager.close()
+        }
+    }
+
     private fun waitUntil(timeoutMs: Long = 3_000, condition: () -> Boolean): Boolean {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         while (System.nanoTime() < deadline) {
