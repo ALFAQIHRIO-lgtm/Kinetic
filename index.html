@@ -862,6 +862,93 @@ details.group[open] summary::after{transform:rotate(180deg)}
 .history-row{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid var(--border)}
 .history-row small{color:var(--mut);font-size:12px}
 .btn:disabled{opacity:.55;cursor:not-allowed}
+
+/* Kinetic Car — premium mobile dashboard refresh */
+main.home-layout{
+  max-width:520px;
+  padding:10px 15px calc(104px + env(safe-area-inset-bottom,0px));
+  display:flex;
+  flex-direction:column;
+  gap:13px;
+}
+main.home-layout>.topbar{order:0;margin:0 2px 0;min-height:42px}
+main.home-layout>.topbar .brand-title{font-size:20px;letter-spacing:1.1px}
+main.home-layout>.topbar .brand-sub{font-size:10px}
+.kc-home-hero{
+  position:relative;isolation:isolate;overflow:hidden;min-height:168px;
+  border:1px solid rgba(160,205,239,.20);border-radius:25px;
+  padding:22px 20px;background:
+  radial-gradient(ellipse at 78% 95%,rgba(104,151,197,.42),transparent 42%),
+  linear-gradient(125deg,#101e31 0%,#1a3450 54%,#0a1727 100%);
+  box-shadow:0 16px 36px rgba(0,0,0,.28);
+  display:flex;align-items:flex-start;justify-content:space-between;
+}
+.kc-home-hero:before{content:"";position:absolute;z-index:-1;inset:auto -8% -48% 24%;height:130px;border-radius:50%;background:linear-gradient(90deg,#3d5877,#9bb4ce55);filter:blur(2px);transform:rotate(-8deg)}
+.kc-home-hero-copy{position:relative;z-index:2;max-width:64%}
+.kc-home-wordmark{font-family:var(--brand);font-size:clamp(24px,7vw,34px);font-weight:900;letter-spacing:.6px;direction:ltr;text-align:right;color:#f4f8ff;line-height:1.08}
+.kc-home-tagline{font-size:13px;color:#c6d7e9;font-weight:700;margin-top:7px}
+.kc-home-edition{display:inline-flex;margin-top:13px;padding:5px 11px;border:1px solid #a9c7e64d;border-radius:99px;background:#ffffff13;color:#dcecff;font:800 10px var(--brand);letter-spacing:1px;direction:ltr}
+.kc-home-hero-visual{position:absolute;z-index:1;inset-inline-end:4px;bottom:3px;width:52%;height:86%;display:grid;place-items:center;pointer-events:none}
+.kc-home-hero-visual img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 13px 12px #0008)}
+.kc-home-car-symbol{font-size:clamp(76px,24vw,118px);filter:drop-shadow(0 12px 10px #0009);opacity:.95;transform:translateY(8px)}
+.kc-home-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:12px 4px;border:1px solid #b4d4f02b;border-radius:23px;background:linear-gradient(135deg,#253b55ed,#101e31f2);box-shadow:0 10px 26px #0004}
+.kc-home-stat{min-width:0;border:0;border-radius:0;background:transparent;box-shadow:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 5px}
+.kc-home-stat+.kc-home-stat{border-inline-start:1px solid #d6e5f02b}
+.kc-home-stat-icon{font-size:20px;color:#d8e7f7}
+.kc-home-stat-value{font-size:23px;line-height:1.2;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+.kc-home-stat-label{font-size:11px;color:#c4d4e4;text-align:center}
+.kc-home-backup{width:100%;display:flex;align-items:center;gap:11px;text-align:start;padding:11px 14px;border-radius:18px;border:1px solid #9dbde044;background:linear-gradient(100deg,#293f5c,#17283f);color:#f5f8ff;box-shadow:0 8px 18px #0003}
+.kc-home-backup-icon{font-size:22px}
+.kc-home-backup-copy{display:flex;flex:1;min-width:0;flex-direction:column}
+.kc-home-backup-copy b{font-size:13px}
+.kc-home-backup-copy small{font-size:11px;color:#c0d0e0}
+.kc-home-chevron{font-size:25px;color:#b8cde0;line-height:1}
+.kc-home-vehicle{width:100%;display:flex;align-items:center;gap:12px;text-align:start;padding:13px;border:1px solid #b8d7f044;border-radius:23px;background:linear-gradient(110deg,#2c4562,#13273d 75%);box-shadow:0 12px 26px #0004;color:#fff}
+.kc-home-health{width:72px;height:72px;flex:none;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at center,#1b3048 58%,transparent 60%),conic-gradient(#42d6a0 var(--health),#ffffff25 0);border:1px solid #ffffff20}
+.kc-home-health b{font-size:22px;line-height:1.1}.kc-home-health small{font-size:10px;color:#bcd0e2}
+.kc-home-vehicle-meta{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.kc-home-status{display:flex;align-items:center;gap:6px;font-size:11px;color:#7fe0b6}
+.kc-home-status i{width:8px;height:8px;border-radius:50%;background:#36d69b;box-shadow:0 0 10px #36d69b}
+.kc-home-vehicle-name{font-size:20px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kc-home-vehicle-details{font-size:11px;color:#c1d2e3;display:flex;flex-wrap:wrap;gap:5px}
+.kc-home-oil-line{font-size:11px;color:#9fb8cd}
+.kc-home-vehicle-thumb{width:76px;height:62px;flex:none;display:grid;place-items:center;border-inline-start:1px solid #ffffff25;padding-inline-start:10px;font-size:34px}
+.kc-home-vehicle-thumb img{width:100%;height:100%;object-fit:contain}
+.kc-home-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:20px;border:1px solid #b8d7f044;border-radius:22px;background:linear-gradient(120deg,#263d59,#14263c);text-align:center;color:#fff}
+.kc-home-empty-icon{font-size:32px}.kc-home-empty small{font-size:12px;color:#c2d3e3}
+.kc-home-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 3px 0}
+.kc-home-section-head b{font-size:16px;color:#f1f6ff}.kc-home-section-head span{font-size:10px;color:#91a9c0}
+.kc-home-actions{display:flex;flex-direction:column;gap:9px}
+.kc-home-action{width:100%;min-height:76px;display:flex;align-items:center;gap:11px;padding:10px 12px;border:1px solid #b6d4ef32;border-radius:21px;background:linear-gradient(105deg,#263c57,#14273e);color:#f5f8ff;text-align:start;box-shadow:0 8px 20px #0003}
+.kc-home-action.is-featured{border-color:#67b9e16e;background:linear-gradient(105deg,#315575,#172e49);box-shadow:0 9px 24px #0004}
+.kc-home-action-number{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:50%;background:#0b1b2e;color:#e5f1ff;font:900 16px var(--brand);border:1px solid #ffffff20}
+.kc-home-action-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.kc-home-action-copy b{font-size:14px;line-height:1.2}
+.kc-home-action-copy small{font-size:10px;color:#b5c7da}
+.kc-home-action-icon{width:48px;height:48px;flex:none;border-radius:17px;background:linear-gradient(145deg,#f3f7fd,#c8d7e9);display:grid;place-items:center;font-size:23px;color:#15283e}
+.kc-home-utilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.kc-home-utilities .menu-tile{min-width:0;min-height:72px;flex-direction:row;align-items:center;justify-content:flex-start;padding:10px;border-radius:18px;background:linear-gradient(120deg,#263d58,#15283f);border-color:#b7d4ed30}
+.kc-home-utilities .menu-tile .m-ico{width:34px;height:34px;flex:none;background:#ffffff14;border:0}
+.kc-home-utilities .menu-tile b{font-size:11px}.kc-home-utilities .menu-tile small{font-size:9px}
+.kc-home-bottom-nav{position:fixed;z-index:50;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,520px);padding:9px 10px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1828ed;border:1px solid #b7d4ed24;border-bottom:0;border-radius:23px 23px 0 0;box-shadow:0 -8px 30px #0006;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.kc-home-nav-item{border:0;background:transparent;box-shadow:none;color:#aebfd2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 2px}
+.kc-home-nav-icon{font-size:22px;line-height:1.1}
+.kc-home-nav-item small{font-size:10px;font-weight:700}
+.kc-home-nav-item.active{color:#66b9ff}
+.kc-home-nav-item.active .kc-home-nav-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#3d9fff,#1463bd);color:#fff;box-shadow:0 0 18px #288cf877}
+main.home-layout>.legal{order:20;margin:0;text-align:center;font-size:9px;color:#647f99;padding-bottom:4px}
+@media(min-width:760px){
+ main.home-layout{max-width:900px;padding:24px 28px 120px;gap:16px}
+ .kc-home-hero{min-height:220px;padding:30px}
+ .kc-home-hero-copy{max-width:55%}
+ .kc-home-wordmark{font-size:42px}
+ .kc-home-hero-visual{width:48%;height:95%}
+ .kc-home-car-symbol{font-size:150px}
+ .kc-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kc-home-action{min-height:90px}
+ .kc-home-bottom-nav{border-radius:22px 22px 0 0}
+}
+
 </style>
 </head>
 <body>
@@ -2121,86 +2208,122 @@ function home() {
   renderTopBar('KINETIC CAR', null, { isHome: true });
 
   const allAlerts = getAlerts();
-  const totalSpend = cars.reduce((s, v) => s + totalCost(v), 0);
+  const totalSpend = cars.reduce((sum, v) => sum + totalCost(v), 0);
+  const primary = cars[0] || null;
 
-  // KPI Cockpit
-  const kpi = el('section', null, app, 'kpi-grid');
-  const k1 = el('div', null, kpi, 'kpi-card');
-  el('b', String(cars.length), k1);
-  el('small', L('السيارات', 'Vehicles'), k1);
+  // Cinematic dashboard hero
+  const hero = el('section', null, app, 'kc-home-hero');
+  const heroCopy = el('div', null, hero, 'kc-home-hero-copy');
+  el('div', 'KINETIC CAR', heroCopy, 'kc-home-wordmark');
+  el('div', L('قيادة أذكى. تجربة أفضل.', 'Smarter driving. Better ownership.'), heroCopy, 'kc-home-tagline');
+  el('span', 'ANDROID OBD2', heroCopy, 'kc-home-edition');
+  const heroVisual = el('div', null, hero, 'kc-home-hero-visual');
+  if (primary && primary.settings && primary.settings.photo && /^data:image\\//.test(primary.settings.photo)) {
+    const img = el('img', null, heroVisual);
+    img.src = primary.settings.photo;
+    img.alt = primary.name || 'Vehicle';
+  } else {
+    el('span', '🚘', heroVisual, 'kc-home-car-symbol');
+  }
 
-  const k2 = el('div', null, kpi, 'kpi-card');
-  el('b', fmt(totalSpend), k2);
-  el('small', L('إجمالي المصاريف', 'Total spend'), k2);
-
-  const k3 = el('button', null, kpi, 'kpi-card ' + (allAlerts.length ? 'has-alert' : 'ok'));
-  k3.onclick = notices;
-  el('b', String(allAlerts.length), k3);
-  el('small', L('تنبيهات نشطة', 'Active alerts'), k3);
+  // Three live overview metrics
+  const stats = el('section', null, app, 'kc-home-stats');
+  const statItems = [
+    {icon:'🔔',value:String(allAlerts.length),label:L('تنبيهات نشطة','Active alerts'),action:notices},
+    {icon:'▦',value:fmt(totalSpend),label:L('إجمالي المصاريف','Total spend'),action:fleet},
+    {icon:'🚘',value:String(cars.length),label:L('السيارات','Vehicles'),action:pick}
+  ];
+  statItems.forEach(item => {
+    const b = el('button', null, stats, 'kc-home-stat');
+    b.type = 'button'; b.onclick = item.action;
+    el('span', item.icon, b, 'kc-home-stat-icon');
+    el('b', item.value, b, 'kc-home-stat-value');
+    el('small', item.label, b, 'kc-home-stat-label');
+  });
 
   if (backupDue()) {
-    const b = el('button', L('💾 ما خذيتش نسخة احتياطية من أسبوع — اضغط هنا', '💾 No backup in the last week — tap here'), app, 'btn ghost');
-    b.style.marginBottom = '12px';
-    b.onclick = () => backup(home);
+    const backup = el('button', null, app, 'kc-home-backup');
+    backup.type = 'button'; backup.onclick = () => backup(home);
+    el('span', '▣', backup, 'kc-home-backup-icon');
+    const tx = el('span', null, backup, 'kc-home-backup-copy');
+    el('b', L('نسختك الاحتياطية تحتاج تحديثاً', 'Your backup needs an update'), tx);
+    el('small', L('اضغط لحفظ بياناتك واستعادتها لاحقاً', 'Save your data for future recovery'), tx);
+    el('span', '›', backup, 'kc-home-chevron');
   }
 
-  // Vehicles section or empty onboarding state
-  if (!cars.length) {
-    const empty = el('section', null, app, 'card empty-state');
-    el('span', '🚘', empty, 'e-ico');
-    el('h3', L('أضف سيارتك الأولى للبدء', 'Add your first vehicle'), empty);
-    el('p', L('تابع العداد، تغيير الزيت، الوقود، الصيانة، الوثائق وفحص ما قبل السفر في مكان واحد.', 'Track odometer, oil changes, fuel, maintenance, documents and pre-trip checks in one place.'), empty);
-    const addBtn = el('button', L('＋ إضافة سيارة جديدة', '＋ Add new vehicle'), empty, 'btn primary');
-    addBtn.onclick = () => editVehicle();
+  // Featured vehicle card
+  if (primary) {
+    const v = primary, oil = oilInfo(v), score = healthScore(v);
+    const vehicle = el('button', null, app, 'kc-home-vehicle');
+    vehicle.type = 'button'; vehicle.onclick = () => carScreen(v);
+    const ring = el('div', null, vehicle, 'kc-home-health');
+    ring.style.setProperty('--health', score + '%');
+    el('b', String(score), ring);
+    el('small', '/100', ring);
+    const meta = el('div', null, vehicle, 'kc-home-vehicle-meta');
+    const status = el('span', null, meta, 'kc-home-status');
+    el('i', '', status);
+    el('span', L('السيارة النشطة', 'Active vehicle'), status);
+    el('strong', v.name || carTitle(v), meta, 'kc-home-vehicle-name');
+    const details = el('span', null, meta, 'kc-home-vehicle-details');
+    el('span', fmt(v.current) + ' ' + u(v), details);
+    if (v.model) el('span', '• ' + ltr(v.model), details);
+    const oilLine = el('span', oil.text, meta, 'kc-home-oil-line');
+    const thumb = el('div', null, vehicle, 'kc-home-vehicle-thumb');
+    if (v.settings && v.settings.photo && /^data:image\\//.test(v.settings.photo)) {
+      const img = el('img', null, thumb); img.src = v.settings.photo; img.alt = v.name || 'Vehicle';
+    } else {
+      el('span', '🚘', thumb);
+    }
   } else {
-    const listWrap = el('section', null, app, 'veh-list');
-    cars.forEach(v => {
-      const o = oilInfo(v);
-      const hp = healthScore(v);
-      const card = el('button', null, listWrap, 'veh-card');
-      card.onclick = () => carScreen(v);
-
-      const th = el('div', null, card, 'veh-thumb');
-      if (v.settings.photo && /^data:image\//.test(v.settings.photo)) {
-        const im = el('img', null, th);
-        im.src = v.settings.photo;
-        im.alt = v.name;
-      } else {
-        th.textContent = '🚗';
-      }
-
-      const meta = el('div', null, card, 'veh-meta');
-      const head = el('div', null, meta, 'veh-head');
-      el('span', v.name, head, 'veh-name');
-      el('span', `${hp}/100`, head, 'pill ' + (hp >= 80 ? 'ok' : hp >= 55 ? 'warn' : 'bad'));
-
-      const sub = el('div', null, meta, 'veh-sub');
-      el('span', `${fmt(v.current)} ${u(v)}`, sub);
-      if (v.model) el('span', '• ' + ltr(v.model), sub);
-      el('span', `• ${o.badge} ${o.text}`, sub);
-
-      const bar = el('div', null, meta, 'mini-bar');
-      const fill = el('i', null, bar);
-      fill.style.width = `${o.pct}%`;
-      fill.style.background = o.color;
-    });
+    const empty = el('section', null, app, 'kc-home-empty');
+    el('span', '🚘', empty, 'kc-home-empty-icon');
+    el('b', L('ابدأ بإضافة سيارتك', 'Start by adding your vehicle'), empty);
+    el('small', L('اجمع الصيانة والفحوصات والتقارير في مكان واحد.', 'Keep maintenance, diagnostics and reports in one place.'), empty);
+    const add = el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary');
+    add.onclick = () => editVehicle();
   }
 
-  // Main Actions Grid
-  const grid = el('section', null, app, 'menu-grid');
-  addMenuTile(grid, { icon: '＋', title: L('إضافة سيارة', 'Add vehicle'), sub: L('تسجيل مركبة جديدة', 'Register a car'), accent: 'teal', onclick: () => editVehicle() });
-  addMenuTile(grid, { icon: '🔌', title: L('تشخيص OBD2', 'OBD2 Diagnostics'), sub: L('اتصال بقارئ الأعطال وقراءة المحرك', 'Connect an adapter and scan powertrain'), accent: 'blue', onclick: () => openObd2FromHome() });
-  addMenuTile(grid, { icon: '📊', title: L('تقرير الأسطول', 'Fleet report'), sub: L('تحليل المصاريف والأداء', 'Costs & overview'), accent: 'blue', onclick: fleet });
-  addMenuTile(grid, { icon: '📅', title: L('التنبيهات والتقويم', 'Reminders'), sub: L(`تصدير للتقويم ${ltr('.ics')}`, 'Export .ics calendar'), accent: 'amber', onclick: reminders });
-  addMenuTile(grid, { icon: '💾', title: L('النسخ الاحتياطي', 'Backup'), sub: L('حفظ واستعادة البيانات', 'Export & restore'), accent: 'green', onclick: () => backup(home) });
+  // Primary actions — OBD2 is deliberately a first-level dashboard destination.
+  const sectionHead = el('div', null, app, 'kc-home-section-head');
+  el('b', L('الوصول السريع', 'Quick access'), sectionHead);
+  el('span', L('إدارة سيارتك بلمسة واحدة', 'Your garage, one tap away'), sectionHead);
+  const actions = el('section', null, app, 'kc-home-actions');
+  const actionRows = [
+    {n:'01',icon:'🔌',title:L('تشخيص OBD2','OBD2 Diagnostics'),sub:L('اتصال بالقارئ وقراءة أعطال المحرك','Connect adapter and read engine faults'),fn:openObd2FromHome,hot:true},
+    {n:'02',icon:'＋',title:L('إضافة سيارة','Add vehicle'),sub:L('تسجيل مركبة جديدة','Register a new vehicle'),fn:()=>editVehicle()},
+    {n:'03',icon:'📅',title:L('التنبيهات والتقويم','Reminders & calendar'),sub:L('مواعيد الصيانة والتنبيهات','Maintenance schedule and alerts'),fn:reminders},
+    {n:'04',icon:'📈',title:L('تقرير الأسطول','Fleet report'),sub:L('تحليل المصاريف والأداء','Costs and performance overview'),fn:fleet}
+  ];
+  actionRows.forEach(item => {
+    const b = el('button', null, actions, 'kc-home-action' + (item.hot ? ' is-featured' : ''));
+    b.type = 'button'; b.onclick = item.fn;
+    el('span', item.n, b, 'kc-home-action-number');
+    const tx = el('span', null, b, 'kc-home-action-copy');
+    el('b', item.title, tx); el('small', item.sub, tx);
+    el('span', item.icon, b, 'kc-home-action-icon');
+    el('span', '‹', b, 'kc-home-chevron');
+  });
 
-  const bottom = el('section', null, app, 'menu-list');
-  if (cars.length) {
-    addMenuRow(bottom, { icon: '🚘', title: L('إدارة السيارات', 'Manage vehicles'), sub: vehiclesCountLabel(cars.length), onclick: pick });
-  }
-  addMenuRow(bottom, { icon: '⚙️', title: L('الإعدادات', 'Settings'), sub: L('اللغة والمظهر والحفظ', 'Language, theme & data'), onclick: settings });
+  const utilities = el('section', null, app, 'kc-home-utilities');
+  if (cars.length) addMenuTile(utilities, {icon:'🚘',title:L('إدارة السيارات','Manage vehicles'),sub:vehiclesCountLabel(cars.length),accent:'teal',onclick:pick});
+  addMenuTile(utilities, {icon:'☁️',title:L('النسخ الاحتياطي','Backup'),sub:L('حفظ واستعادة البيانات','Save and restore data'),accent:'green',onclick:()=>backup(home)});
 
-  el('p', 'Vehicle Diagnostics & Maintenance Tracker\n© 2026–2027 Kinetic Car. All rights reserved.', app, 'legal');
+  const nav = el('nav', null, app, 'kc-home-bottom-nav');
+  nav.setAttribute('aria-label', L('التنقل الرئيسي','Main navigation'));
+  [
+    {icon:'⚙️',label:L('الإعدادات','Settings'),fn:settings},
+    {icon:'▥',label:L('التقارير','Reports'),fn:fleet},
+    {icon:'⌂',label:L('الرئيسية','Home'),fn:home,active:true},
+    {icon:'🚘',label:L('مركباتي','My cars'),fn:pick}
+  ].forEach(item => {
+    const b = el('button', null, nav, 'kc-home-nav-item' + (item.active ? ' active' : ''));
+    b.type='button'; b.onclick=item.fn;
+    el('span',item.icon,b,'kc-home-nav-icon');
+    el('small',item.label,b);
+    if(item.active)b.setAttribute('aria-current','page');
+  });
+  el('p', 'KINETIC CAR • Vehicle care, simplified', app, 'legal');
 }
 
 function openObd2FromHome() {
