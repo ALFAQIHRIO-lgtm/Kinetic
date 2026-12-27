@@ -5,7 +5,7 @@
 **Android preview version:** 5.7.1-android-preview  
 **Repository:** `ALFAQIHRIO-lgtm/Kinetic`  
 **Implementation branch:** `test/connection-attempt-lifecycle`  
-**Last verified CI commit:** `008a7aeb61c92f58c2bdc27fdb0373401ada4ce7`
+**Last verified CI commit:** `533c0b728c242c3322ab0782fcaeaf41923322ac`
 
 ## 1. Purpose and scope
 
@@ -26,7 +26,7 @@ The repository contains an Android Gradle application module:
 - Java toolchain in CI: JDK 17
 - Preview version: `5.7.1-android-preview`
 
-The Android launcher hosts the approved, app-owned Kinetic web UI through a restricted WebView. Native RFCOMM transport and diagnostic session components remain an additive foundation; they do not yet provide a validated vehicle diagnostic session or XTOOL-specific protocol adapter.
+The Android launcher hosts the packaged Kinetic web UI through a restricted WebView. The Android asset copy includes platform-specific cleanup and an OBD2 BLE availability guard; the root web UI remains the approved baseline. Native RFCOMM transport and diagnostic session components remain an additive foundation; they do not yet provide a validated vehicle diagnostic session or XTOOL-specific protocol adapter.
 
 ## 3. Diagnostic architecture
 
@@ -100,8 +100,8 @@ The workflow uses JDK 17 and Android SDK 35 and runs:
 
 ### Latest verified run
 
-- Run: [Android build #42](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52185668616)
-- Commit: `008a7aeb61c92f58c2bdc27fdb0373401ada4ce7`
+- Run: [Android build #52](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52187563912)
+- Commit: `533c0b728c242c3322ab0782fcaeaf41923322ac`
 - Result: **success**
 - Verified steps: diagnostic session JVM unit tests, debug APK assembly and artifact upload.
 - Artifact: `KineticCar-debug-apk` (approximately 1.31 MB).
@@ -188,7 +188,7 @@ The app-owned page is loaded through `WebViewAssetLoader`. `KineticWebViewPolicy
 
 ## 12. Local WebView host implementation
 
-- The approved root `index.html` is packaged unchanged at `app/src/main/assets/kinetic/index.html`; the root web application remains untouched.
+- The approved web UI is packaged at `app/src/main/assets/kinetic/index.html`. The Android copy removes references to absent PWA icons/manifest and absent service-worker registration; the root web application remains untouched.
 - `MainActivity` now hosts that app-owned asset through AndroidX `WebViewAssetLoader` using the HTTPS app-assets origin.
 - JavaScript and DOM storage are enabled for the trusted local application. File/content access, mixed content, pop-up windows and arbitrary navigation are disabled.
 - Resource interception permits the local app-assets origin and the configured Supabase project host only; other remote resources are blocked.
@@ -196,5 +196,10 @@ The app-owned page is loaded through `WebViewAssetLoader`. `KineticWebViewPolicy
 - `KineticWebViewPolicy` centralizes exact-origin checks: only the app-assets origin can navigate, and only the configured Supabase HTTPS origin can supply remote resources.
 - JVM tests cover allowed and rejected origins, malformed URLs, user-info authorities and non-standard ports.
 - Main-frame load errors and renderer termination remove the bridge and destroy the failed WebView before showing a native fallback.
-- CI verification of these latest changes and physical Android WebView testing are pending. Supabase authentication/network behavior, email-link return behavior, PWA service-worker behavior, and actual device rendering still require runtime validation.
+- CI run #52 validates the packaged Android copy, JVM tests, debug APK assembly and artifact upload. Physical Android WebView testing remains pending. Supabase authentication/network behavior, email-link return behavior, PWA service-worker behavior, and actual device rendering still require runtime validation.
 - No Bluetooth device enumeration, transport socket, XTOOL UUID, raw bytes or diagnostic command API is exposed to JavaScript.
+
+
+## 13. Android OBD2 BLE runtime guard
+
+The packaged Android page checks for `navigator.bluetooth.requestDevice` at runtime. The generic BLE connect control is disabled when Web Bluetooth is unavailable, and connection attempts fail closed with an explanatory message. XTOOL A30M remains explicitly unavailable from the web page; no native Bluetooth or diagnostic-command method is exposed through `KineticNative`. This is a capability guard, not proof that Web Bluetooth is supported by every Android WebView version.
