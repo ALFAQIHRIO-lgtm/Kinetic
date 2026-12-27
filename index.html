@@ -2189,6 +2189,7 @@ function home() {
   // Main Actions Grid
   const grid = el('section', null, app, 'menu-grid');
   addMenuTile(grid, { icon: '＋', title: L('إضافة سيارة', 'Add vehicle'), sub: L('تسجيل مركبة جديدة', 'Register a car'), accent: 'teal', onclick: () => editVehicle() });
+  addMenuTile(grid, { icon: '🔌', title: L('تشخيص OBD2', 'OBD2 Diagnostics'), sub: L('اتصال بقارئ الأعطال وقراءة المحرك', 'Connect an adapter and scan powertrain'), accent: 'blue', onclick: () => openObd2FromHome() });
   addMenuTile(grid, { icon: '📊', title: L('تقرير الأسطول', 'Fleet report'), sub: L('تحليل المصاريف والأداء', 'Costs & overview'), accent: 'blue', onclick: fleet });
   addMenuTile(grid, { icon: '📅', title: L('التنبيهات والتقويم', 'Reminders'), sub: L(`تصدير للتقويم ${ltr('.ics')}`, 'Export .ics calendar'), accent: 'amber', onclick: reminders });
   addMenuTile(grid, { icon: '💾', title: L('النسخ الاحتياطي', 'Backup'), sub: L('حفظ واستعادة البيانات', 'Export & restore'), accent: 'green', onclick: () => backup(home) });
@@ -2200,6 +2201,34 @@ function home() {
   addMenuRow(bottom, { icon: '⚙️', title: L('الإعدادات', 'Settings'), sub: L('اللغة والمظهر والحفظ', 'Language, theme & data'), onclick: settings });
 
   el('p', 'Vehicle Diagnostics & Maintenance Tracker\n© 2026–2027 Kinetic Car. All rights reserved.', app, 'legal');
+}
+
+function openObd2FromHome() {
+  if (!cars.length) {
+    app.textContent = '';
+    renderTopBar(L('تشخيص OBD2', 'OBD2 Diagnostics'), home);
+    const empty = el('section', null, app, 'card empty-state');
+    el('span', '🔌', empty, 'e-ico');
+    el('h3', L('أضف سيارة أولاً', 'Add a vehicle first'), empty);
+    el('p', L('اختر سيارة مسجلة لربط قارئ OBD2 وحفظ نتائج الفحص ضمن سجلها.', 'Add a vehicle to connect an OBD2 adapter and save scan results to its record.'), empty);
+    const addBtn = el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary');
+    addBtn.onclick = () => editVehicle();
+    return;
+  }
+  if (cars.length === 1) {
+    obd2Screen(cars[0], home);
+    return;
+  }
+  app.textContent = '';
+  scrollTo(0, 0);
+  renderTopBar(L('اختر السيارة لفحص OBD2', 'Choose vehicle for OBD2'), home);
+  const list = el('section', null, app, 'menu-list');
+  cars.forEach(v => addMenuRow(list, {
+    icon: '🔌',
+    title: carTitle(v),
+    sub: L('فتح تشخيص OBD2 لهذه السيارة', 'Open OBD2 diagnostics for this vehicle'),
+    onclick: () => obd2Screen(v, home)
+  }));
 }
 
 function addDemoVehicle() {
@@ -2681,11 +2710,6 @@ function carScreen(v) {
 
   // Secondary Menu
   const menu = el('section', null, app, 'menu-list');
-  addMenuRow(menu, {
-    icon: '🔌', title: L('تشخيص OBD2', 'OBD2 Diagnostics'),
-    sub: L('اتصال بقارئ الأعطال وقراءة المحرك', 'Connect an adapter and scan powertrain'),
-    onclick: () => obd2Screen(v)
-  });
   addMenuRow(menu, {
     icon: '🔩', title: L('سجل القطع (OEM Vault)', 'Parts & OEM Vault'),
     sub: L(`${v.parts.length} قطعة · الإجمالي ${fmt(sum(v.parts))}`, `${v.parts.length} parts · Total ${fmt(sum(v.parts))}`),
@@ -4041,9 +4065,10 @@ const KC_OBD2 = (() => {
   return {state,connect,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
 })();
 
-function obd2Screen(v) {
+function obd2Screen(v, back = () => carScreen(v)) {
+  const returnTo = typeof back === 'function' ? back : () => carScreen(v);
   app.textContent=''; scrollTo(0,0);
-  renderTopBar(L('Kinetic OBD2','Kinetic OBD2'),()=>carScreen(v));
+  renderTopBar(L('Kinetic OBD2','Kinetic OBD2'),returnTo);
   const intro=el('section',null,app,'card');
   el('h3',L('تشخيص عبر قارئ OBD2','OBD2 diagnostics'),intro);
   el('p',L('إصدار Android: استخدم Google Chrome على Android عبر HTTPS، مع تفعيل Bluetooth وإذن الأجهزة القريبة. يدعم حالياً محولات BLE المتوافقة مع ELM327؛ محولات Bluetooth Classic وWi‑Fi تحتاج طبقة اتصال مختلفة.','Android edition: use Google Chrome on Android over HTTPS, enable Bluetooth and Nearby Devices permission. Supports compatible ELM327 BLE adapters; Bluetooth Classic and Wi‑Fi adapters require a different transport.'),intro,'note-text');
