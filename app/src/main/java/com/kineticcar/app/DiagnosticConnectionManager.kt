@@ -12,18 +12,13 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Owns one explicit RFCOMM connection attempt.
- * The caller must supply a UUID verified for the exact adapter profile.
- * No UUID guessing, automatic retries, or diagnostic payloads are performed.
- */
+/** One explicit RFCOMM attempt; UUID must be verified for the exact adapter profile. */
 class DiagnosticConnectionManager(
     private val transportFactory: () -> DiagnosticTransport = { AndroidBluetoothClassicTransport() },
     private val callbackHandler: Handler = Handler(Looper.getMainLooper()),
     private val worker: ExecutorService = Executors.newSingleThreadExecutor(),
     private val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
 ) : Closeable {
-
     interface Listener {
         fun onConnecting()
         fun onConnected()
@@ -31,30 +26,26 @@ class DiagnosticConnectionManager(
         fun onDisconnected()
     }
 
-    private class Attempt(val transport: DiagnosticTransport) {
+    private class Attempt(val transport: DiagnosticTransport, val generation: Long) {
         val completed = AtomicBoolean(false)
         @Volatile var task: java.util.concurrent.Future<*>? = null
         @Volatile var timeout: java.util.concurrent.ScheduledFuture<*>? = null
     }
 
     private val lock = Any()
+    private val callbackGeneration = CallbackGenerationGate()
     @Volatile private var activeAttempt: Attempt? = null
     private var closed = false
 
-    fun connect(
-        device: BluetoothDevice,
-        verifiedServiceUuid: UUID,
-        timeoutMs: Long = DEFAULT_TIMEOUT_MS,
-        listener: Listener
-    ) {
+    fun connect(device: BluetoothDevice, verifiedServiceUuid: UUID,
+                timeoutMs: Long = DEFAULT_TIMEOUT_MS, listener: Listener) {
         require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS) { "Connection timeout is out of range" }
-        val attempt = Attempt(transportFactory())
-
         synchronized(lock) {
             check(!closed) { "Connection manager is closed" }
             cancelCurrentLocked()
+            val attempt = Attempt(transportFactory(), callbackGeneration.advance())
             activeAttempt = attempt
-            callbackHandler.post { listener.onConnecting() }
+            postForAttempt(attempt) { listener.onConnecting() }
 
             attempt.timeout = scheduler.schedule({
                 if (attempt.completed.compareAndSet(false, true)) {
@@ -63,7 +54,7 @@ class DiagnosticConnectionManager(
                         if (activeAttempt === attempt) activeAttempt = null
                     }
                     attempt.task?.cancel(true)
-                    callbackHandler.post { listener.onFailure("انتهت مهلة اتصال Bluetooth.") }
+                    postForAttempt(attempt) { listener.onFailure("انتهت مهلة اتصال Bluetooth.") }
                 }
             }, timeoutMs, TimeUnit.MILLISECONDS)
 
@@ -72,14 +63,16 @@ class DiagnosticConnectionManager(
                     attempt.transport.connect(device, verifiedServiceUuid)
                     if (attempt.completed.compareAndSet(false, true)) {
                         attempt.timeout?.cancel(false)
-                        val currentAndConnected = synchronized(lock) {
-                            activeAttempt === attempt && !closed && attempt.transport.isConnected
+                        val current = synchronized(lock) {
+                            activeAttempt === attempt && !closed &&
+                                attempt.transport.isConnected &&
+                                callbackGeneration.isCurrent(attempt.generation)
                         }
-                        if (currentAndConnected) {
-                            callbackHandler.post { listener.onConnected() }
+                        if (current) {
+                            postForAttempt(attempt) { listener.onConnected() }
                         } else {
                             attempt.transport.close()
-                            callbackHandler.post { listener.onFailure("تم إلغاء محاولة الاتصال.") }
+                            postForAttempt(attempt) { listener.onFailure("تم إلغاء محاولة الاتصال.") }
                         }
                     } else {
                         attempt.transport.close()
@@ -96,8 +89,16 @@ class DiagnosticConnectionManager(
     }
 
     fun disconnect(listener: Listener? = null) {
-        synchronized(lock) { cancelCurrentLocked() }
-        if (listener != null) callbackHandler.post { listener.onDisconnected() }
+        val token = synchronized(lock) {
+            val next = callbackGeneration.advance()
+            cancelCurrentLocked()
+            next
+        }
+        if (listener != null) callbackHandler.post {
+            synchronized(lock) {
+                if (!closed && callbackGeneration.isCurrent(token)) listener.onDisconnected()
+            }
+        }
     }
 
     val isConnected: Boolean
@@ -106,13 +107,24 @@ class DiagnosticConnectionManager(
     private fun reportFailure(attempt: Attempt, listener: Listener, message: String) {
         if (attempt.completed.compareAndSet(false, true)) {
             attempt.timeout?.cancel(false)
-            synchronized(lock) {
+            val wasCurrent = synchronized(lock) {
+                val current = activeAttempt === attempt &&
+                    callbackGeneration.isCurrent(attempt.generation)
                 if (activeAttempt === attempt) activeAttempt = null
+                current
             }
             attempt.transport.close()
-            callbackHandler.post { listener.onFailure(message) }
+            if (wasCurrent) postForAttempt(attempt) { listener.onFailure(message) }
         } else {
             attempt.transport.close()
+        }
+    }
+
+    private fun postForAttempt(attempt: Attempt, callback: () -> Unit) {
+        callbackHandler.post {
+            synchronized(lock) {
+                if (!closed && callbackGeneration.isCurrent(attempt.generation)) callback()
+            }
         }
     }
 
@@ -129,6 +141,7 @@ class DiagnosticConnectionManager(
         synchronized(lock) {
             if (closed) return
             closed = true
+            callbackGeneration.advance()
             cancelCurrentLocked()
         }
         worker.shutdownNow()
