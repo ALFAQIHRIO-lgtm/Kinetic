@@ -96,7 +96,7 @@ class DiagnosticConnectionManager(
         }
         if (listener != null) callbackHandler.post {
             synchronized(lock) {
-                if (!closed && callbackGeneration.isCurrent(token)) listener.onDisconnected()
+                if (!closed) callbackGeneration.runIfCurrent(token) { listener.onDisconnected() }
             }
         }
     }
@@ -123,7 +123,7 @@ class DiagnosticConnectionManager(
     private fun postForAttempt(attempt: Attempt, callback: () -> Unit) {
         callbackHandler.post {
             synchronized(lock) {
-                if (!closed && callbackGeneration.isCurrent(attempt.generation)) callback()
+                if (!closed) callbackGeneration.runIfCurrent(attempt.generation) { callback() }
             }
         }
     }
