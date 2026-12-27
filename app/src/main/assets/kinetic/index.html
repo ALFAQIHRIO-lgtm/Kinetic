@@ -4256,6 +4256,31 @@ function obd2Screen(v, back = () => carScreen(v)) {
   const statusText=el('span',L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect'),connCopy);
   const adapter=el('div',L('لم يتم اختيار قارئ بعد','No adapter selected'),connection,'kc-obd-adapter');
   const compatibility=el('div',L('التوافق الحالي: قارئات OBD2 التي تعمل ببروتوكول Bluetooth Low Energy (BLE) فقط عبر Chrome على Android. قارئات Bluetooth Classic / SPP لا تعمل من هذه الصفحة حالياً.','Current compatibility: OBD2 adapters using Bluetooth Low Energy (BLE) through Chrome on Android only. Bluetooth Classic / SPP adapters are not supported by this page yet.'),connection,'kc-obd-compatibility');
+  const nativePanel=el('div',null,connection,'kc-obd-compatibility');
+  const nativeTitle=el('b',L('تكامل Android الأصلي','Native Android bridge'),nativePanel);
+  const nativeStatus=el('div',L('جارٍ التحقق من الجسر الأصلي…','Checking native bridge…'),nativePanel);
+  const nativeDetails=el('small',L('لا يتم تمكين أوامر التشخيص إلا بعد التحقق من بروتوكول الجهاز.','Diagnostic commands stay disabled until the device protocol is verified.'),nativePanel);
+  function refreshNativeBridge(){
+    try{
+      if(!window.KineticNative || typeof window.KineticNative.getDiagnosticStatus!=='function'){
+        nativeStatus.textContent=L('الجسر الأصلي غير متاح — افتح نسخة Android.','Native bridge unavailable — open the Android app.');
+        nativeDetails.textContent=L('واجهة الويب لا تملك صلاحية Bluetooth Classic أو أوامر التشخيص.','The web UI has no Bluetooth Classic or diagnostic-command access.');
+        return;
+      }
+      const status=JSON.parse(window.KineticNative.getDiagnosticStatus());
+      const capabilities=JSON.parse(window.KineticNative.getCapabilities());
+      const canConnect=capabilities.bluetoothConnect===true;
+      const ready=status.canSendDiagnosticCommands===true;
+      nativeStatus.textContent=L('الجسر متصل بالتطبيق · الحالة: ','Bridge attached · state: ')+(status.state||'UNKNOWN');
+      nativeDetails.textContent=ready
+        ? L('جلسة التشخيص جاهزة وفق حالة التطبيق الأصلي.','Native diagnostic session reports ready.')
+        : L('اتصال Bluetooth: ','Bluetooth connection: ')+(canConnect?L('متاح','available'):L('غير مفعّل','not enabled'))+' · '+L('أوامر التشخيص: غير مفعّلة','Diagnostic commands: disabled');
+    }catch(error){
+      nativeStatus.textContent=L('تعذر قراءة حالة الجسر الأصلي.','Could not read native bridge status.');
+      nativeDetails.textContent=String(error?.message||error);
+    }
+  }
+  refreshNativeBridge();
   const deviceLabel=el('label',L('جهاز الفحص','Diagnostic device'),connection,'kc-obd-device-label');
   const deviceMode=el('select',null,connection,'kc-obd-device-select');
   deviceMode.setAttribute('aria-label',L('اختر جهاز الفحص','Choose diagnostic device'));
