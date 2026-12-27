@@ -18,8 +18,8 @@ internal object KineticWebViewPolicy {
 
     fun isTrustedAppAsset(rawUrl: String): Boolean {
         val uri = parse(rawUrl) ?: return false
-        return uri.scheme.equals("https", ignoreCase = true) &&
-            uri.host.equals(APP_ASSET_HOST, ignoreCase = true) &&
+        return uri.scheme?.equals("https", ignoreCase = true) == true &&
+            uri.host?.equals(APP_ASSET_HOST, ignoreCase = true) == true &&
             hasSafeAuthority(uri) &&
             uri.rawUserInfo == null &&
             uri.path.orEmpty().startsWith(APP_ASSET_PATH)
@@ -27,8 +27,8 @@ internal object KineticWebViewPolicy {
 
     fun isAllowedRemoteResource(rawUrl: String): Boolean {
         val uri = parse(rawUrl) ?: return false
-        return uri.scheme.equals("https", ignoreCase = true) &&
-            uri.host.equals(SUPABASE_HOST, ignoreCase = true) &&
+        return uri.scheme?.equals("https", ignoreCase = true) == true &&
+            uri.host?.equals(SUPABASE_HOST, ignoreCase = true) == true &&
             hasSafeAuthority(uri) &&
             uri.rawUserInfo == null
     }
