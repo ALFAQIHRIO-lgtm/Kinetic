@@ -15,9 +15,9 @@ import java.io.ByteArrayInputStream
 class MainActivity : Activity() {
     private val session = DiagnosticSessionController()
     private var webView: WebView? = null
+    private lateinit var fallback: TextView
     private val trustedHost = "appassets.androidplatform.net"
     private val trustedPrefix = "https://$trustedHost/assets/kinetic/"
-    private val supabaseHost = "mqueluipemntapgerbpg.supabase.co"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,7 +25,7 @@ class MainActivity : Activity() {
     }
 
     private fun openKineticUi() {
-        val fallback = TextView(this).apply {
+        fallback = TextView(this).apply {
             text = "تعذر تحميل واجهة Kinetic محلياً. أعد تشغيل التطبيق أو تحقق من سلامة ملفات التطبيق."
             textSize = 16f
             setTextColor(Color.WHITE)
@@ -55,11 +55,11 @@ class MainActivity : Activity() {
                 view: WebView,
                 request: WebResourceRequest
             ): WebResourceResponse? {
-                val uri = request.url
-                if (uri.scheme == "https" && uri.host == trustedHost) {
-                    return loader.shouldInterceptRequest(uri)
+                val url = request.url.toString()
+                if (KineticWebViewPolicy.isTrustedAppAsset(url)) {
+                    return loader.shouldInterceptRequest(request.url)
                 }
-                if (uri.scheme == "https" && uri.host == supabaseHost) return null
+                if (KineticWebViewPolicy.isAllowedRemoteResource(url)) return null
                 return WebResourceResponse(
                     "text/plain", "UTF-8", 403, "Blocked by Kinetic WebView policy",
                     mapOf("Cache-Control" to "no-store"),
@@ -70,25 +70,40 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest
-            ): Boolean {
-                val uri = request.url
-                return !(uri.scheme == "https" && uri.host == trustedHost &&
-                    uri.path.orEmpty().startsWith("/assets/kinetic/"))
-            }
+            ): Boolean = !KineticWebViewPolicy.isAllowedNavigation(request.url.toString())
 
             override fun onReceivedError(
                 view: WebView,
                 request: WebResourceRequest,
                 error: android.webkit.WebResourceError
             ) {
-                if (request.isForMainFrame) setContentView(fallback)
+                if (request.isForMainFrame) showFallback(view)
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: android.webkit.RenderProcessGoneDetail
+            ): Boolean {
+                showFallback(view)
+                return true
             }
         }
 
-        // The bridge is read-only. Navigation is locked to the app-owned asset origin.
+        // Install before the first trusted document executes; all other navigation is denied.
         view.addJavascriptInterface(KineticWebBridge { session.state }, KineticWebBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
+    }
+
+    private fun showFallback(failedView: WebView) {
+        if (webView !== failedView) return
+        failedView.removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
+        failedView.stopLoading()
+        failedView.loadUrl("about:blank")
+        failedView.removeAllViews()
+        failedView.destroy()
+        webView = null
+        setContentView(fallback)
     }
 
     override fun onDestroy() {
