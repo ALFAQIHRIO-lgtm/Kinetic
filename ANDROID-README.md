@@ -1,27 +1,53 @@
 # Kinetic Car — Android foundation preview
 
-This repository now includes an initial native Android application module alongside the existing web application.
+This repository contains the existing web application and an additive native Android application module.
 
-## Current scope
+## Current Android scope
+
 - Native Android launcher activity.
-- Runtime permission request for listing paired Bluetooth devices on Android 12+.
+- Android Bluetooth permission handling for the supported SDK ranges.
 - Paired-device inventory screen.
-- Generic RFCOMM transport abstraction requiring an explicitly supplied service UUID.
-- No OBD commands, guessed XTOOL handshake, or claim of a validated vehicle session.
+- Generic Bluetooth Classic RFCOMM transport abstraction requiring an explicitly supplied service UUID.
+- Asynchronous connection manager with timeout, cancellation and transport cleanup.
+- Connection-attempt lifecycle and callback-generation protections.
+- Diagnostic session state controller with a strict protocol-verification / session-ready command gate.
+- JVM unit tests and GitHub Actions Android build.
+
+## Current build configuration
+
+- Application ID: `com.kineticcar.app`
+- Android Gradle Plugin: 8.7.3
+- Kotlin: 2.0.21
+- Gradle: 8.9
+- Compile / target SDK: 35
+- Minimum SDK: 26
+- CI JDK: 17
+- Preview version: `5.7.1-android-preview`
 
 ## XTOOL A30M status
-The A30M device family is the intended adapter profile. Its exact service UUID, framing, authentication and diagnostic protocol have not been verified for this hardware revision. The transport must remain unused for A30M until XTOOL supplies a documented SDK/protocol or an authorized interoperability specification is validated.
 
-Pair the adapter through Android Settings first. This preview only lists already-paired devices; it does not scan, connect, or send bytes.
+The intended hardware is the user's earlier A30M unit. Its exact Bluetooth service UUID, profile, framing, authentication and diagnostic protocol have not been verified. No XTOOL-specific adapter or diagnostic command path is enabled. Do not assume ELM327 compatibility or substitute a guessed SPP UUID.
 
-## Build
-Open this repository in Android Studio with JDK 17 and Android SDK Platform 35 installed. Android Gradle Plugin 8.7.3 is configured. The repository does not yet include the Gradle wrapper; Android Studio can import the project using its installed Gradle distribution.
+The current screen can list devices already paired through Android settings. A listed or Bluetooth-connected device must not be described as a validated vehicle diagnostic session.
 
-Application ID: `com.kineticcar.app`
+## Build and automated verification
 
-## Next engineering gates
-1. Verify Gradle build in CI / Android Studio.
-2. Confirm exact A30M hardware and firmware identifiers.
-3. Obtain XTOOL's written SDK/API or protocol authorization and technical documentation.
-4. Implement and test the device-specific adapter only after the protocol is established.
-5. Add the typed WebView bridge after the native session layer is validated.
+GitHub Actions runs JVM unit tests, assembles the debug APK and uploads the artifact. See the workflow at `.github/workflows/android-build.yml`.
+
+Latest verified run: [Android build #34](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52184021984) — success for commit `ff4df807296b91e0b98d0c25398c77f99eb535fa`.
+
+The unit tests use fake transports and controlled callbacks. They do not establish physical A30M interoperability.
+
+## Engineering documentation
+
+- [Android Engineering Status](docs/KINETIC-ANDROID-ENGINEERING-STATUS.md)
+- [XTOOL A30M Android Integration Status](docs/XTOOL-A30M-ANDROID-INTEGRATION.md)
+- [XTOOL A30M Protocol Research](docs/XTOOL-A30M-PROTOCOL-RESEARCH.md)
+
+## Next gates
+
+1. Confirm the exact A30M hardware and firmware identifiers.
+2. Obtain a vendor SDK/API or authorized protocol specification for that revision.
+3. Verify transport and protocol behavior on physical Android hardware.
+4. Validate read-only ECU data against the official XTOOL application.
+5. Implement and expose device-specific diagnostic capabilities only after validation.
