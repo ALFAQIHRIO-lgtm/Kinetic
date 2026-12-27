@@ -125,7 +125,7 @@ class DiagnosticConnectionManagerTest {
             manager.connect(bluetoothDevice, UUID.randomUUID(), listener = newListener)
 
             assertTrue(waitUntil { newListener.connected.get() == 1 })
-            assertFalse(manager.isConnected.not())
+            assertTrue(manager.isConnected)
             assertEquals(0, oldListener.connected.get())
             assertTrue(oldListener.failures.isEmpty())
             assertEquals(1, newListener.connecting.get())
