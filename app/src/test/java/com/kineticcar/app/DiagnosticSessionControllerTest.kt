@@ -63,4 +63,42 @@ class DiagnosticSessionControllerTest {
         assertTrue(controller.moveTo(DiagnosticSessionState.IDLE))
         assertTrue(controller.moveTo(DiagnosticSessionState.PERMISSION_REQUIRED))
     }
+    @Test
+    fun verifiedSessionCanReturnToPairedStateWithoutLeavingCommandsEnabled() {
+        val controller = DiagnosticSessionController()
+        assertTrue(controller.moveTo(DiagnosticSessionState.DEVICE_PAIRED))
+        assertTrue(controller.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTING))
+        assertTrue(controller.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTED))
+        assertTrue(controller.moveTo(DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED))
+        assertTrue(controller.moveTo(DiagnosticSessionState.PROTOCOL_VERIFIED))
+        assertTrue(controller.moveTo(DiagnosticSessionState.SESSION_READY))
+        assertTrue(controller.canSendDiagnosticCommands)
+
+        assertTrue(controller.moveTo(DiagnosticSessionState.DEVICE_PAIRED))
+        assertFalse(controller.canSendDiagnosticCommands)
+        assertEquals(DiagnosticSessionState.DEVICE_PAIRED, controller.state)
+    }
+
+    @Test
+    fun movingOutOfErrorClearsPreviousError() {
+        val controller = DiagnosticSessionController()
+        controller.fail("Bluetooth permission denied")
+        assertEquals("Bluetooth permission denied", controller.lastError)
+
+        assertTrue(controller.moveTo(DiagnosticSessionState.IDLE))
+        assertNull(controller.lastError)
+    }
+
+    @Test
+    fun transportFailureNeverEnablesDiagnosticCommands() {
+        val controller = DiagnosticSessionController()
+        assertTrue(controller.moveTo(DiagnosticSessionState.DEVICE_PAIRED))
+        assertTrue(controller.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTING))
+        controller.fail("Connection timed out")
+
+        assertEquals(DiagnosticSessionState.ERROR, controller.state)
+        assertFalse(controller.canSendDiagnosticCommands)
+        assertEquals("Connection timed out", controller.lastError)
+    }
+
 }
