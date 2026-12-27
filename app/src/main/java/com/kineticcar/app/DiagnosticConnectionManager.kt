@@ -59,6 +59,9 @@ class DiagnosticConnectionManager(
             }, timeoutMs, TimeUnit.MILLISECONDS)
 
             attempt.task = worker.submit {
+                // The timeout/cancel path may win before this worker begins.
+                // Never start a socket operation for an already-completed attempt.
+                if (attempt.completed.get()) return@submit
                 try {
                     attempt.transport.connect(device, verifiedServiceUuid)
                     if (attempt.completed.compareAndSet(false, true)) {
