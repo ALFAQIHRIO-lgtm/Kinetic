@@ -4410,16 +4410,6 @@ boot();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', updateNetworkStatus, { once: true });
   else updateNetworkStatus();
 
-  // Service worker is an optional static-shell enhancement only.
-  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(registration => {
-      // Ask the browser to check for a newer shell; do not force-reload the app.
-      if (navigator.onLine && registration.update) registration.update().catch(() => {});
-    }).catch(() => {
-      // The app remains usable without PWA/offline installation support.
-    });
-  }, { once: true });
 })();
 </script>
 </body>
