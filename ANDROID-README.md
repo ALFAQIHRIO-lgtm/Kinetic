@@ -56,3 +56,8 @@ A versioned read-only bridge contract (`KineticNative`, v1) is implemented and u
 3. Verify transport and protocol behavior on physical Android hardware.
 4. Validate read-only ECU data against the official XTOOL application.
 5. Implement and expose device-specific diagnostic capabilities only after validation.
+
+
+## Android WebView host
+
+The Android preview now packages the existing root `index.html` into app-owned assets and loads it through AndroidX WebViewAssetLoader. The WebView is restricted to the local app-assets origin plus the configured Supabase API host for network resources. The `KineticNative` JavaScript bridge is read-only; it does not expose Bluetooth or diagnostic commands. See [the WebView bridge contract](docs/WEBVIEW-BRIDGE-CONTRACT.md) and [engineering status](docs/KINETIC-ANDROID-ENGINEERING-STATUS.md). CI and real-device validation are still required.
