@@ -2242,13 +2242,13 @@ function home() {
   });
 
   if (backupDue()) {
-    const backup = el('button', null, app, 'kc-home-backup');
-    backup.type = 'button'; backup.onclick = () => backup(home);
-    el('span', '▣', backup, 'kc-home-backup-icon');
-    const tx = el('span', null, backup, 'kc-home-backup-copy');
+    const backupBtn = el('button', null, app, 'kc-home-backup');
+    backupBtn.type = 'button'; backupBtn.onclick = () => backup(home);
+    el('span', '▣', backupBtn, 'kc-home-backup-icon');
+    const tx = el('span', null, backupBtn, 'kc-home-backup-copy');
     el('b', L('نسختك الاحتياطية تحتاج تحديثاً', 'Your backup needs an update'), tx);
     el('small', L('اضغط لحفظ بياناتك واستعادتها لاحقاً', 'Save your data for future recovery'), tx);
-    el('span', '›', backup, 'kc-home-chevron');
+    el('span', '›', backupBtn, 'kc-home-chevron');
   }
 
   // Featured vehicle card
