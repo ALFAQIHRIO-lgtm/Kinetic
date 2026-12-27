@@ -10,12 +10,13 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** One explicit RFCOMM attempt; UUID must be verified for the exact adapter profile. */
 class DiagnosticConnectionManager(
     private val transportFactory: () -> DiagnosticTransport = { AndroidBluetoothClassicTransport() },
-    private val callbackHandler: Handler = Handler(Looper.getMainLooper()),
+    private val callbackDispatcher: ((() -> Unit) -> Unit) = { callback ->
+        Handler(Looper.getMainLooper()).post(callback)
+    },
     private val worker: ExecutorService = Executors.newSingleThreadExecutor(),
     private val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
 ) : Closeable {
@@ -27,7 +28,7 @@ class DiagnosticConnectionManager(
     }
 
     private class Attempt(val transport: DiagnosticTransport, val generation: Long) {
-        val completed = AtomicBoolean(false)
+        val lifecycle = ConnectionAttemptLifecycle()
         @Volatile var task: java.util.concurrent.Future<*>? = null
         @Volatile var timeout: java.util.concurrent.ScheduledFuture<*>? = null
     }
@@ -48,7 +49,7 @@ class DiagnosticConnectionManager(
             postForAttempt(attempt) { listener.onConnecting() }
 
             attempt.timeout = scheduler.schedule({
-                if (attempt.completed.compareAndSet(false, true)) {
+                if (attempt.lifecycle.tryComplete()) {
                     attempt.transport.close()
                     synchronized(lock) {
                         if (activeAttempt === attempt) activeAttempt = null
@@ -61,10 +62,10 @@ class DiagnosticConnectionManager(
             attempt.task = worker.submit {
                 // The timeout/cancel path may win before this worker begins.
                 // Never start a socket operation for an already-completed attempt.
-                if (attempt.completed.get()) return@submit
+                if (attempt.lifecycle.isCompleted()) return@submit
                 try {
                     attempt.transport.connect(device, verifiedServiceUuid)
-                    if (attempt.completed.compareAndSet(false, true)) {
+                    if (attempt.lifecycle.tryComplete()) {
                         attempt.timeout?.cancel(false)
                         val current = synchronized(lock) {
                             activeAttempt === attempt && !closed &&
@@ -97,7 +98,7 @@ class DiagnosticConnectionManager(
             cancelCurrentLocked()
             next
         }
-        if (listener != null) callbackHandler.post {
+        if (listener != null) callbackDispatcher {
             synchronized(lock) {
                 if (!closed) callbackGeneration.runIfCurrent(token) { listener.onDisconnected() }
             }
@@ -108,7 +109,7 @@ class DiagnosticConnectionManager(
         get() = activeAttempt?.transport?.isConnected == true
 
     private fun reportFailure(attempt: Attempt, listener: Listener, message: String) {
-        if (attempt.completed.compareAndSet(false, true)) {
+        if (attempt.lifecycle.tryComplete()) {
             attempt.timeout?.cancel(false)
             val wasCurrent = synchronized(lock) {
                 val current = activeAttempt === attempt &&
@@ -124,7 +125,7 @@ class DiagnosticConnectionManager(
     }
 
     private fun postForAttempt(attempt: Attempt, callback: () -> Unit) {
-        callbackHandler.post {
+        callbackDispatcher {
             synchronized(lock) {
                 if (!closed) callbackGeneration.runIfCurrent(attempt.generation) { callback() }
             }
@@ -134,10 +135,14 @@ class DiagnosticConnectionManager(
     private fun cancelCurrentLocked() {
         val previous = activeAttempt
         activeAttempt = null
+
+        // Claim the terminal state before interrupting/closing resources.
+        // Otherwise the worker can win the completion race after cancellation
+        // has begun but before the lifecycle is marked complete.
+        previous?.lifecycle?.tryComplete()
         previous?.timeout?.cancel(false)
         previous?.task?.cancel(true)
         previous?.transport?.close()
-        previous?.completed?.set(true)
     }
 
     override fun close() {

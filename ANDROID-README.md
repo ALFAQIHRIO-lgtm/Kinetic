@@ -1,27 +1,66 @@
 # Kinetic Car — Android foundation preview
 
-This repository now includes an initial native Android application module alongside the existing web application.
+This repository contains the existing Kinetic Car web application and an additive native Android application module.
 
-## Current scope
-- Native Android launcher activity.
-- Runtime permission request for listing paired Bluetooth devices on Android 12+.
-- Paired-device inventory screen.
-- Generic RFCOMM transport abstraction requiring an explicitly supplied service UUID.
-- No OBD commands, guessed XTOOL handshake, or claim of a validated vehicle session.
+## Approved baseline
+
+- Product baseline: **Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX)**.
+- Android preview version: `5.7.1-android-preview`.
+- The Android work is additive; it does not replace or rewrite the approved root web application.
+
+## Android implementation
+
+- Native Android launcher hosting the packaged web application through AndroidX `WebViewAssetLoader`.
+- Android package omits references to absent PWA manifest/icon assets; PWA installability and service-worker behavior are not claimed.
+- Strict WebView URL policy: local app-assets origin for navigation; configured Supabase HTTPS origin for remote API resources only.
+- Read-only `KineticNative` bridge v1 for bridge version, diagnostic session status and capability metadata.
+- Main-frame load and renderer-failure cleanup, with a native fallback screen.
+- Generic Bluetooth Classic RFCOMM transport abstraction requiring an explicitly supplied service UUID.
+- Asynchronous connection manager with timeout, cancellation, transport cleanup and stale-callback protections.
+- Diagnostic session state controller with a strict protocol-verification / session-ready command gate.
+- JVM unit tests and GitHub Actions Android build.
+
+## Current build configuration
+
+- Application ID: `com.kineticcar.app`
+- Android Gradle Plugin: 8.7.3
+- Kotlin: 2.0.21
+- Gradle: 8.9
+- Compile / target SDK: 35
+- Minimum SDK: 26
+- CI JDK: 17
 
 ## XTOOL A30M status
-The A30M device family is the intended adapter profile. Its exact service UUID, framing, authentication and diagnostic protocol have not been verified for this hardware revision. The transport must remain unused for A30M until XTOOL supplies a documented SDK/protocol or an authorized interoperability specification is validated.
 
-Pair the adapter through Android Settings first. This preview only lists already-paired devices; it does not scan, connect, or send bytes.
+The intended hardware is the user's earlier A30M unit, not an assumed A30M V2.0 or later revision. Its exact Bluetooth service UUID, profile, framing, authentication and diagnostic protocol have not been verified. No XTOOL-specific adapter or diagnostic command path is enabled. Do not assume ELM327 compatibility or substitute a guessed SPP UUID.
 
-## Build
-Open this repository in Android Studio with JDK 17 and Android SDK Platform 35 installed. Android Gradle Plugin 8.7.3 is configured. The repository does not yet include the Gradle wrapper; Android Studio can import the project using its installed Gradle distribution.
+A Bluetooth transport connection alone must not be described as a validated vehicle diagnostic session.
 
-Application ID: `com.kineticcar.app`
+## WebView authentication boundary
 
-## Next engineering gates
-1. Verify Gradle build in CI / Android Studio.
-2. Confirm exact A30M hardware and firmware identifiers.
-3. Obtain XTOOL's written SDK/API or protocol authorization and technical documentation.
-4. Implement and test the device-specific adapter only after the protocol is established.
-5. Add the typed WebView bridge after the native session layer is validated.
+The packaged web UI configures Supabase email sign-up with a redirect to the configured Netlify site. The privileged WebView currently blocks external top-level navigation and does not implement OAuth pop-ups or an external redirect hand-off. Do not weaken the origin allowlist to make a redirect work; any future OAuth/deep-link flow needs a separately reviewed system-browser or verified-app-link design.
+
+## Build and automated verification
+
+GitHub Actions runs JVM unit tests, assembles the debug APK and uploads the artifact.
+
+Latest verified build before the current WebView-policy hardening:
+[Android build #42](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52185668616) — success for commit `008a7aeb61c92f58c2bdc27fdb0373401ada4ce7`.
+
+The latest WebView-policy changes are awaiting their own CI run. Unit tests use fake transports and pure policy tests; they do not establish physical A30M interoperability or real-device WebView behavior.
+
+## Engineering documentation
+
+- [Android Engineering Status](docs/KINETIC-ANDROID-ENGINEERING-STATUS.md)
+- [XTOOL A30M Android Integration Status](docs/XTOOL-A30M-ANDROID-INTEGRATION.md)
+- [XTOOL A30M Protocol Research](docs/XTOOL-A30M-PROTOCOL-RESEARCH.md)
+- [WebView Bridge Contract](docs/WEBVIEW-BRIDGE-CONTRACT.md)
+
+## Next validation gates
+
+1. Pass CI on the latest WebView policy and lifecycle changes.
+2. Install the generated debug APK on a physical Android device and validate local UI rendering, local storage and app restart.
+3. Test Supabase connectivity and the email sign-up / email-link return flow without relaxing WebView navigation restrictions.
+4. Confirm exact A30M hardware and firmware identifiers.
+5. Obtain a vendor SDK/API or authorized protocol specification for that hardware revision.
+6. Verify transport and read-only ECU behavior on physical hardware before implementing any device-specific diagnostic capability.

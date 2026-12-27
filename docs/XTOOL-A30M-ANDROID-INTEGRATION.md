@@ -1,56 +1,52 @@
-# XTOOL Anyscan A30M — Android integration plan
+# XTOOL A30M — Android Integration Status
 
-Status: device profile registered in Kinetic Car; native transport and vendor protocol are NOT implemented.
+**Status:** Integration research and generic Android transport foundation exist. A30M-specific protocol integration is not implemented or verified.
 
-## Verified device facts
+## Hardware scope
 
-Based on XTOOL's published A30M product information and user manual:
+This document targets the user's earlier XTOOL A30M hardware, not an assumed A30M V2.0 or later revision. XTOOL's published A30M material describes wireless Bluetooth operation with the vendor application and diagnostic features such as ECU information, DTC, live data, freeze frame and active tests. Those product capabilities do not establish a public third-party API.
 
-- The A30M is a wireless, full-system diagnostic interface intended to work with XTOOL's mobile application.
-- Published functions include ECU information, DTC read/clear, live data, freeze-frame data and active tests.
-- The hardware specification lists Bluetooth 3.0/4.0 compatibility with EDR (the exact revision may vary by hardware/firmware generation; confirm the user's unit label/manual).
-- The vendor advertises full-system coverage and vehicle-dependent special functions. These claims do not imply that a third-party application can invoke them through a public API.
+The older user manual reviewed for this project lists Bluetooth 3.0/4.0 compatibility with EDR. A newer product datasheet must not be applied retroactively to the user's earlier hardware without checking its label and firmware.
 
-References:
+## Current Kinetic Android implementation
+
+The repository now contains a native Android Gradle application. The relevant layers are:
+
+- `DiagnosticTransport`: generic byte transport contract.
+- `AndroidBluetoothClassicTransport`: Android RFCOMM socket implementation requiring an explicitly supplied service UUID.
+- `DiagnosticConnectionManager`: asynchronous connection attempts, timeout, cancellation, transport cleanup and listener callback control.
+- `ConnectionAttemptLifecycle` and callback-generation gate: single-winner terminal completion and stale callback suppression.
+- `DiagnosticSessionController`: permission, pairing, transport, protocol-verification and session-ready state gate.
+
+The current Android screen lists already-paired devices. The transport layer is generic; it does not contain a confirmed A30M UUID, A30M handshake, protocol framing, authentication, or diagnostic command implementation.
+
+See [Kinetic Android Engineering Status](KINETIC-ANDROID-ENGINEERING-STATUS.md) for the full architecture, CI evidence, test scope and release gates.
+
+## What remains unknown
+
+The reviewed public documentation does not establish the following for the user's exact unit:
+
+- confirmed RFCOMM service UUID and Bluetooth service/profile;
+- public third-party SDK/API or authorized protocol specification;
+- authentication and initialization handshake;
+- message framing, command payloads, response formats and error handling.
+
+Do not assume ELM327 compatibility. Do not use a guessed generic SPP UUID as the A30M UUID. Do not send guessed bytes or diagnostic commands.
+
+## Required verification before enabling A30M
+
+1. Record the exact A30M hardware revision and firmware.
+2. Obtain XTOOL's written SDK/API or protocol documentation for that revision, or an authorized reproducible interoperability specification.
+3. Verify pairing and transport behavior on physical Android hardware.
+4. Validate the protocol handshake and ECU identification.
+5. Compare read-only results against the official XTOOL Anyscan app on the same vehicle.
+6. Test reconnects, permission changes, malformed frames, timeouts and disconnects.
+7. Enable individual diagnostic capabilities only after they have been validated for the relevant ECU and vehicle.
+
+DTC clearing, active tests, coding, resets and actuator operations require separate safety gates and explicit user confirmation.
+
+## Official references
+
 - https://www.xtooltech.com/products/diagnostic-tools-a30m/
 - https://www.xtooltech.com/obd2-code-reader-a30m-user-manual.pdf
-- https://www.xtoolusa.com.cn/US/ProductsView/IVCI3.html
-
-## Current repository architecture
-
-The repository currently contains only `index.html` (a browser/PWA application). There is no Android Gradle project, Kotlin source set, Android manifest, Bluetooth service, or native bridge in this repository.
-
-The current Web Bluetooth path is not a substitute for Android Bluetooth Classic RFCOMM/SPP. Do not advertise A30M as connected through the generic BLE/ELM327 path.
-
-## Required Android architecture
-
-Create a native Android host (Kotlin) with a narrow bridge to the existing web UI:
-
-1. `DiagnosticTransport` interface — connect, disconnect, read, write, connection state and capability metadata.
-2. `AndroidBluetoothClassicTransport` — Android Bluetooth Classic discovery/pairing and RFCOMM socket handling, with runtime permission handling for Android 12+ (`BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN`) and legacy permission handling where required.
-3. `XtoolA30mAdapter` — device-specific protocol implementation. Keep this disabled until XTOOL supplies a documented SDK/protocol or a lawful, tested interoperability specification is available.
-4. `ElmBleAdapter` — separate transport for known BLE ELM327 adapters; do not conflate with A30M.
-5. `DiagnosticSessionService` — serialize requests, enforce timeouts, handle disconnects, and tag every response with source ECU, protocol and timestamp.
-6. `WebView bridge` — expose only typed, allow-listed operations to the UI; never expose arbitrary Bluetooth writes or raw privileged Android APIs to page JavaScript.
-
-## Safety and capability gates
-
-- A Bluetooth link alone is not proof of an OBD session. Require a validated protocol handshake before showing “connected to vehicle”.
-- Start with read-only identification and supported read operations.
-- DTC clear (Mode 04), active tests, resets, coding, adaptations and actuator commands must remain separately gated with explicit confirmation and preconditions.
-- Never infer that a function is supported because another scan tool advertises it. Validate per vehicle, ECU, software version and market.
-- Store raw response, decoded value, ECU address, timestamp, units and decoder version for traceability.
-- No fabricated PIDs, DTC definitions, ECU coverage or “successful” status.
-
-## Acceptance tests before enabling A30M in production
-
-1. Confirm exact A30M hardware/firmware revision and Android pairing behavior.
-2. Obtain XTOOL's written third-party SDK/API or protocol authorization and integration documentation.
-3. Pair and reconnect reliably across app restarts and Android permission denial/regrant.
-4. Validate ECU identification and read-only data against XTOOL Anyscan on the same vehicle.
-5. Compare DTCs and live values across multiple sessions; test timeouts, malformed frames and disconnects.
-6. Keep unsupported operations unavailable; only then expose individually validated features.
-
-## Current user-facing state
-
-A30M is listed as the selected device profile, but connection is intentionally disabled in the web-only build. This is an honest capability boundary, not a completed integration. The generic BLE profile remains separate.
+- https://developer.android.com/reference/android/bluetooth/BluetoothDevice#createRfcommSocketToServiceRecord(java.util.UUID)
