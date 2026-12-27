@@ -5,7 +5,7 @@
 **Android preview version:** 5.7.1-android-preview  
 **Repository:** `ALFAQIHRIO-lgtm/Kinetic`  
 **Implementation branch:** `test/connection-attempt-lifecycle`  
-**Last verified CI commit:** `ff4df807296b91e0b98d0c25398c77f99eb535fa`
+**Last verified CI commit:** `008a7aeb61c92f58c2bdc27fdb0373401ada4ce7`
 
 ## 1. Purpose and scope
 
@@ -26,7 +26,7 @@ The repository contains an Android Gradle application module:
 - Java toolchain in CI: JDK 17
 - Preview version: `5.7.1-android-preview`
 
-The native application currently provides a paired-Bluetooth-device inventory and a diagnostic connection foundation. It does not yet provide a validated vehicle diagnostic session or XTOOL-specific protocol adapter.
+The Android launcher hosts the approved, app-owned Kinetic web UI through a restricted WebView. Native RFCOMM transport and diagnostic session components remain an additive foundation; they do not yet provide a validated vehicle diagnostic session or XTOOL-specific protocol adapter.
 
 ## 3. Diagnostic architecture
 
