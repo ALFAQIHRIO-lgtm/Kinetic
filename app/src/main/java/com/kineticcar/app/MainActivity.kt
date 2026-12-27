@@ -81,6 +81,8 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "تحديث الأجهزة المقترنة"
             setOnClickListener {
+                // Stop any previous transport before refreshing the paired-device list.
+                connectionManager.disconnect()
                 if (requiresBluetoothPermission()) {
                     status.text = "إذن Bluetooth مطلوب لعرض الأجهزة."
                     requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), REQUEST_BLUETOOTH)
