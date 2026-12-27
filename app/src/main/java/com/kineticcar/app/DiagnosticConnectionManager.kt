@@ -133,10 +133,14 @@ class DiagnosticConnectionManager(
     private fun cancelCurrentLocked() {
         val previous = activeAttempt
         activeAttempt = null
+
+        // Claim the terminal state before interrupting/closing resources.
+        // Otherwise the worker can win the completion race after cancellation
+        // has begun but before the lifecycle is marked complete.
+        previous?.lifecycle?.tryComplete()
         previous?.timeout?.cancel(false)
         previous?.task?.cancel(true)
         previous?.transport?.close()
-        previous?.lifecycle?.tryComplete()
     }
 
     override fun close() {
