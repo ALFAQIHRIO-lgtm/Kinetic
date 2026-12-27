@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.mock
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -13,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class DiagnosticConnectionManagerTest {
+    private val bluetoothDevice: BluetoothDevice = mock(BluetoothDevice::class.java)
     private class FakeTransport(
         private val blockUntilClosed: Boolean = false,
         private val failConnect: Boolean = false
@@ -71,7 +73,7 @@ class DiagnosticConnectionManagerTest {
         val manager = manager(transport)
         val listener = RecordingListener()
         try {
-            manager.connect(null as BluetoothDevice, UUID.randomUUID(), listener = listener)
+            manager.connect(bluetoothDevice, UUID.randomUUID(), listener = listener)
             assertTrue(waitUntil { listener.connected.get() == 1 })
             assertEquals(1, listener.connecting.get())
             assertTrue(manager.isConnected)
@@ -87,7 +89,7 @@ class DiagnosticConnectionManagerTest {
         val manager = manager(transport)
         val listener = RecordingListener()
         try {
-            manager.connect(null as BluetoothDevice, UUID.randomUUID(), timeoutMs = 5_000, listener = listener)
+            manager.connect(bluetoothDevice, UUID.randomUUID(), timeoutMs = 5_000, listener = listener)
             assertTrue(transport.connectStarted.await(2, TimeUnit.SECONDS))
             manager.disconnect(listener)
             assertEquals(1, listener.disconnected.get())
@@ -107,7 +109,7 @@ class DiagnosticConnectionManagerTest {
         val manager = manager(transport)
         val listener = RecordingListener()
         try {
-            manager.connect(null as BluetoothDevice, UUID.randomUUID(), timeoutMs = 1_000, listener = listener)
+            manager.connect(bluetoothDevice, UUID.randomUUID(), timeoutMs = 1_000, listener = listener)
             assertTrue(transport.connectStarted.await(2, TimeUnit.SECONDS))
             assertTrue(waitUntil { synchronized(listener.failures) { listener.failures.size == 1 } })
             assertFalse(manager.isConnected)
@@ -124,7 +126,7 @@ class DiagnosticConnectionManagerTest {
         val manager = manager(transport)
         val listener = RecordingListener()
         try {
-            manager.connect(null as BluetoothDevice, UUID.randomUUID(), listener = listener)
+            manager.connect(bluetoothDevice, UUID.randomUUID(), listener = listener)
             assertTrue(waitUntil { synchronized(listener.failures) { listener.failures.size == 1 } })
             assertFalse(manager.isConnected)
             assertEquals(0, listener.connected.get())
