@@ -992,6 +992,7 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
 .kc-obd-connection-head{display:flex;align-items:center;gap:10px}.kc-obd-led{width:10px;height:10px;border-radius:50%;background:#d69a42;box-shadow:0 0 0 5px #d69a4218}.kc-obd-led.is-on{background:#35d49a;box-shadow:0 0 0 5px #35d49a20,0 0 15px #35d49a88}
 .kc-obd-connection-copy{display:flex;flex-direction:column;gap:3px}.kc-obd-connection-copy b{font-size:14px}.kc-obd-connection-copy span{font-size:12px;color:#b4c9d0}
 .kc-obd-adapter{margin:13px 0;padding:10px 12px;border-radius:12px;background:#ffffff08;color:#a9c1c9;font-size:12px;direction:ltr;text-align:left}
+.kc-obd-compatibility{padding:11px 12px;margin:0 0 13px;border:1px solid #b98b4b55;border-radius:12px;background:#a8782414;color:#e7c58c;font-size:11px;line-height:1.7}
 .kc-obd-connect-actions{display:flex;gap:8px}.kc-obd-connect{flex:1;min-height:46px;border-radius:14px!important}.kc-obd-disconnect{min-height:46px;border-radius:14px!important}.kc-obd-disconnect:disabled{opacity:.4}
 .kc-obd-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .kc-obd-metric{display:flex;align-items:center;flex-direction:column;gap:5px;padding:13px 5px;border:1px solid #35576a;border-radius:17px;background:linear-gradient(155deg,#1b344d,#102535);color:#eef7ff;text-align:center;min-width:0}
@@ -4257,6 +4258,7 @@ function obd2Screen(v, back = () => carScreen(v)) {
   el('b',L('حالة الاتصال','Connection status'),connCopy);
   const statusText=el('span',L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect'),connCopy);
   const adapter=el('div',L('لم يتم اختيار قارئ بعد','No adapter selected'),connection,'kc-obd-adapter');
+  const compatibility=el('div',L('التوافق الحالي: قارئات OBD2 التي تعمل ببروتوكول Bluetooth Low Energy (BLE) فقط عبر Chrome على Android. قارئات Bluetooth Classic / SPP لا تعمل من هذه الصفحة حالياً.','Current compatibility: OBD2 adapters using Bluetooth Low Energy (BLE) through Chrome on Android only. Bluetooth Classic / SPP adapters are not supported by this page yet.'),connection,'kc-obd-compatibility');
   const buttons=el('div',null,connection,'kc-obd-connect-actions');
   const connectBtn=el('button',L('اتصال بالقارئ','Connect adapter'),buttons,'btn primary kc-obd-connect');
   const disconnectBtn=el('button',L('قطع الاتصال','Disconnect'),buttons,'btn ghost kc-obd-disconnect');
