@@ -170,3 +170,15 @@ DTC clearing, active tests, resets, coding, adaptations and actuator operations 
 ## 10. Change control
 
 This branch is a draft engineering workstream. Keep the pull request in Draft until the code and CI results have been reviewed. Do not merge it into `main` as part of documentation work alone. Update this document when implementation or verification status changes, and distinguish code that exists from behavior demonstrated on physical hardware.
+
+
+## 11. WebView bridge contract — initial increment
+
+A versioned, read-only JavaScript bridge contract has been added in `KineticWebBridge`:
+
+- bridge name: `KineticNative`;
+- contract version: `1`;
+- read-only methods: bridge version, diagnostic session status and capability flags;
+- no Bluetooth connection, raw transport, UUID selection or diagnostic command method is exposed.
+
+The contract has JVM tests for its allow-listed capability flags and session command gate. It is not yet attached to a WebView: the current `MainActivity` still renders the native paired-device screen. The trusted web UI must be packaged and origin-restricted before the bridge is attached. See `docs/WEBVIEW-BRIDGE-CONTRACT.md`.
