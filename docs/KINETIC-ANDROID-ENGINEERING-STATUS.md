@@ -182,3 +182,15 @@ A versioned, read-only JavaScript bridge contract has been added in `KineticWebB
 - no Bluetooth connection, raw transport, UUID selection or diagnostic command method is exposed.
 
 The contract has JVM tests for its allow-listed capability flags and session command gate. It is not yet attached to a WebView: the current `MainActivity` still renders the native paired-device screen. The trusted web UI must be packaged and origin-restricted before the bridge is attached. See `docs/WEBVIEW-BRIDGE-CONTRACT.md`.
+
+
+## 12. Local WebView host implementation
+
+- The approved root `index.html` is packaged unchanged at `app/src/main/assets/kinetic/index.html`; the root web application remains untouched.
+- `MainActivity` now hosts that app-owned asset through AndroidX `WebViewAssetLoader` using the HTTPS app-assets origin.
+- JavaScript and DOM storage are enabled for the trusted local application. File/content access, mixed content, pop-up windows and arbitrary navigation are disabled.
+- Resource interception permits the local app-assets origin and the configured Supabase project host only; other remote resources are blocked.
+- The read-only `KineticNative` bridge is attached to the trusted local page. It exposes bridge version, diagnostic status and capability metadata only.
+- A visible native fallback message is shown if the main local document fails to load.
+- This is source-level integration pending CI verification and physical Android WebView testing. Supabase authentication/network behavior, PWA service-worker behavior, and actual device rendering still require runtime validation.
+- No Bluetooth device enumeration, transport socket, XTOOL UUID, raw bytes or diagnostic command API is exposed to JavaScript.
