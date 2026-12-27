@@ -1,12 +1,12 @@
 # Kinetic Car — WebView Bridge Contract
 
-**Status:** Bridge contract v1 scaffold implemented; WebView host integration is not yet enabled.  
+**Status:** WebView host implemented in the Android preview; automated URL-policy tests added. Physical-device validation remains pending.  
 **Platform:** Android Native / Kotlin  
 **Baseline:** Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX)
 
 ## 1. Objective
 
-Define a narrow, versioned boundary between trusted Kinetic web UI content and the Android host. The first increment is deliberately read-only. It proves that the JavaScript-facing contract can report native bridge version, diagnostic session state and capability flags without granting access to Bluetooth transport or vehicle commands.
+Define a narrow, versioned boundary between the trusted, app-owned Kinetic web UI and the Android host. The bridge is deliberately read-only: it reports its version, diagnostic session state and capability metadata. It does not provide Bluetooth transport or vehicle-command access.
 
 ## 2. Implemented contract
 
@@ -14,15 +14,13 @@ Kotlin class: `KineticWebBridge`
 JavaScript interface name: `KineticNative`  
 Contract version: `1`
 
-Methods exposed to JavaScript:
-
 | Method | Return | Scope |
 |---|---|---|
 | `getBridgeVersion()` | String | Returns contract version |
 | `getDiagnosticStatus()` | JSON string | Current state and command gate |
 | `getCapabilities()` | JSON string | Explicit allow-listed capability flags |
 
-Capability response currently declares:
+Capability metadata declares:
 - diagnostic session status: available;
 - paired-device listing through the web bridge: unavailable;
 - Bluetooth connection through the web bridge: unavailable;
@@ -32,36 +30,39 @@ Capability response currently declares:
 
 The status response reflects `DiagnosticSessionController`. Command eligibility is true only when the controller is in `SESSION_READY`. This does not create a JavaScript command method; the bridge remains read-only.
 
-## 3. Explicitly excluded surface
+## 3. WebView host implementation
+
+- The reviewed root `index.html` is packaged as `app/src/main/assets/kinetic/index.html`; the source web application remains unchanged.
+- `MainActivity` loads the packaged page through AndroidX `WebViewAssetLoader` at the HTTPS app-assets origin.
+- JavaScript and DOM storage are enabled for the app-owned UI. File/content access, file-URL cross-origin access, mixed content, pop-up windows and arbitrary navigation are disabled.
+- `KineticWebViewPolicy` is the single URL-policy implementation used by the host:
+  - top-level navigation is permitted only to the exact HTTPS app-assets origin and the `/assets/kinetic/` path;
+  - remote resources are permitted only from the exact HTTPS Supabase project host;
+  - user-info authorities, non-standard ports, lookalike hosts, malformed URLs and all other origins are rejected.
+- The read-only bridge is installed before the trusted local document executes. The host never navigates the bridge-enabled WebView to an external page.
+- Main-frame load failures and WebView renderer termination remove the bridge and destroy the failed WebView before showing a native fallback screen.
+- The bridge is removed and the WebView is destroyed during activity teardown.
+
+## 4. Explicitly excluded surface
 
 Do not expose any of the following through `addJavascriptInterface`:
-
 - `BluetoothDevice`, `BluetoothSocket`, InputStream or OutputStream;
 - caller-provided service UUIDs;
 - arbitrary byte-array writes or raw RFCOMM operations;
 - arbitrary Android intents, activity launching or permissions;
 - filesystem, preferences, credentials, tokens or arbitrary network access;
 - generic method dispatch or reflection;
-- DTC clear, active tests, coding, resets or actuator commands.
+- DTC clearing, active tests, coding, resets or actuator commands.
 
-A web page must never be able to bypass the native session state gate.
+A web page must never be able to bypass the native session state gate. URL restrictions and the Content Security Policy are defense-in-depth; they do not turn an untrusted page into a trusted one.
 
-## 4. WebView host integration gate
+## 5. Authentication and external navigation
 
-The bridge contract class is implemented and unit-tested, but the current `MainActivity` still renders the native paired-device screen and does not instantiate a WebView. Therefore the bridge is **not yet attached to a WebView**, and the web UI cannot call it in this revision.
+The packaged web UI currently configures Supabase email sign-up with an email redirect to the configured Netlify site. The privileged WebView intentionally blocks external top-level navigation; it does not currently implement OAuth provider pop-ups or external redirect hand-off. Any future OAuth or deep-link flow must be designed explicitly (for example, a verified HTTPS app link or a system-browser flow) without exposing the JavaScript bridge to the external page. Do not weaken the WebView allowlist to make an authentication redirect work.
 
-Before attaching it:
-1. Package and load the reviewed, app-owned Kinetic web UI from a controlled local asset origin.
-2. Disable cleartext traffic and unnecessary file/content access; enable JavaScript only for the trusted app UI that requires it.
-3. Do not load arbitrary remote URLs in the bridge-enabled WebView.
-4. Add the interface only after the trusted local content is loaded; remove it when navigating away.
-5. Restrict navigation to the app's own asset origin and deny external navigation inside the privileged WebView.
-6. Add lifecycle handling, renderer failure handling and tests for navigation/origin policy.
-7. Verify the bridge on physical Android devices and inspect the packaged UI's use of local storage, downloads, external links and service workers before switching the launcher screen.
+Supabase API requests remain limited to the configured Supabase HTTPS origin. The root page Content Security Policy also limits `connect-src` to that origin.
 
-The bridge must not be attached to untrusted pages. Android's JavaScript interface is a privileged boundary; origin restrictions are therefore mandatory.
-
-## 5. Future API evolution
+## 6. Future API evolution
 
 Version 1 is read-only. Any future write-capable API requires:
 - a new explicitly reviewed method, not a generic command executor;
@@ -73,11 +74,13 @@ Version 1 is read-only. Any future write-capable API requires:
 
 The XTOOL A30M path remains disabled until its exact Bluetooth profile, service UUID and protocol are verified for the user's hardware revision.
 
-## 6. Verification
+## 7. Verification and remaining gates
 
-The bridge contract unit tests cover:
-- stable version and allow-listed capability flags;
-- no Bluetooth connection, raw transport or diagnostic command API exposure;
-- command eligibility remaining false before `SESSION_READY`.
+JVM tests cover:
+- stable bridge version and allow-listed read-only capability flags;
+- command eligibility remaining false before `SESSION_READY`;
+- exact app-assets navigation origin and path;
+- exact Supabase resource origin;
+- rejection of lookalike hosts, user-info authorities, non-standard ports, malformed URLs and non-HTTPS schemes.
 
-These are JVM contract tests. They do not verify a live WebView, a physical Bluetooth device or A30M interoperability.
+These tests validate the pure URL policy and bridge contract. They do not verify a live WebView, physical Android rendering, Supabase authentication behavior, email-link return behavior, or XTOOL interoperability. Those require runtime testing on a physical Android device.
