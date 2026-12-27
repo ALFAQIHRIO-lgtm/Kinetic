@@ -1,7 +1,6 @@
 package com.kineticcar.app
 
 import android.webkit.JavascriptInterface
-import androidx.annotation.Keep
 
 /**
  * Read-only, versioned JavaScript bridge contract.
@@ -12,7 +11,6 @@ import androidx.annotation.Keep
  *
  * Attach only to a WebView that loads trusted, app-owned content.
  */
-@Keep
 class KineticWebBridge(
     private val sessionState: () -> DiagnosticSessionState
 ) {
