@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit
 class DiagnosticConnectionManager(
     private val transportFactory: () -> DiagnosticTransport = { AndroidBluetoothClassicTransport() },
     private val callbackHandler: Handler = Handler(Looper.getMainLooper()),
+    private val callbackDispatcher: ((() -> Unit) -> Unit) = { callback -> callbackHandler.post(callback) },
     private val worker: ExecutorService = Executors.newSingleThreadExecutor(),
     private val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
 ) : Closeable {
@@ -96,7 +97,7 @@ class DiagnosticConnectionManager(
             cancelCurrentLocked()
             next
         }
-        if (listener != null) callbackHandler.post {
+        if (listener != null) callbackDispatcher {
             synchronized(lock) {
                 if (!closed) callbackGeneration.runIfCurrent(token) { listener.onDisconnected() }
             }
@@ -123,7 +124,7 @@ class DiagnosticConnectionManager(
     }
 
     private fun postForAttempt(attempt: Attempt, callback: () -> Unit) {
-        callbackHandler.post {
+        callbackDispatcher {
             synchronized(lock) {
                 if (!closed) callbackGeneration.runIfCurrent(attempt.generation) { callback() }
             }
