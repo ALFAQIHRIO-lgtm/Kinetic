@@ -38,11 +38,16 @@ Latest verified run: [Android build #34](https://github.com/ALFAQIHRIO-lgtm/Kine
 
 The unit tests use fake transports and controlled callbacks. They do not establish physical A30M interoperability.
 
+## WebView bridge status
+
+A versioned read-only bridge contract (`KineticNative`, v1) is implemented and unit-tested. It exposes only bridge version, diagnostic status and capability metadata. It is not yet attached to a WebView; trusted local UI packaging and navigation/origin restrictions are required first. No Bluetooth or diagnostic command API is exposed.
+
 ## Engineering documentation
 
 - [Android Engineering Status](docs/KINETIC-ANDROID-ENGINEERING-STATUS.md)
 - [XTOOL A30M Android Integration Status](docs/XTOOL-A30M-ANDROID-INTEGRATION.md)
 - [XTOOL A30M Protocol Research](docs/XTOOL-A30M-PROTOCOL-RESEARCH.md)
+- [WebView Bridge Contract](docs/WEBVIEW-BRIDGE-CONTRACT.md)
 
 ## Next gates
 
