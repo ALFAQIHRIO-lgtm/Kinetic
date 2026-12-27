@@ -949,6 +949,36 @@ main.home-layout>.legal{order:20;margin:0;text-align:center;font-size:9px;color:
  .kc-home-bottom-nav{border-radius:22px 22px 0 0}
 }
 
+
+/* Compact single-line brand header — removes the duplicated hero banner */
+main.home-layout>.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:7px 3px 13px;margin:0 2px 2px;min-height:74px;
+}
+main.home-layout>.topbar .topbar-start{flex:1;min-width:0}
+main.home-layout>.topbar .topbar-start>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+main.home-layout>.topbar .brand-title{
+  font-size:clamp(23px,6.5vw,31px);line-height:1;letter-spacing:.7px;
+  white-space:nowrap;direction:ltr;text-align:start;
+}
+main.home-layout>.topbar .brand-sub{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+  font-size:11px;line-height:1.2;color:#b9cbdc;
+}
+main.home-layout>.topbar .brand-tagline{white-space:nowrap}
+main.home-layout>.topbar .ver-pill{
+  display:inline-flex;align-items:center;white-space:nowrap;
+  padding:3px 8px;border-radius:99px;font-size:10px;line-height:1.2;
+  background:#19b99a20;border:1px solid #38d4bd55;color:#4ce0cb;
+}
+main.home-layout>.topbar .topbar-actions{display:flex;align-items:center;gap:7px;flex:none}
+main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
+@media(min-width:760px){
+ main.home-layout>.topbar{min-height:84px}
+ main.home-layout>.topbar .brand-title{font-size:34px}
+ main.home-layout>.topbar .brand-sub{font-size:12px}
+}
+
 </style>
 </head>
 <body>
@@ -2042,7 +2072,7 @@ function renderTopBar(titleText, back, { isHome = false } = {}) {
     const wrap = el('div', null, start);
     el('h1', 'KINETIC CAR', wrap, 'brand-title');
     const sub = el('div', null, wrap, 'brand-sub');
-    el('span', L('متابعة وصيانة السيارات', 'Garage & Maintenance'), sub);
+    el('span', L('متابعة وصيانة السيارات', 'Garage & Maintenance'), sub, 'brand-tagline');
     el('span', 'v' + APP_VERSION, sub, 'ver-pill');
   } else {
     el('h1', titleText, start, 'page-title');
@@ -2210,21 +2240,6 @@ function home() {
   const allAlerts = getAlerts();
   const totalSpend = cars.reduce((sum, v) => sum + totalCost(v), 0);
   const primary = cars[0] || null;
-
-  // Cinematic dashboard hero
-  const hero = el('section', null, app, 'kc-home-hero');
-  const heroCopy = el('div', null, hero, 'kc-home-hero-copy');
-  el('div', 'KINETIC CAR', heroCopy, 'kc-home-wordmark');
-  el('div', L('قيادة أذكى. تجربة أفضل.', 'Smarter driving. Better ownership.'), heroCopy, 'kc-home-tagline');
-  el('span', 'ANDROID OBD2', heroCopy, 'kc-home-edition');
-  const heroVisual = el('div', null, hero, 'kc-home-hero-visual');
-  if (primary && primary.settings && primary.settings.photo && /^data:image\//.test(primary.settings.photo)) {
-    const img = el('img', null, heroVisual);
-    img.src = primary.settings.photo;
-    img.alt = primary.name || 'Vehicle';
-  } else {
-    el('span', '🚘', heroVisual, 'kc-home-car-symbol');
-  }
 
   // Three live overview metrics
   const stats = el('section', null, app, 'kc-home-stats');
