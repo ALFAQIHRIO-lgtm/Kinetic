@@ -32,7 +32,7 @@ The status response reflects `DiagnosticSessionController`. Command eligibility 
 
 ## 3. WebView host implementation
 
-- The Android asset `app/src/main/assets/kinetic/index.html` is packaged from the approved web UI. The Android copy omits PWA manifest and icon references because those referenced files are not present in the repository; the root web UI remains unchanged.
+- The Android asset `app/src/main/assets/kinetic/index.html` is a platform-specific packaged copy of the approved web UI. It omits PWA manifest/icon references and service-worker registration because those referenced assets/worker are absent; the root web UI remains unchanged.
 - `MainActivity` loads the packaged page through AndroidX `WebViewAssetLoader` at the HTTPS app-assets origin.
 - JavaScript and DOM storage are enabled for the app-owned UI. File/content access, file-URL cross-origin access, mixed content, pop-up windows and arbitrary navigation are disabled.
 - `KineticWebViewPolicy` is the single URL-policy implementation used by the host:
