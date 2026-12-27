@@ -84,3 +84,8 @@ JVM tests cover:
 - rejection of lookalike hosts, user-info authorities, non-standard ports, malformed URLs and non-HTTPS schemes.
 
 These tests validate the pure URL policy and bridge contract. They do not verify a live WebView, physical Android rendering, Supabase authentication behavior, email-link return behavior, or XTOOL interoperability. Those require runtime testing on a physical Android device.
+
+
+## 8. OBD2 screen bridge status integration
+
+The packaged OBD2 screen now reads the read-only `KineticNative` bridge when present. It displays the native session state and the bridge-reported Bluetooth/diagnostic-command capability flags. In a normal browser without the native bridge, it reports that the Android app is required. This is status visibility only: the bridge still exposes no Bluetooth connection method, no paired-device listing and no diagnostic command API. The new UI integration is committed as `fcaf62e32eb4d7db592c86f5aa71e65226a329ca`; CI verification for this commit is pending.
