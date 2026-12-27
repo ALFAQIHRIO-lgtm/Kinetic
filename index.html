@@ -979,6 +979,39 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
  main.home-layout>.topbar .brand-sub{font-size:12px}
 }
 
+
+/* Kinetic OBD2 diagnostic console */
+.kc-obd-shell{display:grid;gap:14px;padding-bottom:24px}
+.kc-obd-hero{position:relative;overflow:hidden;padding:20px;border-radius:24px;border:1px solid #4e7794;background:radial-gradient(ellipse at 12% 95%,#2a6680 0,transparent 42%),linear-gradient(135deg,#172c46,#0c1c2b 70%);box-shadow:0 12px 30px #0003;color:#f3f8ff}
+.kc-obd-hero:after{content:"";position:absolute;width:180px;height:180px;border:1px solid #8bc6e522;border-radius:50%;right:-70px;top:-85px;box-shadow:0 0 0 18px #8bc6e511,0 0 0 38px #8bc6e508;pointer-events:none}
+.kc-obd-hero-top{display:flex;align-items:center;gap:15px;position:relative;z-index:1}
+.kc-obd-engine-icon{width:64px;height:64px;display:grid;place-items:center;border-radius:19px;background:#d9efff;color:#14283c;font-size:38px;font-weight:900;box-shadow:inset 0 0 0 1px #fff8}
+.kc-obd-hero-copy{min-width:0}.kc-obd-eyebrow{font-size:10px;letter-spacing:1.8px;color:#67dfc8;font-weight:900}.kc-obd-hero h2{margin:3px 0;font-size:25px}.kc-obd-hero p{margin:0;color:#b8c9d9;font-size:12px}
+.kc-obd-protocol{display:inline-flex;margin-top:17px;padding:7px 12px;border:1px solid #9bbbd455;border-radius:30px;background:#fff1;color:#d4e6f7;font-size:10px;font-weight:800;letter-spacing:1px;direction:ltr}
+.kc-obd-connection{padding:16px;border:1px solid #294958;border-radius:20px;background:linear-gradient(145deg,#132c38,#0b2029);color:#eff8fa}
+.kc-obd-connection-head{display:flex;align-items:center;gap:10px}.kc-obd-led{width:10px;height:10px;border-radius:50%;background:#d69a42;box-shadow:0 0 0 5px #d69a4218}.kc-obd-led.is-on{background:#35d49a;box-shadow:0 0 0 5px #35d49a20,0 0 15px #35d49a88}
+.kc-obd-connection-copy{display:flex;flex-direction:column;gap:3px}.kc-obd-connection-copy b{font-size:14px}.kc-obd-connection-copy span{font-size:12px;color:#b4c9d0}
+.kc-obd-adapter{margin:13px 0;padding:10px 12px;border-radius:12px;background:#ffffff08;color:#a9c1c9;font-size:12px;direction:ltr;text-align:left}
+.kc-obd-connect-actions{display:flex;gap:8px}.kc-obd-connect{flex:1;min-height:46px;border-radius:14px!important}.kc-obd-disconnect{min-height:46px;border-radius:14px!important}.kc-obd-disconnect:disabled{opacity:.4}
+.kc-obd-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kc-obd-metric{display:flex;align-items:center;flex-direction:column;gap:5px;padding:13px 5px;border:1px solid #35576a;border-radius:17px;background:linear-gradient(155deg,#1b344d,#102535);color:#eef7ff;text-align:center;min-width:0}
+.kc-obd-metric-icon{font-size:20px;color:#67d9c2}.kc-obd-metric small{font-size:10px;color:#b7cbd7}.kc-obd-metric b{font-size:25px;font-variant-numeric:tabular-nums}.kc-obd-metric .kc-obd-unit{font-size:10px;color:#6fd9c5}
+.kc-obd-section-head,.kc-obd-result-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.kc-obd-section-head h3,.kc-obd-result-head h3,.kc-obd-history h3{margin:0;font-size:16px;color:#eef5f8}.kc-obd-section-note{font-size:10px;color:#88a5b2}
+.kc-obd-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.kc-obd-action{display:flex;align-items:center;gap:10px;min-width:0;min-height:84px;padding:12px;border:1px solid #34566a;border-radius:17px;background:linear-gradient(145deg,#1a344a,#102430);color:#f3f8fb;text-align:start;cursor:pointer}
+.kc-obd-action.is-primary{border-color:#3b9d91;background:linear-gradient(145deg,#174b51,#123342);box-shadow:inset 0 0 0 1px #5be0c01a}
+.kc-obd-action-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:#d8efff;color:#193349;font-size:24px;font-weight:900}
+.kc-obd-action-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.kc-obd-action-copy b{font-size:12px;line-height:1.35}.kc-obd-action-copy small{font-size:9px;line-height:1.4;color:#a9c2ce}.kc-obd-action-arrow{font-size:22px;color:#80a6b8}
+.kc-obd-results,.kc-obd-history{padding:15px;border:1px solid #294958;border-radius:19px;background:#10252f;color:#edf5f7}
+.kc-obd-result-badge{padding:5px 9px;border-radius:30px;background:#ffffff0d;color:#8fd9c9;font-size:10px;white-space:nowrap}
+.kc-obd-result-body{margin-top:13px}.kc-obd-empty,.kc-obd-history-empty{padding:17px 12px;border:1px dashed #476273;border-radius:13px;color:#a9c0ca;font-size:12px;line-height:1.7;text-align:center}
+.kc-obd-clean{padding:13px;border-radius:12px;background:#164b3b55;color:#7fe0b8;font-size:12px;line-height:1.6}
+.kc-obd-code-group{margin-top:13px}.kc-obd-code-group h4{margin:0 0 8px;color:#9ddbd2;font-size:13px}.kc-obd-code{margin:7px 0;padding:12px;border:1px solid #34505e;border-radius:13px;background:#172f3b}.kc-obd-code-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.kc-obd-code-top b{font-size:18px;letter-spacing:1px;color:#fff}.kc-obd-risk{font-size:10px;color:#ffc47b}.kc-obd-code p{margin:7px 0;font-size:12px}.kc-obd-code small{font-size:10px;line-height:1.6;color:#a9c0cb}.kc-obd-muted{font-size:11px;color:#94aeb8}
+.kc-obd-live-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kc-obd-live-item{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:13px;background:#1a3542;border:1px solid #355261}.kc-obd-live-item small{font-size:10px;color:#b5cbd3}.kc-obd-live-item b{font-size:22px;color:#f4fbff;font-variant-numeric:tabular-nums}.kc-obd-live-item span{font-size:10px;color:#69d9c2}
+.kc-obd-freeze{display:flex;flex-direction:column;gap:7px;padding:14px;border-radius:13px;background:#1a3542}.kc-obd-freeze b{font-size:26px;color:#77e0c8}.kc-obd-freeze small{font-size:11px;color:#b5cbd3;overflow-wrap:anywhere}
+.kc-obd-history{display:grid;gap:9px}.kc-obd-history-row{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid #ffffff14}.kc-obd-history-row b{font-size:11px}.kc-obd-history-row small{font-size:10px;color:#a9c0cb;overflow-wrap:anywhere}
+@media(max-width:380px){.kc-obd-action{gap:7px;padding:9px}.kc-obd-action-icon{width:32px;height:32px}.kc-obd-action-copy b{font-size:11px}.kc-obd-metric b{font-size:22px}}
+
 </style>
 </head>
 <body>
@@ -4206,32 +4239,83 @@ const KC_OBD2 = (() => {
 function obd2Screen(v, back = () => carScreen(v)) {
   const returnTo = typeof back === 'function' ? back : () => carScreen(v);
   app.textContent=''; scrollTo(0,0);
-  renderTopBar(L('Kinetic OBD2','Kinetic OBD2'),returnTo);
-  const intro=el('section',null,app,'card');
-  el('h3',L('تشخيص عبر قارئ OBD2','OBD2 diagnostics'),intro);
-  el('p',L('إصدار Android: استخدم Google Chrome على Android عبر HTTPS، مع تفعيل Bluetooth وإذن الأجهزة القريبة. يدعم حالياً محولات BLE المتوافقة مع ELM327؛ محولات Bluetooth Classic وWi‑Fi تحتاج طبقة اتصال مختلفة.','Android edition: use Google Chrome on Android over HTTPS, enable Bluetooth and Nearby Devices permission. Supports compatible ELM327 BLE adapters; Bluetooth Classic and Wi‑Fi adapters require a different transport.'),intro,'note-text');
-  const status=el('div',null,app,'card');
-  const statusText=el('p',L('غير متصل — شغّل السيارة أو ضع المفتاح على ON ثم اختر الاتصال.','Disconnected — switch ignition to ON, then connect.'),status,'note-text');
-  const buttons=el('div',null,status,'btn-row');
-  const connectBtn=el('button',L('🔵 اتصال قارئ OBD2','🔵 Connect OBD2 adapter'),buttons,'btn primary');
-  const disconnectBtn=el('button',L('قطع الاتصال','Disconnect'),buttons,'btn ghost');
-  const results=el('section',null,app,'card'); el('h3',L('نتائج الفحص','Diagnostic results'),results);
-  const resultBody=el('div',null,results,'note-text'); resultBody.textContent=L('لا توجد قراءة بعد.','No readings yet.');
-  const actionGrid=el('div',null,app,'menu-grid');
-  const addAction=(label,fn)=>{const b=el('button',label,actionGrid,'btn ghost');b.onclick=fn;return b;};
-  addAction(L('فحص جميع أكواد الأعطال','Read all DTC types'),async()=>{await run(async()=>{const r=await KC_OBD2.readAllCodes();v.obd2History=Array.isArray(v.obd2History)?v.obd2History:[];v.obd2History.unshift({date:new Date().toISOString(),odometer:Number(v.current)||0,codes:r.codes,dtc:r});v.obd2History=v.obd2History.slice(0,30);save();resultBody.textContent='';const groups=[[L('أكواد مخزنة','Stored'),r.stored],[L('أكواد معلّقة','Pending'),r.pending],[L('أكواد دائمة','Permanent'),r.permanent]];groups.forEach(([label,g])=>{el('h4',label+' ('+g.codes.length+')',resultBody);if(!g.codes.length)el('p',L('لا توجد أكواد في هذه الفئة أو لم تُرجع الوحدة بيانات.','No codes returned for this category.'),resultBody,'note-text');g.codes.forEach(code=>{const d=KC_OBD2.describe(code);const c=el('div',null,resultBody,'card');el('b',code,c);el('p',d.description,c);el('p',L('الخطورة: ','Risk: ')+d.risk,c,'note-text');el('p',L('أسباب محتملة: ','Possible causes: ')+d.causes,c,'note-text');});});});});
-  addAction(L('البيانات الحية','Live data'),async()=>{await run(async()=>{const rows=await KC_OBD2.liveData();v.obd2History=Array.isArray(v.obd2History)?v.obd2History:[];v.obd2History.unshift({date:new Date().toISOString(),odometer:Number(v.current)||0,codes:[],liveData:rows});v.obd2History=v.obd2History.slice(0,30);save();resultBody.textContent='';if(!rows.length)el('p',L('لا توجد PIDs مدعومة أو لم تصل استجابة.','No supported PIDs responded.'),resultBody);rows.forEach(x=>el('p',`${x.label}: ${x.value} ${x.unit}`,resultBody));});});
-  addAction(L('قراءة Freeze Frame','Read Freeze Frame'),async()=>{await run(async()=>{const f=await KC_OBD2.freezeFrame();resultBody.textContent='';el('p',f.available?L('سرعة المحرك وقت تسجيل الإطار: ','Engine RPM at stored frame: ')+f.rpm+' rpm':L('لم تُرجع الوحدة بيانات RPM للإطار المجمد.','No RPM freeze-frame data returned.'),resultBody);el('p',L('الاستجابة الخام: ','Raw response: ')+f.raw,resultBody,'note-text');});});
-  addAction(L('مسح الأكواد','Clear codes'),()=>confirmScreen(L('تأكيد مسح الأعطال','Confirm clear codes'),L('سيتم إرسال أمر المسح إلى وحدة التحكم. المسح لا يصلح سبب العطل وقد يمسح Freeze Frame وبيانات الجاهزية. احفظ تقرير الفحص أولاً.','This sends a clear command. It does not repair the cause and may erase freeze-frame/readiness data. Save the report first.'),async()=>{try{const raw=await KC_OBD2.clearCodes();toast(L('تم إرسال أمر المسح. تحقق بإعادة القراءة.','Clear command sent. Verify by reading again.'));resultBody.textContent=raw;obd2Screen(v);}catch(e){toast(e.message||String(e));}},()=>obd2Screen(v),L('إرسال أمر المسح','Send clear command'),true));
-  const history=el('section',null,app,'card');el('h3',L('سجل التشخيص','Diagnostic history'),history);
-  const entries=Array.isArray(v.obd2History)?v.obd2History:[];
-  if(!entries.length)el('p',L('لا توجد فحوصات محفوظة لهذه السيارة.','No saved scans for this vehicle.'),history,'note-text');
-  entries.slice(0,10).forEach(x=>{const line=el('div',null,history,'history-row');el('b',new Date(x.date).toLocaleString(AR?'ar-LY':'en-US'),line);el('small',`${L('العداد: ','Odometer: ')}${x.odometer} · ${L('الأكواد: ','Codes: ')}${(x.codes||[]).join(', ')||L('لا يوجد','None')}`,line);});
-  async function run(fn){if(KC_OBD2.state.busy)return;KC_OBD2.state.busy=true;try{if(!KC_OBD2.state.connected)throw new Error(L('اتصل بالقارئ أولاً.','Connect an adapter first.'));await fn();}catch(e){toast(e.message||String(e));}finally{KC_OBD2.state.busy=false;}}
-  connectBtn.onclick=async()=>{connectBtn.disabled=true;try{const r=await KC_OBD2.connect();statusText.textContent=L('متصل: ','Connected: ')+r.name+' — '+r.transport+' — '+r.supportedPids.length+' PIDs';toast(L('تم الاتصال واجتاز اختبار ELM/OBD-II.','Connected and passed ELM/OBD-II handshake.')); }catch(e){statusText.textContent=e.message||String(e);toast(e.message||String(e));KC_OBD2.disconnect();}finally{connectBtn.disabled=false;}};
-  disconnectBtn.onclick=()=>{KC_OBD2.disconnect();statusText.textContent=L('تم قطع الاتصال.','Disconnected.');};
-}
+  renderTopBar(L('مركز التشخيص الذكي','Smart Diagnostic Center'),returnTo);
+  const shell=el('section',null,app,'kc-obd-shell');
+  const hero=el('div',null,shell,'kc-obd-hero');
+  const heroTop=el('div',null,hero,'kc-obd-hero-top');
+  el('div','⌁',heroTop,'kc-obd-engine-icon');
+  const heroCopy=el('div',null,heroTop,'kc-obd-hero-copy');
+  el('span','KINETIC DIAGNOSTICS',heroCopy,'kc-obd-eyebrow');
+  el('h2',L('فحص السيارة','Vehicle scan'),heroCopy);
+  el('p',L('قراءة مباشرة من كمبيوتر السيارة','Live data from the vehicle ECU'),heroCopy);
+  el('div','OBD-II  ·  ANDROID BLE',hero,'kc-obd-protocol');
 
+  const connection=el('section',null,shell,'kc-obd-connection');
+  const connHead=el('div',null,connection,'kc-obd-connection-head');
+  const led=el('span',null,connHead,'kc-obd-led');
+  const connCopy=el('div',null,connHead,'kc-obd-connection-copy');
+  el('b',L('حالة الاتصال','Connection status'),connCopy);
+  const statusText=el('span',L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect'),connCopy);
+  const adapter=el('div',L('لم يتم اختيار قارئ بعد','No adapter selected'),connection,'kc-obd-adapter');
+  const buttons=el('div',null,connection,'kc-obd-connect-actions');
+  const connectBtn=el('button',L('اتصال بالقارئ','Connect adapter'),buttons,'btn primary kc-obd-connect');
+  const disconnectBtn=el('button',L('قطع الاتصال','Disconnect'),buttons,'btn ghost kc-obd-disconnect');
+  disconnectBtn.disabled=true;
+
+  const metrics=el('div',null,shell,'kc-obd-metrics');
+  const metricCard=(icon,label,value,unit,id)=>{const c=el('div',null,metrics,'kc-obd-metric');el('span',icon,c,'kc-obd-metric-icon');el('small',label,c);const n=el('b',value,c);if(id)n.id=id;if(unit)el('small',unit,c,'kc-obd-unit');return n;};
+  const rpmValue=metricCard('◉',L('سرعة المحرك','Engine RPM'),'—','rpm');
+  const speedValue=metricCard('↗',L('سرعة السيارة','Vehicle speed'),'—','km/h');
+  const coolantValue=metricCard('♨',L('حرارة المحرك','Coolant temp'),'—','°C');
+
+  const quick=el('div',null,shell,'kc-obd-section-head');
+  el('h3',L('أدوات التشخيص','Diagnostic tools'),quick);
+  el('span',L('أربع وظائف أساسية','Core functions'),quick,'kc-obd-section-note');
+  const actions=el('div',null,shell,'kc-obd-actions');
+  const makeAction=(icon,title,sub,fn,primary=false)=>{const b=el('button',null,actions,'kc-obd-action'+(primary?' is-primary':''));b.type='button';el('span',icon,b,'kc-obd-action-icon');const c=el('span',null,b,'kc-obd-action-copy');el('b',title,c);el('small',sub,c);el('span','›',b,'kc-obd-action-arrow');b.onclick=fn;return b;};
+
+  const results=el('section',null,shell,'kc-obd-results');
+  const resultHead=el('div',null,results,'kc-obd-result-head');
+  el('h3',L('نتائج الفحص','Scan results'),resultHead);
+  const resultBadge=el('span',L('بانتظار الفحص','Awaiting scan'),resultHead,'kc-obd-result-badge');
+  const resultBody=el('div',null,results,'kc-obd-result-body');
+  el('div',L('اتصل بقارئ OBD2 ثم ابدأ بفحص الأكواد أو قراءة البيانات الحية.','Connect an OBD2 adapter, then scan fault codes or read live data.'),resultBody,'kc-obd-empty');
+
+  const history=el('section',null,shell,'kc-obd-history');
+  el('h3',L('سجل التشخيص','Diagnostic history'),history);
+  const entries=Array.isArray(v.obd2History)?v.obd2History:[];
+  if(!entries.length)el('p',L('ستظهر هنا نتائج الفحوصات المحفوظة لهذه السيارة.','Saved scans for this vehicle will appear here.'),history,'kc-obd-history-empty');
+  entries.slice(0,8).forEach(x=>{const line=el('div',null,history,'kc-obd-history-row');const d=new Date(x.date);el('b',Number.isNaN(d.getTime())?'—':d.toLocaleString(AR?'ar-LY':'en-US'),line);el('small',L('العداد: ','Odometer: ')+(Number(x.odometer)||0)+' · '+L('الأكواد: ','Codes: ')+((x.codes||[]).join(', ')||L('لا يوجد','None')),line);});
+
+  function connectedUI(r){led.classList.add('is-on');statusText.textContent=L('متصل · اجتاز اختبار OBD-II','Connected · OBD-II handshake passed');adapter.textContent=(r?.name||KC_OBD2.state.adapterName||'OBD-II')+' · '+(r?.transport||KC_OBD2.state.transport);connectBtn.disabled=true;disconnectBtn.disabled=false;resultBadge.textContent=L('متصل','Connected');}
+  function disconnectedUI(message){led.classList.remove('is-on');statusText.textContent=message||L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect');adapter.textContent=L('لم يتم اختيار قارئ بعد','No adapter selected');connectBtn.disabled=false;disconnectBtn.disabled=true;resultBadge.textContent=L('غير متصل','Offline');}
+  function saveHistory(item){v.obd2History=Array.isArray(v.obd2History)?v.obd2History:[];v.obd2History.unshift(Object.assign({date:new Date().toISOString(),odometer:Number(v.current)||0},item));v.obd2History=v.obd2History.slice(0,30);save();}
+  function showCodes(r){
+    resultBody.textContent='';
+    const groups=[[L('أكواد مخزنة','Stored codes'),r.stored],[L('أكواد معلّقة','Pending codes'),r.pending],[L('أكواد دائمة','Permanent codes'),r.permanent]];
+    const total=r.codes.length;resultBadge.textContent=total?L(total+' كود مسجل',total+' codes found'):L('لا توجد أكواد','No fault codes');
+    if(!total)el('div',L('لم تُرجع وحدة التحكم أي أكواد في الفئات المقروءة. هذا لا يعني فحص جميع وحدات السيارة.','No codes were returned in the supported categories. This does not mean every vehicle module was scanned.'),resultBody,'kc-obd-clean');
+    groups.forEach(([label,g])=>{const group=el('div',null,resultBody,'kc-obd-code-group');el('h4',label+' · '+g.codes.length,group);if(!g.codes.length){el('p',L('لا توجد أكواد أو لم تُرجع الوحدة بيانات.','No codes returned.'),group,'kc-obd-muted');return;}g.codes.forEach(code=>{const d=KC_OBD2.describe(code);const c=el('article',null,group,'kc-obd-code');const top=el('div',null,c,'kc-obd-code-top');el('b',code,top);el('span',d.risk,top,'kc-obd-risk');el('p',d.description,c);el('small',L('أسباب محتملة: ','Possible causes: ')+d.causes,c);});});
+  }
+  function showLive(rows){
+    resultBody.textContent='';resultBadge.textContent=L(rows.length+' قراءة',rows.length+' readings');
+    if(!rows.length){el('div',L('لم تصل بيانات حية. تحقق من دعم PIDs في سيارتك.','No live values received. Check vehicle PID support.'),resultBody,'kc-obd-empty');return;}
+    const grid=el('div',null,resultBody,'kc-obd-live-grid');
+    rows.forEach(x=>{const c=el('div',null,grid,'kc-obd-live-item');el('small',x.label,c);el('b',String(x.value),c);el('span',x.unit,c);});
+    const rpm=rows.find(x=>x.pid==='0C'),speed=rows.find(x=>x.pid==='0D'),temp=rows.find(x=>x.pid==='05');
+    if(rpm)rpmValue.textContent=rpm.value;if(speed)speedValue.textContent=speed.value;if(temp)coolantValue.textContent=temp.value;
+  }
+  async function run(fn){if(KC_OBD2.state.busy)return;KC_OBD2.state.busy=true;try{if(!KC_OBD2.state.connected)throw new Error(L('اتصل بالقارئ أولاً.','Connect an adapter first.'));await fn();}catch(e){toast(e.message||String(e));}finally{KC_OBD2.state.busy=false;}}
+  makeAction('⌕',L('فحص الأعطال','Read fault codes'),L('مخزنة · معلّقة · دائمة','Stored · Pending · Permanent'),async()=>run(async()=>{resultBadge.textContent=L('جارٍ الفحص…','Scanning…');const r=await KC_OBD2.readAllCodes();saveHistory({codes:r.codes,dtc:r});showCodes(r);}),true);
+  makeAction('⌁',L('البيانات الحية','Live data'),L('قراءات الحساسات المدعومة','Supported sensor readings'),async()=>run(async()=>{resultBadge.textContent=L('جارٍ القراءة…','Reading…');const rows=await KC_OBD2.liveData();saveHistory({codes:[],liveData:rows});showLive(rows);}));
+  makeAction('▤',L('Freeze Frame','Freeze Frame'),L('لقطة البيانات عند تسجيل العطل','Snapshot when a fault was stored'),async()=>run(async()=>{const f=await KC_OBD2.freezeFrame();resultBody.textContent='';resultBadge.textContent=f.available?L('بيانات متاحة','Data available'):L('بيانات محدودة','Limited data');const c=el('div',null,resultBody,'kc-obd-freeze');el('small',L('سرعة المحرك وقت تسجيل الإطار','Engine RPM at stored frame'),c);el('b',f.available?f.rpm+' rpm':'—',c);el('small',L('الاستجابة الخام: ','Raw response: ')+f.raw,c);saveHistory({codes:[],freezeFrame:f});}));
+  makeAction('⌫',L('مسح أكواد الأعطال','Clear fault codes'),L('يتطلب تأكيداً قبل إرسال الأمر','Confirmation required before sending'),()=>confirmScreen(L('تأكيد مسح الأعطال','Confirm clear codes'),L('سيُرسل أمر Mode 04 إلى وحدة التحكم. هذا لا يصلح سبب العطل وقد يمسح بيانات Freeze Frame والجاهزية. احفظ نتيجة الفحص أولاً.','Mode 04 will be sent to the ECU. This does not repair the cause and may erase freeze-frame/readiness data. Save scan results first.'),async()=>{try{const raw=await KC_OBD2.clearCodes();toast(L('تم إرسال أمر المسح. أعد الفحص للتحقق.','Clear command sent. Scan again to verify.'));resultBody.textContent='';el('p',raw,resultBody);resultBadge.textContent=L('أُرسل أمر المسح','Clear command sent');}catch(e){toast(e.message||String(e));}},()=>obd2Screen(v,returnTo),L('إرسال أمر المسح','Send clear command'),true));
+
+  connectBtn.onclick=async()=>{connectBtn.disabled=true;statusText.textContent=L('جارٍ البحث عن قارئ BLE…','Searching for BLE adapter…');try{const r=await KC_OBD2.connect();connectedUI(r);toast(L('تم الاتصال والتحقق من استجابة OBD-II.','Connected and OBD-II response verified.'));}catch(e){disconnectedUI(e.message||String(e));toast(e.message||String(e));KC_OBD2.disconnect();}};
+  disconnectBtn.onclick=()=>{KC_OBD2.disconnect();disconnectedUI(L('تم قطع الاتصال','Disconnected'));};
+  if(KC_OBD2.state.connected)connectedUI({name:KC_OBD2.state.adapterName,transport:KC_OBD2.state.transport});
+  if(KC_OBD2.state.device)KC_OBD2.state.device.addEventListener('gattserverdisconnected',()=>disconnectedUI(L('انقطع اتصال القارئ','Adapter disconnected')),{once:true});
+}
 
 // App Boot
 async function boot() {
