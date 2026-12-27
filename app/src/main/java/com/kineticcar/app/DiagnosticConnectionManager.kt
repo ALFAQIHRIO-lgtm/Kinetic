@@ -9,15 +9,13 @@ import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Owns one explicit RFCOMM connection attempt.
- *
- * A caller must supply a service UUID verified for the exact adapter.
- * This class never guesses a UUID, retries automatically, or sends payloads.
+ * The caller must supply a UUID verified for the exact adapter profile.
+ * No UUID guessing, automatic retries, or diagnostic payloads are performed.
  */
 class DiagnosticConnectionManager(
     private val transportFactory: () -> DiagnosticTransport = { AndroidBluetoothClassicTransport() },
@@ -33,10 +31,14 @@ class DiagnosticConnectionManager(
         fun onDisconnected()
     }
 
+    private class Attempt(val transport: DiagnosticTransport) {
+        val completed = AtomicBoolean(false)
+        @Volatile var task: java.util.concurrent.Future<*>? = null
+        @Volatile var timeout: java.util.concurrent.ScheduledFuture<*>? = null
+    }
+
     private val lock = Any()
-    @Volatile private var activeTransport: DiagnosticTransport? = null
-    private var connectTask: java.util.concurrent.Future<*>? = null
-    private var timeoutTask: ScheduledFuture<*>? = null
+    @Volatile private var activeAttempt: Attempt? = null
     private var closed = false
 
     fun connect(
@@ -46,92 +48,81 @@ class DiagnosticConnectionManager(
         listener: Listener
     ) {
         require(timeoutMs in MIN_TIMEOUT_MS..MAX_TIMEOUT_MS) { "Connection timeout is out of range" }
-
-        val transport = transportFactory()
-        val completed = AtomicBoolean(false)
+        val attempt = Attempt(transportFactory())
 
         synchronized(lock) {
             check(!closed) { "Connection manager is closed" }
             cancelCurrentLocked()
-            activeTransport = transport
+            activeAttempt = attempt
             callbackHandler.post { listener.onConnecting() }
 
-            timeoutTask = scheduler.schedule({
-                if (completed.compareAndSet(false, true)) {
-                    transport.close()
+            attempt.timeout = scheduler.schedule({
+                if (attempt.completed.compareAndSet(false, true)) {
+                    attempt.transport.close()
                     synchronized(lock) {
-                        if (activeTransport === transport) activeTransport = null
-                        connectTask?.cancel(true)
-                        connectTask = null
+                        if (activeAttempt === attempt) activeAttempt = null
                     }
+                    attempt.task?.cancel(true)
                     callbackHandler.post { listener.onFailure("انتهت مهلة اتصال Bluetooth.") }
                 }
             }, timeoutMs, TimeUnit.MILLISECONDS)
 
-            connectTask = worker.submit {
+            attempt.task = worker.submit {
                 try {
-                    transport.connect(device, verifiedServiceUuid)
-                    if (completed.compareAndSet(false, true)) {
-                        timeoutTask?.cancel(false)
-                        val stillCurrent = synchronized(lock) {
-                            !closed && activeTransport === transport && transport.isConnected
+                    attempt.transport.connect(device, verifiedServiceUuid)
+                    if (attempt.completed.compareAndSet(false, true)) {
+                        attempt.timeout?.cancel(false)
+                        val currentAndConnected = synchronized(lock) {
+                            activeAttempt === attempt && !closed && attempt.transport.isConnected
                         }
-                        if (stillCurrent) {
+                        if (currentAndConnected) {
                             callbackHandler.post { listener.onConnected() }
                         } else {
-                            transport.close()
+                            attempt.transport.close()
                             callbackHandler.post { listener.onFailure("تم إلغاء محاولة الاتصال.") }
                         }
                     } else {
-                        transport.close()
+                        attempt.transport.close()
                     }
                 } catch (error: SecurityException) {
-                    reportFailure(transport, completed, listener, "إذن Bluetooth غير متاح.")
+                    reportFailure(attempt, listener, "إذن Bluetooth غير متاح.")
                 } catch (error: IOException) {
-                    reportFailure(transport, completed, listener, error.message ?: "تعذر إنشاء اتصال Bluetooth.")
+                    reportFailure(attempt, listener, error.message ?: "تعذر إنشاء اتصال Bluetooth.")
                 } catch (error: RuntimeException) {
-                    reportFailure(transport, completed, listener, error.message ?: "حدث خطأ أثناء الاتصال.")
+                    reportFailure(attempt, listener, error.message ?: "حدث خطأ أثناء الاتصال.")
                 }
             }
         }
     }
 
     fun disconnect(listener: Listener? = null) {
-        synchronized(lock) {
-            cancelCurrentLocked()
-        }
+        synchronized(lock) { cancelCurrentLocked() }
         if (listener != null) callbackHandler.post { listener.onDisconnected() }
     }
 
     val isConnected: Boolean
-        get() = activeTransport?.isConnected == true
+        get() = activeAttempt?.transport?.isConnected == true
 
-    private fun reportFailure(
-        transport: DiagnosticTransport,
-        completed: AtomicBoolean,
-        listener: Listener,
-        message: String
-    ) {
-        if (completed.compareAndSet(false, true)) {
-            timeoutTask?.cancel(false)
+    private fun reportFailure(attempt: Attempt, listener: Listener, message: String) {
+        if (attempt.completed.compareAndSet(false, true)) {
+            attempt.timeout?.cancel(false)
             synchronized(lock) {
-                if (activeTransport === transport) activeTransport = null
-                connectTask = null
+                if (activeAttempt === attempt) activeAttempt = null
             }
-            transport.close()
+            attempt.transport.close()
             callbackHandler.post { listener.onFailure(message) }
         } else {
-            transport.close()
+            attempt.transport.close()
         }
     }
 
     private fun cancelCurrentLocked() {
-        timeoutTask?.cancel(false)
-        timeoutTask = null
-        connectTask?.cancel(true)
-        connectTask = null
-        activeTransport?.close()
-        activeTransport = null
+        val previous = activeAttempt
+        activeAttempt = null
+        previous?.timeout?.cancel(false)
+        previous?.task?.cancel(true)
+        previous?.transport?.close()
+        previous?.completed?.set(true)
     }
 
     override fun close() {
