@@ -2218,7 +2218,7 @@ function home() {
   el('div', L('قيادة أذكى. تجربة أفضل.', 'Smarter driving. Better ownership.'), heroCopy, 'kc-home-tagline');
   el('span', 'ANDROID OBD2', heroCopy, 'kc-home-edition');
   const heroVisual = el('div', null, hero, 'kc-home-hero-visual');
-  if (primary && primary.settings && primary.settings.photo && /^data:image\\//.test(primary.settings.photo)) {
+  if (primary && primary.settings && primary.settings.photo && /^data:image\//.test(primary.settings.photo)) {
     const img = el('img', null, heroVisual);
     img.src = primary.settings.photo;
     img.alt = primary.name || 'Vehicle';
@@ -2270,7 +2270,7 @@ function home() {
     if (v.model) el('span', '• ' + ltr(v.model), details);
     const oilLine = el('span', oil.text, meta, 'kc-home-oil-line');
     const thumb = el('div', null, vehicle, 'kc-home-vehicle-thumb');
-    if (v.settings && v.settings.photo && /^data:image\\//.test(v.settings.photo)) {
+    if (v.settings && v.settings.photo && /^data:image\//.test(v.settings.photo)) {
       const img = el('img', null, thumb); img.src = v.settings.photo; img.alt = v.name || 'Vehicle';
     } else {
       el('span', '🚘', thumb);
