@@ -11,6 +11,7 @@ This repository contains the existing Kinetic Car web application and an additiv
 ## Android implementation
 
 - Native Android launcher hosting the packaged web application through AndroidX `WebViewAssetLoader`.
+- Android package omits references to absent PWA manifest/icon assets; PWA installability and service-worker behavior are not claimed.
 - Strict WebView URL policy: local app-assets origin for navigation; configured Supabase HTTPS origin for remote API resources only.
 - Read-only `KineticNative` bridge v1 for bridge version, diagnostic session status and capability metadata.
 - Main-frame load and renderer-failure cleanup, with a native fallback screen.
