@@ -84,7 +84,7 @@ The command gate is intentionally strict: `canSendDiagnosticCommands` is true on
 
 ## 5. Android Bluetooth permissions and UI
 
-The Android manifest includes legacy Bluetooth permissions with their SDK bounds and the Android 12+ connect permission. The current native screen lists devices already paired in Android settings. Pairing/discovery and the device-specific connection flow are not treated as complete simply because a device appears in the paired list.
+The Android manifest includes legacy Bluetooth permissions with their SDK bounds and the Android 12+ connect permission. The current Android launcher hosts the app-owned Kinetic web UI in a restricted WebView. The generic RFCOMM transport and connection manager remain native foundations; no A30M service UUID or protocol has been enabled. Pairing/discovery and the device-specific connection flow are not treated as complete simply because a device appears in the paired list.
 
 The user interface reports session/transport states and does not fabricate live vehicle data, DTC results or a successful A30M connection.
 
@@ -100,10 +100,11 @@ The workflow uses JDK 17 and Android SDK 35 and runs:
 
 ### Latest verified run
 
-- Run: [Android build #34](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52184021984)
-- Commit: `ff4df807296b91e0b98d0c25398c77f99eb535fa`
+- Run: [Android build #42](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52185668616)
+- Commit: `008a7aeb61c92f58c2bdc27fdb0373401ada4ce7`
 - Result: **success**
-- Verified steps: unit tests, debug APK assembly and artifact upload.
+- Verified steps: diagnostic session JVM unit tests, debug APK assembly and artifact upload.
+- Artifact: `KineticCar-debug-apk` (approximately 1.31 MB).
 
 ### Test coverage represented in this branch
 
@@ -156,8 +157,9 @@ DTC clearing, active tests, resets, coding, adaptations and actuator operations 
 
 | Area | Status |
 |---|---|
-| Android Gradle project and native launcher | Implemented; CI build passes |
-| Paired Bluetooth device inventory | Implemented |
+| Android Gradle project and native launcher | Implemented; latest verified CI build passes |
+| Android WebView host for the packaged Kinetic UI | Implemented in source; physical-device validation pending |
+| Paired Bluetooth device inventory | Native foundation exists; not exposed through the WebView bridge |
 | Generic RFCOMM transport abstraction | Implemented |
 | Asynchronous connection manager | Implemented |
 | Timeout, cancellation and stale-callback protections | Implemented with JVM tests |
@@ -174,14 +176,14 @@ This branch is a draft engineering workstream. Keep the pull request in Draft un
 
 ## 11. WebView bridge contract — initial increment
 
-A versioned, read-only JavaScript bridge contract has been added in `KineticWebBridge`:
+A versioned, read-only JavaScript bridge contract is attached to the trusted local WebView in `KineticWebBridge`:
 
 - bridge name: `KineticNative`;
 - contract version: `1`;
 - read-only methods: bridge version, diagnostic session status and capability flags;
 - no Bluetooth connection, raw transport, UUID selection or diagnostic command method is exposed.
 
-The contract has JVM tests for its allow-listed capability flags and session command gate. It is not yet attached to a WebView: the current `MainActivity` still renders the native paired-device screen. The trusted web UI must be packaged and origin-restricted before the bridge is attached. See `docs/WEBVIEW-BRIDGE-CONTRACT.md`.
+The app-owned page is loaded through `WebViewAssetLoader`. `KineticWebViewPolicy` restricts top-level navigation to the exact local asset origin/path and remote resources to the exact configured Supabase HTTPS host. JVM tests cover the URL policy. Main-frame load failure and renderer termination trigger bridge removal and WebView cleanup. Physical-device, Supabase authentication and external email-link behavior remain unverified. See `docs/WEBVIEW-BRIDGE-CONTRACT.md`.
 
 
 ## 12. Local WebView host implementation
@@ -191,6 +193,8 @@ The contract has JVM tests for its allow-listed capability flags and session com
 - JavaScript and DOM storage are enabled for the trusted local application. File/content access, mixed content, pop-up windows and arbitrary navigation are disabled.
 - Resource interception permits the local app-assets origin and the configured Supabase project host only; other remote resources are blocked.
 - The read-only `KineticNative` bridge is attached to the trusted local page. It exposes bridge version, diagnostic status and capability metadata only.
-- A visible native fallback message is shown if the main local document fails to load.
-- This is source-level integration pending CI verification and physical Android WebView testing. Supabase authentication/network behavior, PWA service-worker behavior, and actual device rendering still require runtime validation.
+- `KineticWebViewPolicy` centralizes exact-origin checks: only the app-assets origin can navigate, and only the configured Supabase HTTPS origin can supply remote resources.
+- JVM tests cover allowed and rejected origins, malformed URLs, user-info authorities and non-standard ports.
+- Main-frame load errors and renderer termination remove the bridge and destroy the failed WebView before showing a native fallback.
+- CI verification of these latest changes and physical Android WebView testing are pending. Supabase authentication/network behavior, email-link return behavior, PWA service-worker behavior, and actual device rendering still require runtime validation.
 - No Bluetooth device enumeration, transport socket, XTOOL UUID, raw bytes or diagnostic command API is exposed to JavaScript.
