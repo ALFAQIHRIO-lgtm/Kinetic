@@ -10,7 +10,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** One explicit RFCOMM attempt; UUID must be verified for the exact adapter profile. */
 class DiagnosticConnectionManager(
@@ -27,7 +26,7 @@ class DiagnosticConnectionManager(
     }
 
     private class Attempt(val transport: DiagnosticTransport, val generation: Long) {
-        val completed = AtomicBoolean(false)
+        val lifecycle = ConnectionAttemptLifecycle()
         @Volatile var task: java.util.concurrent.Future<*>? = null
         @Volatile var timeout: java.util.concurrent.ScheduledFuture<*>? = null
     }
@@ -48,7 +47,7 @@ class DiagnosticConnectionManager(
             postForAttempt(attempt) { listener.onConnecting() }
 
             attempt.timeout = scheduler.schedule({
-                if (attempt.completed.compareAndSet(false, true)) {
+                if (attempt.lifecycle.tryComplete()) {
                     attempt.transport.close()
                     synchronized(lock) {
                         if (activeAttempt === attempt) activeAttempt = null
@@ -61,10 +60,10 @@ class DiagnosticConnectionManager(
             attempt.task = worker.submit {
                 // The timeout/cancel path may win before this worker begins.
                 // Never start a socket operation for an already-completed attempt.
-                if (attempt.completed.get()) return@submit
+                if (attempt.lifecycle.isCompleted()) return@submit
                 try {
                     attempt.transport.connect(device, verifiedServiceUuid)
-                    if (attempt.completed.compareAndSet(false, true)) {
+                    if (attempt.lifecycle.tryComplete()) {
                         attempt.timeout?.cancel(false)
                         val current = synchronized(lock) {
                             activeAttempt === attempt && !closed &&
@@ -108,7 +107,7 @@ class DiagnosticConnectionManager(
         get() = activeAttempt?.transport?.isConnected == true
 
     private fun reportFailure(attempt: Attempt, listener: Listener, message: String) {
-        if (attempt.completed.compareAndSet(false, true)) {
+        if (attempt.lifecycle.tryComplete()) {
             attempt.timeout?.cancel(false)
             val wasCurrent = synchronized(lock) {
                 val current = activeAttempt === attempt &&
@@ -137,7 +136,7 @@ class DiagnosticConnectionManager(
         previous?.timeout?.cancel(false)
         previous?.task?.cancel(true)
         previous?.transport?.close()
-        previous?.completed?.set(true)
+        previous?.lifecycle?.tryComplete()
     }
 
     override fun close() {
