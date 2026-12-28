@@ -931,6 +931,7 @@ main.home-layout>.topbar .brand-sub{font-size:10px}
 .kc-home-utilities .menu-tile b{font-size:11px}.kc-home-utilities .menu-tile small{font-size:9px}
 .main-nav-visible{padding-bottom:110px!important}
 .kc-home-bottom-nav{position:fixed;z-index:50;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,520px);padding:9px 10px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1828ed;border:1px solid #b7d4ed24;border-bottom:0;border-radius:23px 23px 0 0;box-shadow:0 -8px 30px #0006;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.kc-home-bottom-nav[hidden]{display:none!important}
 .kc-home-nav-item{border:0;background:transparent;box-shadow:none;color:#aebfd2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 2px}
 .kc-home-nav-icon{font-size:22px;line-height:1.1}
 .kc-home-nav-item small{font-size:10px;font-weight:700}
@@ -1724,6 +1725,14 @@ const DAY = 864e5;
 const KM_PER_MI = 1.609344;
 const app = document.getElementById('app');
 
+// Persistent global navigation: keep it outside #app so screen rerenders
+// cannot destroy the navigation while a main-section button is being handled.
+const mainNav = document.createElement('nav');
+mainNav.className = 'kc-home-bottom-nav';
+mainNav.hidden = true;
+mainNav.setAttribute('aria-label', 'Main navigation');
+document.body.append(mainNav);
+
 // Pre-trip checklist items
 const PT = [
   ['tires', 'الإطارات والضغط (شامل الاحتياطي)', 'Tires & pressure (incl. spare)'],
@@ -2275,8 +2284,8 @@ function appendMicIcon(parent, strokeWidth = '2') {
 
 function renderTopBar(titleText, back, { isHome = false } = {}) {
   app.classList.toggle('home-layout', isHome);
-  // Secondary screens must not retain the main-section navigation element.
-  app.querySelector('.kc-home-bottom-nav')?.remove();
+  // Hide the persistent navigation on secondary screens without destroying it.
+  mainNav.hidden = true;
   app.classList.remove('main-nav-visible');
   const bar = el('header', null, app, 'topbar');
   const start = el('div', null, bar, 'topbar-start');
@@ -2450,18 +2459,18 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
 // ---------- SCREENS ----------
 
 function addMainNavigation(activeKey) {
-  // Keep exactly one shared navigation bar, even if a section rerenders.
-  app.querySelector('.kc-home-bottom-nav')?.remove();
+  // Reuse the same DOM node across all four main sections.
+  mainNav.replaceChildren();
+  mainNav.hidden = false;
+  mainNav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
   app.classList.add('main-nav-visible');
-  const nav = el('nav', null, app, 'kc-home-bottom-nav');
-  nav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
   [
     {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:settings},
     {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:fleet},
     {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:home},
     {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:pick}
   ].forEach(item => {
-    const b = el('button', null, nav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
+    const b = el('button', null, mainNav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
     b.type = 'button'; b.onclick = item.fn;
     el('span', item.icon, b, 'kc-home-nav-icon');
     el('small', item.label, b);
