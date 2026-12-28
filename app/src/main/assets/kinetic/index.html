@@ -2637,6 +2637,7 @@ function pick() {
   app.textContent = '';
   scrollTo(0, 0);
   renderTopBar(L('إدارة السيارات', 'Manage vehicles'), home);
+  addMainNavigation('vehicles');
 
   const list = el('div', null, app, 'menu-list');
   cars.forEach(v => {
@@ -3587,6 +3588,7 @@ function fleet() {
   app.textContent = '';
   scrollTo(0, 0);
   renderTopBar(L('تقرير الأسطول', 'Fleet report'), home);
+  addMainNavigation('reports');
 
   if (!cars.length) {
     const empty = el('div', null, app, 'card empty-state');
