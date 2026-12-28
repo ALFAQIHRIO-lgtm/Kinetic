@@ -1114,6 +1114,81 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
  .privacy-settings-card .privacy-points .note-text{font-size:10.5px!important;line-height:1.32!important}
 }
 
+
+/* Home dashboard — respect the selected light theme */
+[data-theme="light"] .kc-home-stats{
+  background:linear-gradient(135deg,#ffffff 0%,#eaf3f7 100%);
+  border-color:#cbdde5;
+  box-shadow:0 8px 22px rgba(34,72,91,.10);
+}
+[data-theme="light"] .kc-home-stat-value{color:#173748}
+[data-theme="light"] .kc-home-stat-label,
+[data-theme="light"] .kc-home-stat-icon{color:#587482}
+[data-theme="light"] .kc-home-stat+.kc-home-stat{border-inline-start-color:#cbdde5}
+[data-theme="light"] .kc-home-backup{
+  background:linear-gradient(110deg,#ffffff 0%,#edf5f8 100%);
+  border-color:#cbdde5;color:#183b4b;
+  box-shadow:0 5px 14px rgba(34,72,91,.09)
+}
+[data-theme="light"] .kc-home-backup-copy small{color:#607d8b}
+[data-theme="light"] .kc-home-chevron{color:#607d8b}
+[data-theme="light"] .kc-home-vehicle{
+  background:linear-gradient(110deg,#ffffff 0%,#eaf3f7 100%);
+  border-color:#c7dce5;color:#173748;
+  box-shadow:0 8px 20px rgba(34,72,91,.11)
+}
+[data-theme="light"] .kc-home-health{
+  background:radial-gradient(circle at center,#ffffff 58%,transparent 60%),conic-gradient(#16b98a var(--health),#d9e6eb 0);
+  border-color:#cbdde5
+}
+[data-theme="light"] .kc-home-health b{color:#173748}
+[data-theme="light"] .kc-home-health small,
+[data-theme="light"] .kc-home-vehicle-details{color:#607d8b}
+[data-theme="light"] .kc-home-oil-line{color:#718b98}
+[data-theme="light"] .kc-home-vehicle-thumb{border-inline-start-color:#cbdde5}
+[data-theme="light"] .kc-home-empty{
+  background:linear-gradient(120deg,#ffffff,#eaf3f7);
+  border-color:#c7dce5;color:#173748;
+  box-shadow:0 8px 20px rgba(34,72,91,.09)
+}
+[data-theme="light"] .kc-home-empty small{color:#607d8b}
+[data-theme="light"] .kc-home-action{
+  background:linear-gradient(110deg,#ffffff 0%,#edf5f8 100%);
+  border-color:#cbdde5;color:#173748;
+  box-shadow:0 5px 14px rgba(34,72,91,.09)
+}
+[data-theme="light"] .kc-home-action.is-featured{
+  background:linear-gradient(110deg,#e5f4f7 0%,#d8edf2 100%);
+  border-color:#9fcbd5;box-shadow:0 6px 16px rgba(34,104,121,.12)
+}
+[data-theme="light"] .kc-home-action-number{
+  background:#e1edf1;color:#294e5d;border-color:#c8dce3
+}
+[data-theme="light"] .kc-home-action-copy small{color:#607d8b}
+[data-theme="light"] .kc-home-action-icon{
+  background:linear-gradient(145deg,#ffffff,#e5eff3);
+  color:#244958;border:1px solid #d5e3e8
+}
+[data-theme="light"] .kc-home-utilities .menu-tile{
+  background:linear-gradient(120deg,#ffffff,#edf5f8);
+  border-color:#cbdde5;color:#173748;
+  box-shadow:0 5px 14px rgba(34,72,91,.08)
+}
+[data-theme="light"] .kc-home-utilities .menu-tile .m-ico{
+  background:#e4eff3;color:#315968;border:1px solid #d2e1e7
+}
+[data-theme="light"] .kc-home-bottom-nav{
+  background:rgba(255,255,255,.94);
+  border-color:#d1e0e6;
+  box-shadow:0 -6px 24px rgba(34,72,91,.12)
+}
+[data-theme="light"] .kc-home-nav-item{color:#69828e}
+[data-theme="light"] .kc-home-nav-item.active{color:#087f91}
+[data-theme="light"] .kc-home-nav-item.active .kc-home-nav-icon{
+  background:linear-gradient(145deg,#20a9b7,#087f91);
+  color:#ffffff;box-shadow:0 0 14px rgba(8,127,145,.22)
+}
+
 </style>
 </head>
 <body>
