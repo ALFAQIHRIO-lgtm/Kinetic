@@ -3799,8 +3799,22 @@ window.onNativeBackupSaved = success => {
   else toast(L('لم يتم حفظ الملف. لم تتغير بياناتك.', 'File was not saved. Your data was not changed.'));
 };
 
-// Backup & Restore (Copy/Paste + File Download & Upload!)
-function renderBackupScreen(from) {
+window.onNativeBackupOpened = content => {
+  const field = document.getElementById('kinetic-restore-text');
+  const status = document.getElementById('kinetic-restore-status');
+  if (typeof content !== 'string' || !content) {
+    if (status) status.textContent = L('لم يتم اختيار ملف.', 'No file was selected.');
+    return;
+  }
+  if (new Blob([content]).size > MAX_BACKUP_BYTES) {
+    if (status) status.textContent = L('حجم الملف يتجاوز 10 ميجابايت.', 'File exceeds 10 MB.');
+    return;
+  }
+  if (field) field.value = content;
+  if (status) status.textContent = L('تم تحميل الملف. أدخل كلمة المرور ثم أكد الاستعادة.', 'File loaded. Enter the password and confirm restore.');
+};
+
+async function renderBackupScreen(from) {
   const back = () => backup(from);
   app.textContent = '';
   scrollTo(0, 0);
@@ -3809,95 +3823,113 @@ function renderBackupScreen(from) {
   const exportCard = el('div', null, app, 'card');
   el('div', L('📤 تصدير نسخة احتياطية', '📤 Export backup'), exportCard, 'card-title');
   el('p', L('تُحفظ النسخة المشفّرة كملف على جهازك.', 'The encrypted backup is saved as a file on your device.'), exportCard, 'note-text');
-  const r1 = el('div', null, exportCard, 'btn-row');
-  el('button', L('تحميل ملف JSON', 'Download JSON'), r1, 'btn primary').onclick = async () => {
-    const filename = `kinetic-car-backup-${toISODate()}.json`;
-    const content = exportData();
-    if (window.KineticNative && typeof window.KineticNative.saveBackupFile === 'function') {
-      if (window.KineticNative.saveBackupFile(filename, content) !== 'accepted') {
-        toast(L('تعذر فتح نافذة حفظ الملف.', 'Could not open the file save dialog.'));
-        return;
+  const exportRow = el('div', null, exportCard, 'btn-row');
+  const saveBtn = el('button', L('اختيار مكان الحفظ', 'Choose save location'), exportRow, 'btn primary');
+  saveBtn.type = 'button';
+  saveBtn.onclick = () => {
+    try {
+      const filename = 'kinetic-car-backup-' + toISODate() + '.json';
+      const content = exportData();
+      if (window.KineticNative && typeof window.KineticNative.saveBackupFile === 'function') {
+        const result = window.KineticNative.saveBackupFile(filename, content);
+        if (result !== 'accepted') toast(L('تعذر فتح مدير الملفات.', 'Could not open the file manager.'));
+      } else {
+        downloadFile(filename, content, 'application/json').then(ok => {
+          if (ok) markBackup();
+          toast(ok ? L('✓ تم تنزيل النسخة الاحتياطية', '✓ Backup downloaded') : L('تعذر حفظ الملف.', 'Could not save file.'));
+        });
       }
-      toast(L('اختر مكان حفظ النسخة على جهازك.', 'Choose where to save the backup on your device.'));
-      return;
+    } catch (error) {
+      console.error('Backup export failed', error);
+      toast(L('تعذر تجهيز النسخة الاحتياطية.', 'Could not prepare backup.'));
     }
-    const ok = await downloadFile(filename, content, 'application/json');
-    if (ok) markBackup();
-    toast(ok ? L('✓ تم تنزيل النسخة الاحتياطية', '✓ Backup file downloaded') : L('تعذر التحميل، انسخ النص', 'Download failed — copy text'));
   };
-  el('button', L('نسخ للحافظة', 'Copy text'), r1, 'btn ghost').onclick = () => {
-    const d = exportData();
-    navigator.clipboard?.writeText(d).then(
-      () => { markBackup(); toast(L('✓ تم نسخ النسخة الاحتياطية', '✓ Copied to clipboard')); },
-      () => {
-        const ta = el('textarea', null, exportCard);
-        ta.dir = 'ltr'; ta.style.cssText = 'width:100%;min-height:110px;margin-top:10px';
-        ta.value = d; ta.select();
-      }
-    );
-  };
+
   const importCard = el('div', null, app, 'card');
   el('div', L('📥 استعادة نسخة احتياطية', '📥 Restore backup'), importCard, 'card-title');
-  const fileInp = el('input', null, importCard, 'sr-file');
-  fileInp.type = 'file';
-  fileInp.accept = '.json,application/json,text/plain';
+  el('p', L('اختر ملف النسخة من مدير الملفات. لن تُستبدل بياناتك إلا بعد التحقق من النسخة وكلمة المرور.', 'Choose a backup file from the device file manager. Your data is replaced only after the backup and password are verified.'), importCard, 'note-text');
+  const status = el('p', L('لم يتم اختيار ملف بعد.', 'No file selected yet.'), importCard, 'note-text');
+  status.id = 'kinetic-restore-status';
+  const chooseRow = el('div', null, importCard, 'btn-row');
+  const chooseBtn = el('button', L('📂 اختيار ملف JSON', '📂 Choose JSON file'), chooseRow, 'btn primary');
+  chooseBtn.type = 'button';
+  chooseBtn.onclick = () => {
+    if (window.KineticNative && typeof window.KineticNative.openBackupFile === 'function') {
+      const result = window.KineticNative.openBackupFile();
+      if (result !== 'accepted') status.textContent = L('تعذر فتح مدير الملفات.', 'Could not open the file manager.');
+    } else {
+      status.textContent = L('اختيار الملفات الأصلي متاح في تطبيق Android.', 'Native file selection is available in the Android app.');
+    }
+  };
 
   const ta = el('textarea', null, importCard);
+  ta.id = 'kinetic-restore-text';
   ta.dir = 'ltr';
-  ta.placeholder = L('الصق نص النسخة الاحتياطية هنا (يدعم نسخ Scriptable أيضاً)…', 'Paste backup JSON here (Scriptable backups supported)…');
-  ta.style.cssText = 'width:100%;min-height:110px;padding:10px;margin-top:8px;background:var(--surface-2);border-radius:12px';
-  const err = el('div', null, importCard, 'form-error');
-  err.style.marginTop = '8px';
-  err.hidden = true;
+  ta.placeholder = L('أو الصق نص النسخة الاحتياطية المشفّرة هنا…', 'Or paste the encrypted backup JSON here…');
+  ta.style.cssText = 'width:100%;min-height:100px;padding:10px;margin-top:8px;background:var(--surface-2);border-radius:12px';
+  const password = el('input', null, importCard, 'form-input');
+  password.type = 'password';
+  password.autocomplete = 'off';
+  password.placeholder = L('كلمة مرور الخزنة أو مفتاح الاسترداد', 'Vault password or recovery key');
+  password.style.cssText = 'width:100%;margin-top:10px';
+  const agreeLabel = el('label', null, importCard, 'note-text');
+  agreeLabel.style.cssText = 'display:flex;gap:9px;align-items:center;margin-top:12px';
+  const agree = el('input', null, agreeLabel);
+  agree.type = 'checkbox';
+  el('span', L('أفهم أن الاستعادة ستستبدل بيانات الخزنة الحالية بعد نجاح التحقق.', 'I understand restore replaces the current vault after successful verification.'), agreeLabel);
+  const error = el('p', '', importCard, 'form-error');
+  error.hidden = true;
 
-  const tryRestore = rawText => {
-    err.hidden = true;
+  const restoreBtn = el('button', L('تحقق واستعادة النسخة', 'Verify and restore backup'), importCard, 'btn danger');
+  restoreBtn.type = 'button';
+  restoreBtn.style.marginTop = '12px';
+  restoreBtn.onclick = async () => {
+    error.hidden = true;
+    const rawText = String(ta.value || '');
+    const secret = String(password.value || '');
     let backupObj;
     try {
-      if (typeof rawText !== 'string' || !rawText.trim()) throw new Error('empty');
+      if (!rawText.trim()) throw new Error('empty');
       if (new Blob([rawText]).size > MAX_BACKUP_BYTES) throw new Error('too-large');
       backupObj = JSON.parse(rawText);
-      if (!backupObj || backupObj.format !== 'kinetic-car-encrypted-backup' || backupObj.version !== 1) throw new Error('encrypted-backup-required');
+      if (!backupObj || backupObj.format !== 'kinetic-car-encrypted-backup' || backupObj.version !== 1) throw new Error('format');
       KCEncryption.validateEnvelope(backupObj.envelope);
+      if (!secret) throw new Error('password');
+      if (!agree.checked) throw new Error('confirm');
     } catch (e) {
-      err.textContent = L('⚠️ الاستعادة تقبل النسخ المشفّرة من Kinetic Car فقط. النسخ القديمة تحتاج ترحيلاً منفصلاً.', '⚠️ Only encrypted Kinetic Car backups can be restored here. Legacy backups require a separate migration.');
-      err.hidden = false; return;
-    }
-    const secret = prompt(L('أدخل كلمة مرور الخزنة أو مفتاح الاسترداد', 'Enter vault password or recovery key'));
-    if (!secret) return;
-    const useRecovery = /^[A-Za-z0-9_-]{43}$/.test(secret);
-    confirmScreen(
-      L('استبدال بيانات الخزنة؟', 'Replace vault data?'),
-      L('سيتم التحقق من النسخة قبل استبدال البيانات الحالية. إذا فشل التحقق فلن تتغير الخزنة الحالية.', 'The backup is verified before replacing current data. A failed verification leaves the current vault unchanged.'),
-      async () => {
-        try {
-          const restored = await kcVault.restoreEncrypted(rawText, secret, useRecovery ? 'recovery' : 'password', payload => { validateBackupPayload(payload); createPreRestoreSnapshot(); });
-          kcVaultSecret = secret; kcVaultMethod = useRecovery ? 'recovery' : 'password';
-          cars = validateBackupPayload(restored); stamp = Date.now(); localDataInvalid = false;
-          markBackup(); toast(L('✓ تمت استعادة النسخة المشفّرة', '✓ Encrypted backup restored')); home();
-        } catch {
-          err.textContent = L('⚠️ تعذر فتح النسخة أو التحقق منها. لم يتم استبدال بياناتك.', '⚠️ Could not unlock or verify backup. Existing data was not replaced.'); err.hidden = false;
-        }
-      }, back, L('استعادة الآن', 'Restore'), true
-    );
-  };
-  fileInp.onchange = () => {
-    const f = fileInp.files && fileInp.files[0];
-    if (!f) return;
-    if (f.size > MAX_BACKUP_BYTES) {
-      err.textContent = L('⚠️ حجم الملف يتجاوز الحد المسموح (10 ميجابايت).', '⚠️ File exceeds the 10 MB size limit.');
-      err.hidden = false;
-      fileInp.value = '';
+      const message = e.message === 'password' ? L('أدخل كلمة المرور أولاً.', 'Enter the password first.')
+        : e.message === 'confirm' ? L('أكد موافقتك على استبدال بيانات الخزنة.', 'Confirm that you understand the vault will be replaced.')
+        : e.message === 'too-large' ? L('حجم الملف يتجاوز 10 ميجابايت.', 'Backup exceeds 10 MB.')
+        : L('الملف غير صالح أو ليس نسخة Kinetic Car مشفّرة.', 'Invalid file or not an encrypted Kinetic Car backup.');
+      error.textContent = message;
+      error.hidden = false;
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => tryRestore(String(reader.result || ''));
-    reader.readAsText(f);
+    restoreBtn.disabled = true;
+    restoreBtn.textContent = L('جارٍ التحقق والاستعادة…', 'Verifying and restoring…');
+    try {
+      const useRecovery = /^[A-Za-z0-9_-]{43}$/.test(secret);
+      const restored = await kcVault.restoreEncrypted(rawText, secret, useRecovery ? 'recovery' : 'password', payload => {
+        validateBackupPayload(payload);
+        createPreRestoreSnapshot();
+      });
+      kcVaultSecret = secret;
+      kcVaultMethod = useRecovery ? 'recovery' : 'password';
+      cars = validateBackupPayload(restored);
+      stamp = Date.now();
+      localDataInvalid = false;
+      markBackup();
+      toast(L('✓ تمت استعادة النسخة المشفّرة', '✓ Encrypted backup restored'));
+      home();
+    } catch (e) {
+      console.error('Encrypted backup restore failed', e);
+      error.textContent = L('تعذر فتح النسخة أو التحقق منها. لم يتم استبدال بياناتك.', 'Could not unlock or verify backup. Existing data was not replaced.');
+      error.hidden = false;
+    } finally {
+      restoreBtn.disabled = false;
+      restoreBtn.textContent = L('تحقق واستعادة النسخة', 'Verify and restore backup');
+    }
   };
-
-  const r2 = el('div', null, importCard, 'btn-row');
-  el('button', L('📂 اختيار ملف JSON', '📂 Choose JSON file'), r2, 'btn ghost').onclick = () => fileInp.click();
-  el('button', L('استعادة النص', 'Restore pasted'), r2, 'btn danger').onclick = () => tryRestore(ta.value);
 }
 
 
