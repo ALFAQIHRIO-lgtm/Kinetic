@@ -2448,6 +2448,8 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
 // ---------- SCREENS ----------
 
 function addMainNavigation(activeKey) {
+  // Keep exactly one shared navigation bar, even if a section rerenders.
+  app.querySelector('.kc-home-bottom-nav')?.remove();
   app.classList.add('main-nav-visible');
   const nav = el('nav', null, app, 'kc-home-bottom-nav');
   nav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
@@ -3597,7 +3599,6 @@ function fleet() {
     const empty = el('div', null, app, 'card empty-state');
     el('span', '📊', empty, 'e-ico');
     el('h3', L('لا توجد سيارات مضافة', 'No vehicles added'), empty);
-    addMainNavigation('reports');
     return;
   }
 
