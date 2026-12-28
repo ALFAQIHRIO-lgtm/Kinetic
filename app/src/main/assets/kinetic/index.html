@@ -2287,6 +2287,15 @@ function appendMicIcon(parent, strokeWidth = '2') {
 }
 
 function renderTopBar(titleText, back, { isHome = false } = {}) {
+  // Android system back (including left/right edge gestures) follows the same
+  // screen callback as the visible in-app back button.
+  window.__kineticBackHandler = typeof back === 'function' ? back : null;
+  window.__kineticHandleSystemBack = () => {
+    const handler = window.__kineticBackHandler;
+    if (typeof handler !== 'function') return false;
+    handler();
+    return true;
+  };
   app.classList.toggle('home-layout', isHome);
   // Hide the persistent navigation on secondary screens without destroying it.
   mainNav.hidden = true;
