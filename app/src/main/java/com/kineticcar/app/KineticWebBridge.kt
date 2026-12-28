@@ -175,6 +175,11 @@ class KineticWebBridge(
         return JSONObject().put("ok", true).put("state", session.state.name).toString()
     }
 
+    fun close() {
+        disconnectInternal()
+        protocolWorker.shutdownNow()
+    }
+
     private fun disconnectInternal() {
         try { engine?.close() } catch (_: Exception) { }
         engine = null
