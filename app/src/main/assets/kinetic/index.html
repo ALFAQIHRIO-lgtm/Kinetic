@@ -3804,7 +3804,7 @@ function renderBackupScreen(from) {
 
   const exportCard = el('div', null, app, 'card');
   el('div', L('📤 تصدير نسخة احتياطية', '📤 Export backup'), exportCard, 'card-title');
-  el('p', L('تُحفظ النسخة المشفّرة كملف على جهازك فقط. لا يرفع التطبيق بياناتك إلى أي سحابة. إذا أردت حفظها سحابياً، افتح تطبيق الملفات وارفع الملف بنفسك.', 'The encrypted backup is saved as a file on this device only. The app does not upload your data to any cloud. To store it in the cloud, open your file manager and upload the file yourself.'), exportCard, 'note-text');
+  el('p', L('تُحفظ النسخة المشفّرة كملف على جهازك.', 'The encrypted backup is saved as a file on your device.'), exportCard, 'note-text');
   const r1 = el('div', null, exportCard, 'btn-row');
   el('button', L('تحميل ملف JSON', 'Download JSON'), r1, 'btn primary').onclick = async () => {
     const ok = await downloadFile(`kinetic-car-backup-${toISODate()}.json`, exportData(), 'application/json');
