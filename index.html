@@ -3894,18 +3894,43 @@ function renderBackupScreen(from) {
 
 
 function backup(from) {
-  try {
-    renderBackupScreen(from);
-  } catch (error) {
+  // Render on the next frame so Android WebView can paint the destination
+  // before building the backup UI. Keep all failures inside this screen.
+  const renderError = error => {
     console.error('Backup screen render failed', error);
+    try {
+      app.textContent = '';
+      scrollTo(0, 0);
+      renderTopBar(L('النسخ الاحتياطي', 'Backup & Restore'), from || home);
+      const card = el('div', null, app, 'card');
+      el('h3', L('تعذر فتح شاشة النسخ الاحتياطي', 'Could not open Backup & Restore'), card);
+      el('p', L('لم تُحذف بياناتك. يمكنك الرجوع والمحاولة مرة أخرى.', 'Your data has not been deleted. Go back and try again.'), card, 'note-text');
+      el('p', String(error?.message || error).slice(0, 240), card, 'form-error');
+      el('button', L('إعادة المحاولة', 'Try again'), card, 'btn primary').onclick = () => backup(from);
+      addMainNavigation('settings');
+    } catch (fallbackError) {
+      console.error('Backup fallback render failed', fallbackError);
+      app.textContent = L('تعذر عرض شاشة النسخ الاحتياطي. بياناتك المحلية لم تُحذف.', 'Backup screen could not be displayed. Your local data was not deleted.');
+    }
+  };
+
+  try {
     app.textContent = '';
     scrollTo(0, 0);
     renderTopBar(L('النسخ الاحتياطي', 'Backup & Restore'), from || home);
-    const card = el('div', null, app, 'card');
-    el('h3', L('تعذر فتح شاشة النسخ الاحتياطي', 'Could not open Backup & Restore'), card);
-    el('p', L('لم تُحذف بياناتك. يمكنك الرجوع والمحاولة مرة أخرى.', 'Your data has not been deleted. Go back and try again.'), card, 'note-text');
-    el('p', String(error?.message || error).slice(0, 240), card, 'form-error');
-    el('button', L('إعادة المحاولة', 'Try again'), card, 'btn primary').onclick = () => backup(from);
+    const loading = el('div', null, app, 'card empty-state');
+    el('span', '💾', loading, 'e-ico');
+    el('p', L('جارٍ تجهيز شاشة النسخ الاحتياطي…', 'Preparing Backup & Restore…'), loading, 'note-text');
+    requestAnimationFrame(() => {
+      try {
+        renderBackupScreen(from);
+        addMainNavigation('settings');
+      } catch (error) {
+        renderError(error);
+      }
+    });
+  } catch (error) {
+    renderError(error);
   }
 }
 
