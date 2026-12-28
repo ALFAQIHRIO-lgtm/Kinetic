@@ -4669,7 +4669,8 @@ async function bootAfterVault() {
 // Sprint 12: the encrypted vault is the sole local access gate. The former
 // secondary local username/password account is no longer created or required.
 // Any legacy `kia-garage-pro-acc` record is intentionally left untouched (not deleted).
-// Preview build: enable every Pro-gated feature for hands-on testing; no payment or entitlement is recorded.\nconst isPro = () => true;
+// Preview build: enable every Pro-gated feature for hands-on testing; no payment or entitlement is recorded.
+const isPro = () => true;
 let logged = true;
 let cloudAuthActive = false;
 let cloudAuthEmail = '';
