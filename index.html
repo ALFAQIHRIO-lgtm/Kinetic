@@ -1289,7 +1289,7 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
   }
   function makeRecoveryKey() { return b64(bytes(32)); }
   async function createEnvelope(payload, password) {
-    if (typeof password !== 'string' || password.length < 10) throw new Error('Use a password/passphrase of at least 10 characters for this prototype.');
+    if (typeof password !== 'string' || !/^\d{6}$/.test(password)) throw new Error('Use exactly 6 digits for the vault password.');
     const recoveryKey = makeRecoveryKey();
     const rawDek = bytes(32);
     const dek = await subtle().importKey('raw', rawDek, 'AES-GCM', false, ['encrypt','decrypt']);
@@ -4255,10 +4255,10 @@ function kcVaultGate() {
   const recoveryModeBtn = el('button', L('مفتاح الاسترداد', 'Recovery key'), modeRow, 'btn ghost');
   recoveryModeBtn.hidden = isCreate;
   const fieldLabel = el('label', L(isCreate ? 'أنشئ كلمة مرور' : 'كلمة مرور الخزنة', isCreate ? 'Create a password' : 'Vault password'), card, 'field-label');
-  const secretInput = el('input', null, card, 'field-input'); secretInput.type='password'; secretInput.autocomplete=isCreate?'new-password':'current-password'; secretInput.placeholder=L(isCreate?'12 خانة على الأقل':'أدخل كلمة مرور الخزنة',isCreate?'At least 12 characters':'Enter vault password'); secretInput.style.marginTop='6px';
+  const secretInput = el('input', null, card, 'field-input'); secretInput.type='password'; secretInput.autocomplete=isCreate?'new-password':'current-password'; secretInput.placeholder=L(isCreate?'6 أرقام فقط':'أدخل كلمة مرور الخزنة',isCreate?'6 digits only':'Enter vault password'); secretInput.maxLength=accessMode==='recovery'?128:6; secretInput.inputMode='numeric'; secretInput.pattern='[0-9]{6}'; secretInput.style.marginTop='6px';
   const confirmWrap = el('div', null, card); confirmWrap.hidden=!isCreate;
   const confirmLabel=el('label',L('تأكيد كلمة المرور', 'Confirm password'),confirmWrap,'field-label');
-  const confirmInput=el('input',null,confirmWrap,'field-input'); confirmInput.type='password'; confirmInput.autocomplete='new-password'; confirmInput.placeholder=L('أعد كتابة كلمة المرور نفسها','Re-enter the same password'); confirmInput.style.marginTop='6px';
+  const confirmInput=el('input',null,confirmWrap,'field-input'); confirmInput.type='password'; confirmInput.autocomplete='new-password'; confirmInput.maxLength=6; confirmInput.inputMode='numeric'; confirmInput.pattern='[0-9]{6}'; confirmInput.placeholder=L('أعد كتابة الأرقام الستة','Re-enter the same six digits'); confirmInput.style.marginTop='6px';
   const help = el('p', L(isCreate?'استخدم كلمة مرور تحفظها جيداً. لا يمكن استرجاعها من طرفنا.':'أدخل كلمة المرور التي أنشأت بها الخزنة.', isCreate?'Choose a password you can remember. It cannot be recovered for you.':'Enter the password used when creating the vault.'), card, 'note-text');
   const err = el('div', null, card, 'form-error'); err.hidden=true;
   const btn = el('button', isCreate ? L('إنشاء الخزنة والمتابعة', 'Create vault & continue') : L('فتح الخزنة', 'Unlock vault'), card, 'btn primary'); btn.style.width='100%'; btn.style.marginTop='14px';
@@ -4282,7 +4282,7 @@ function kcVaultGate() {
   btn.onclick = async () => {
     const secret=secretInput.value.trim();
     if (!secret) { err.textContent=L('أدخل بيانات الدخول أولاً.','Enter your access key first.'); err.hidden=false; return; }
-    if (isCreate && secret.length<12) { err.textContent=L('كلمة المرور الجديدة يجب ألا تقل عن 12 خانة.','New password must be at least 12 characters.'); err.hidden=false; return; }
+    if (isCreate && !/^\d{6}$/.test(secret)) { err.textContent=L('كلمة المرور يجب أن تتكون من 6 أرقام بالضبط.','Password must contain exactly 6 digits.'); err.hidden=false; return; }
     if (isCreate && secret!==confirmInput.value) { err.textContent=L('كلمتا المرور غير متطابقتين.','The passwords do not match.'); err.hidden=false; confirmInput.focus(); return; }
     btn.disabled=true; err.hidden=true;
     try {
