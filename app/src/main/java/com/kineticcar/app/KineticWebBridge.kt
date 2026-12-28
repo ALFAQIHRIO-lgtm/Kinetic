@@ -19,7 +19,8 @@ import java.util.concurrent.Executors
 class KineticWebBridge(
     private val activity: Activity,
     private val session: DiagnosticSessionController,
-    private val requestBackupSave: (String, String) -> Boolean = { _, _ -> false }
+    private val requestBackupSave: (String, String) -> Boolean = { _, _ -> false },
+    private val requestBackupOpen: () -> Boolean = { false }
 ) {
     private val discovery by lazy { AndroidObdDeviceDiscovery(activity) }
     private val protocolWorker = Executors.newSingleThreadExecutor()
@@ -33,6 +34,11 @@ class KineticWebBridge(
             content.toByteArray(Charsets.UTF_8).size > 10 * 1024 * 1024) return "rejected"
         activity.runOnUiThread { requestBackupSave(filename, content) }
         return "accepted"
+    }
+
+    @JavascriptInterface
+    fun openBackupFile(): String {
+        return if (requestBackupOpen()) "accepted" else "rejected"
     }
 
     @JavascriptInterface
