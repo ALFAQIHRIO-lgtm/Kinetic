@@ -7,7 +7,6 @@ import android.net.Uri
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
-import android.webkit.WebChromeClient.FileChooserParams
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebResourceRequest
@@ -51,7 +50,7 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = false
-            allowContentAccess = false
+            allowContentAccess = true
             allowFileAccessFromFileURLs = false
             allowUniversalAccessFromFileURLs = false
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -62,19 +61,13 @@ class MainActivity : Activity() {
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>?,
-                fileChooserParams: FileChooserParams?
+                fileChooserParams: WebChromeClient.FileChooserParams?
             ): Boolean {
                 if (filePathCallback == null || fileChooserParams == null) return false
                 pendingFileChooser?.onReceiveValue(null)
                 pendingFileChooser = filePathCallback
                 return try {
-                    val intent = fileChooserParams.createIntent().apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = fileChooserParams.acceptTypes
-                            .map { it.trim() }
-                            .firstOrNull { it.isNotEmpty() && it != "*/*" }
-                            ?: "*/*"
-                    }
+                    val intent = fileChooserParams.createIntent()
                     startActivityForResult(intent, fileChooserRequestCode)
                     true
                 } catch (_: Exception) {
