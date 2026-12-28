@@ -18,13 +18,22 @@ import java.util.concurrent.Executors
  */
 class KineticWebBridge(
     private val activity: Activity,
-    private val session: DiagnosticSessionController
+    private val session: DiagnosticSessionController,
+    private val requestBackupSave: (String, String) -> Boolean = { _, _ -> false }
 ) {
     private val discovery by lazy { AndroidObdDeviceDiscovery(activity) }
     private val protocolWorker = Executors.newSingleThreadExecutor()
     @Volatile private var manager: DiagnosticConnectionManager? = null
     @Volatile private var activeTransport: AndroidBluetoothClassicTransport? = null
     @Volatile private var engine: Elm327ProtocolEngine? = null
+
+    @JavascriptInterface
+    fun saveBackupFile(filename: String, content: String): String {
+        if (filename.isBlank() || filename.length > 160 || content.isBlank() ||
+            content.toByteArray(Charsets.UTF_8).size > 10 * 1024 * 1024) return "rejected"
+        activity.runOnUiThread { requestBackupSave(filename, content) }
+        return "accepted"
+    }
 
     @JavascriptInterface
     fun getBridgeVersion(): String = BRIDGE_VERSION
