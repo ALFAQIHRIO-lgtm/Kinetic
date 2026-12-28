@@ -929,6 +929,7 @@ main.home-layout>.topbar .brand-sub{font-size:10px}
 .kc-home-utilities .menu-tile{min-width:0;min-height:72px;flex-direction:row;align-items:center;justify-content:flex-start;padding:10px;border-radius:18px;background:linear-gradient(120deg,#263d58,#15283f);border-color:#b7d4ed30}
 .kc-home-utilities .menu-tile .m-ico{width:34px;height:34px;flex:none;background:#ffffff14;border:0}
 .kc-home-utilities .menu-tile b{font-size:11px}.kc-home-utilities .menu-tile small{font-size:9px}
+.main-nav-visible{padding-bottom:110px!important}
 .kc-home-bottom-nav{position:fixed;z-index:50;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,520px);padding:9px 10px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1828ed;border:1px solid #b7d4ed24;border-bottom:0;border-radius:23px 23px 0 0;box-shadow:0 -8px 30px #0006;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .kc-home-nav-item{border:0;background:transparent;box-shadow:none;color:#aebfd2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 2px}
 .kc-home-nav-icon{font-size:22px;line-height:1.1}
@@ -2274,6 +2275,7 @@ function appendMicIcon(parent, strokeWidth = '2') {
 
 function renderTopBar(titleText, back, { isHome = false } = {}) {
   app.classList.toggle('home-layout', isHome);
+  app.classList.remove('main-nav-visible');
   const bar = el('header', null, app, 'topbar');
   const start = el('div', null, bar, 'topbar-start');
   if (back) {
@@ -2445,109 +2447,9 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
 
 // ---------- SCREENS ----------
 
-function home() {
-  app.textContent = '';
-  scrollTo(0, 0);
-  renderTopBar('KINETIC CAR', null, { isHome: true });
-
-  const allAlerts = getAlerts();
-  const totalSpend = cars.reduce((sum, v) => sum + totalCost(v), 0);
-  const primary = cars[0] || null;
-
-  // Three live overview metrics
-  const stats = el('section', null, app, 'kc-home-stats');
-  const statItems = [
-    {icon:'🔔',value:String(allAlerts.length),label:L('تنبيهات نشطة','Active alerts'),action:notices},
-    {icon:'▦',value:fmt(totalSpend),label:L('إجمالي المصاريف','Total spend'),action:fleet},
-    {icon:'🚘',value:String(cars.length),label:L('السيارات','Vehicles'),action:pick}
-  ];
-  statItems.forEach(item => {
-    const b = el('button', null, stats, 'kc-home-stat');
-    b.type = 'button'; b.onclick = item.action;
-    el('span', item.icon, b, 'kc-home-stat-icon');
-    el('b', item.value, b, 'kc-home-stat-value');
-    el('small', item.label, b, 'kc-home-stat-label');
-  });
-
-  if (backupDue()) {
-    const backupBtn = el('button', null, app, 'kc-home-backup');
-    backupBtn.type = 'button'; backupBtn.onclick = () => backup(home);
-    el('span', '▣', backupBtn, 'kc-home-backup-icon');
-    const tx = el('span', null, backupBtn, 'kc-home-backup-copy');
-    el('b', L('نسختك الاحتياطية تحتاج تحديثاً', 'Your backup needs an update'), tx);
-    el('small', L('اضغط لحفظ بياناتك واستعادتها لاحقاً', 'Save your data for future recovery'), tx);
-    el('span', '›', backupBtn, 'kc-home-chevron');
-  }
-
-  // Featured vehicle card
-  if (primary) {
-    const v = primary, oil = oilInfo(v), score = healthScore(v);
-    const vehicle = el('button', null, app, 'kc-home-vehicle');
-    vehicle.type = 'button'; vehicle.onclick = () => carScreen(v);
-    const ring = el('div', null, vehicle, 'kc-home-health');
-    ring.style.setProperty('--health', score + '%');
-    el('b', String(score), ring);
-    el('small', '/100', ring);
-    const meta = el('div', null, vehicle, 'kc-home-vehicle-meta');
-    const status = el('span', null, meta, 'kc-home-status');
-    el('i', '', status);
-    el('span', L('السيارة النشطة', 'Active vehicle'), status);
-    el('strong', v.name || carTitle(v), meta, 'kc-home-vehicle-name');
-    const details = el('span', null, meta, 'kc-home-vehicle-details');
-    el('span', fmt(v.current) + ' ' + u(v), details);
-    if (v.model) el('span', '• ' + ltr(v.model), details);
-    const oilLine = el('span', oil.text, meta, 'kc-home-oil-line');
-    const thumb = el('div', null, vehicle, 'kc-home-vehicle-thumb');
-    if (v.settings && v.settings.photo && /^data:image\//.test(v.settings.photo)) {
-      const img = el('img', null, thumb); img.src = v.settings.photo; img.alt = v.name || 'Vehicle';
-    } else {
-      el('span', '🚘', thumb);
-    }
-  } else {
-    const empty = el('section', null, app, 'kc-home-empty');
-    el('span', '🚘', empty, 'kc-home-empty-icon');
-    el('b', L('ابدأ بإضافة سيارتك', 'Start by adding your vehicle'), empty);
-    el('small', L('اجمع الصيانة والفحوصات والتقارير في مكان واحد.', 'Keep maintenance, diagnostics and reports in one place.'), empty);
-    const add = el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary');
-    add.onclick = () => editVehicle();
-  }
-
-  // Primary actions — compact two-column dashboard grid; OBD2 remains first-level.
-  const actions = el('section', null, app, 'kc-home-actions');
-  const actionRows = [
-    {n:'01',icon:'🔌',title:L('تشخيص OBD2','OBD2 Diagnostics'),sub:L('اتصال بالقارئ وقراءة أعطال المحرك','Connect adapter and read engine faults'),fn:openObd2FromHome,hot:true},
-    {n:'02',icon:'＋',title:L('إضافة سيارة','Add vehicle'),sub:L('تسجيل مركبة جديدة','Register a new vehicle'),fn:()=>editVehicle()},
-    {n:'03',icon:'📅',title:L('التنبيهات والتقويم','Reminders & calendar'),sub:L('مواعيد الصيانة والتنبيهات','Maintenance schedule and alerts'),fn:reminders},
-    {n:'04',icon:'📈',title:L('تقرير الأسطول','Fleet report'),sub:L('تحليل المصاريف والأداء','Costs and performance overview'),fn:fleet}
-  ];
-  actionRows.forEach(item => {
-    const b = el('button', null, actions, 'kc-home-action' + (item.hot ? ' is-featured' : ''));
-    b.type = 'button'; b.onclick = item.fn;
-    el('span', item.n, b, 'kc-home-action-number');
-    const tx = el('span', null, b, 'kc-home-action-copy');
-    el('b', item.title, tx); el('small', item.sub, tx);
-    el('span', item.icon, b, 'kc-home-action-icon');
-    el('span', '‹', b, 'kc-home-chevron');
-  });
-
-  const utilities = el('section', null, app, 'kc-home-utilities');
-  if (cars.length) addMenuTile(utilities, {icon:'🚘',title:L('إدارة السيارات','Manage vehicles'),sub:vehiclesCountLabel(cars.length),accent:'teal',onclick:pick});
-  addMenuTile(utilities, {icon:'☁️',title:L('النسخ الاحتياطي','Backup'),sub:L('حفظ واستعادة البيانات','Save and restore data'),accent:'green',onclick:()=>backup(home)});
-
-  const nav = el('nav', null, app, 'kc-home-bottom-nav');
-  nav.setAttribute('aria-label', L('التنقل الرئيسي','Main navigation'));
-  [
-    {icon:'⚙️',label:L('الإعدادات','Settings'),fn:settings},
-    {icon:'▥',label:L('التقارير','Reports'),fn:fleet},
-    {icon:'⌂',label:L('الرئيسية','Home'),fn:home,active:true},
-    {icon:'🚘',label:L('مركباتي','My cars'),fn:pick}
-  ].forEach(item => {
-    const b = el('button', null, nav, 'kc-home-nav-item' + (item.active ? ' active' : ''));
-    b.type='button'; b.onclick=item.fn;
-    el('span',item.icon,b,'kc-home-nav-icon');
-    el('small',item.label,b);
-    if(item.active)b.setAttribute('aria-current','page');
-  });
+function addMainNavigation(activeKey) {
+  app.classList.add('main-nav-visible');
+  addMainNavigation('home');
   el('p', 'KINETIC CAR • Vehicle care, simplified', app, 'legal');
 }
 
@@ -2627,6 +2529,7 @@ function pick() {
     el('span', '🚘', empty, 'e-ico');
     el('h3', L('لا توجد سيارات مضافة', 'No vehicles yet'), empty);
     el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
+    addMainNavigation('vehicles');
     return;
   }
   app.textContent = '';
@@ -3587,6 +3490,7 @@ function fleet() {
     const empty = el('div', null, app, 'card empty-state');
     el('span', '📊', empty, 'e-ico');
     el('h3', L('لا توجد سيارات مضافة', 'No vehicles added'), empty);
+    addMainNavigation('reports');
     return;
   }
 
@@ -3619,6 +3523,7 @@ function fleet() {
       el('b', val, r);
     });
   });
+  addMainNavigation('reports');
 }
 
 // Notifications Center
@@ -3904,6 +3809,7 @@ function settings() {
 
   addMenuRow(list, { icon: '💾', title: L('النسخ الاحتياطي والاستعادة', 'Backup & Restore'), onclick: () => backup(settings) });
   addMenuRow(list, { icon: '✅', title: L('حفظ جميع البيانات الآن', 'Save data now'), onclick: () => save() });
+  addMainNavigation('settings');
 }
 
 // Voice Entry (Fixed debug label, fixed duplicate textarea, improved Arabic parsing!)
