@@ -22,6 +22,8 @@ class MainActivity : Activity() {
     private var nativeBridge: KineticWebBridge? = null
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
     private val fileChooserRequestCode = 7402
+    private val backupSaveRequestCode = 7403
+    private var pendingBackupContent: String? = null
     private lateinit var fallback: TextView
     private val trustedHost = "appassets.androidplatform.net"
     private val trustedPrefix = "https://$trustedHost/assets/kinetic/"
@@ -117,7 +119,7 @@ class MainActivity : Activity() {
         }
 
         // Install before the first trusted document executes; all other navigation is denied.
-        nativeBridge = KineticWebBridge(this, session)
+        nativeBridge = KineticWebBridge(this, session) { filename, content -> requestBackupSave(filename, content) }
         view.addJavascriptInterface(nativeBridge!!, KineticWebBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
@@ -126,6 +128,16 @@ class MainActivity : Activity() {
     @Deprecated("Handled for Android WebView file chooser compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == backupSaveRequestCode) {
+            val content = pendingBackupContent
+            pendingBackupContent = null
+            val success = resultCode == RESULT_OK && data?.data != null && content != null && try {
+                contentResolver.openOutputStream(data.data!!, "w")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) } ?: throw IllegalStateException("Unable to open destination")
+                true
+            } catch (_: Exception) { false }
+            notifyBackupSaveResult(success)
+            return
+        }
         if (requestCode != fileChooserRequestCode) return
         val callback = pendingFileChooser ?: return
         pendingFileChooser = null
@@ -134,6 +146,30 @@ class MainActivity : Activity() {
                 ?: data?.data?.let { arrayOf(it) }
         } else null
         callback.onReceiveValue(results)
+    }
+
+
+    private fun requestBackupSave(filename: String, content: String): Boolean {
+        if (pendingBackupContent != null || content.toByteArray(Charsets.UTF_8).size > 10 * 1024 * 1024) return false
+        pendingBackupContent = content
+        return try {
+            val safeName = filename.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "kinetic-car-backup.json" }
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, safeName)
+            }
+            startActivityForResult(intent, backupSaveRequestCode)
+            true
+        } catch (_: Exception) {
+            pendingBackupContent = null
+            false
+        }
+    }
+
+    private fun notifyBackupSaveResult(success: Boolean) {
+        val view = webView ?: return
+        view.post { view.evaluateJavascript("window.onNativeBackupSaved && window.onNativeBackupSaved(${success})", null) }
     }
 
     private fun showFallback(failedView: WebView) {
