@@ -20,13 +20,13 @@ class KineticWebBridgeTest {
         try {
             assertEquals("3", bridge.getBridgeVersion())
             val capabilities = bridge.getCapabilities()
-            assertTrue(capabilities.contains("\\"bridgeVersion\\":\\"3\\""))
-            assertTrue(capabilities.contains("\\"diagnosticStatus\\":true"))
-            assertTrue(capabilities.contains("\\"classicConnect\\":true"))
-            assertTrue(capabilities.contains("\\"bleConnect\\":false"))
-            assertTrue(capabilities.contains("\\"rawTransportAccess\\":false"))
-            assertTrue(capabilities.contains("\\"diagnosticCommandApi\\":true"))
-            assertTrue(capabilities.contains("\\"xtoolA30mProtocolVerified\\":false"))
+            assertTrue(capabilities.contains("\"bridgeVersion\":\"3\""))
+            assertTrue(capabilities.contains("\"diagnosticStatus\":true"))
+            assertTrue(capabilities.contains("\"classicConnect\":true"))
+            assertTrue(capabilities.contains("\"bleConnect\":false"))
+            assertTrue(capabilities.contains("\"rawTransportAccess\":false"))
+            assertTrue(capabilities.contains("\"diagnosticCommandApi\":true"))
+            assertTrue(capabilities.contains("\"xtoolA30mProtocolVerified\":false"))
         } finally {
             bridge.close()
         }
@@ -42,11 +42,11 @@ class KineticWebBridgeTest {
             session.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTING)
             session.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTED)
             session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED)
-            assertTrue(bridge.getDiagnosticStatus().contains("\\"canSendDiagnosticCommands\\":false"))
+            assertTrue(bridge.getDiagnosticStatus().contains("\"canSendDiagnosticCommands\":false"))
 
             session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFIED)
             session.moveTo(DiagnosticSessionState.SESSION_READY)
-            assertTrue(bridge.getDiagnosticStatus().contains("\\"canSendDiagnosticCommands\\":true"))
+            assertTrue(bridge.getDiagnosticStatus().contains("\"canSendDiagnosticCommands\":true"))
         } finally {
             bridge.close()
         }
