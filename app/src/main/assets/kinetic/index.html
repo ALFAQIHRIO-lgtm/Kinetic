@@ -1009,6 +1009,46 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
 .kc-obd-history{display:grid;gap:9px}.kc-obd-history-row{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid #ffffff14}.kc-obd-history-row b{font-size:11px}.kc-obd-history-row small{font-size:10px;color:#a9c0cb;overflow-wrap:anywhere}
 @media(max-width:380px){.kc-obd-action{gap:7px;padding:9px}.kc-obd-action-icon{width:32px;height:32px}.kc-obd-action-copy b{font-size:11px}.kc-obd-metric b{font-size:22px}}
 
+
+/* Settings screen — compact, calm information cards */
+.settings-compact-card{
+  padding:10px 13px;
+  margin-bottom:8px;
+  border-radius:15px;
+  box-shadow:none;
+}
+.settings-compact-card .card-title{
+  font-size:13px;
+  line-height:1.35;
+  margin-bottom:6px;
+  color:var(--ink);
+}
+.settings-compact-card .note-text{
+  font-size:12px;
+  line-height:1.48;
+}
+.settings-compact-card .note-text + .note-text{margin-top:5px}
+.cloud-settings-card .btn{
+  min-height:36px;
+  padding:8px 12px;
+  margin-top:7px;
+  font-size:12px;
+  border-radius:10px;
+}
+.cloud-settings-card .note-text:last-child{margin-top:6px!important}
+.privacy-settings-card .privacy-points{display:grid;gap:3px}
+.privacy-settings-card .privacy-points .note-text{
+  margin-top:0!important;
+  line-height:1.42;
+}
+.about-settings-card .about-brand{
+  font-size:14px;
+  margin:2px 0 4px;
+}
+@media(max-width:380px){
+  .settings-compact-card{padding:9px 11px;margin-bottom:7px}
+  .settings-compact-card .note-text{font-size:11.5px}
+}
 </style>
 </head>
 <body>
@@ -3676,7 +3716,7 @@ function settings() {
     }
   });
   // Cloud preparation: explicit connectivity check only. No auth, data upload, or sync here.
-  const cloudCard = el('div', null, app, 'card');
+  const cloudCard = el('div', null, app, 'card settings-compact-card cloud-settings-card');
   el('h3', L('الاتصال السحابي', 'Cloud connection'), cloudCard, 'card-title');
   el('p', L('فحص يدوي لاتصال Supabase فقط. لا يرفع بيانات السيارات ولا يفعّل المزامنة أو يغيّر حسابك المحلي.', 'Manual Supabase connectivity check only. It does not upload vehicle data, enable sync, or change your local account.'), cloudCard, 'note-text');
   const cloudStatus = el('p', L('الحالة: جاهز للفحص', 'Status: ready to test'), cloudCard, 'note-text');
@@ -3702,7 +3742,7 @@ function settings() {
   cloudHint.style.marginTop = '10px';
 
   // Sprint 7 — local-first data transparency. Informational; no data is transmitted.
-  const privacyCard = el('div', null, app, 'card');
+  const privacyCard = el('div', null, app, 'card settings-compact-card privacy-settings-card');
   el('h3', L('الخصوصية والبيانات', 'Privacy & data'), privacyCard, 'card-title');
   el('p', L('بيانات السيارات وسجلات الصيانة محفوظة محلياً على هذا الجهاز حالياً. لا توجد مزامنة سحابية مفعّلة في هذه النسخة.', 'Vehicle and maintenance records are currently stored locally on this device. Cloud sync is not enabled in this build.'), privacyCard, 'note-text');
   const privacyList = el('div', null, privacyCard, 'privacy-points');
@@ -3712,7 +3752,7 @@ function settings() {
     L('مسح بيانات المتصفح أو التطبيق قد يؤدي إلى فقدان البيانات المحلية إذا لم تكن لديك نسخة احتياطية.', 'Clearing browser or app data may remove local records if you do not have a backup.'),
     L('لن تُرفع بيانات السيارات إلى Supabase ما دامت المزامنة غير مفعّلة.', 'Vehicle data will not be uploaded to Supabase while sync remains disabled.')
   ].forEach(line => { const p = el('p', '• ' + line, privacyList, 'note-text'); p.style.marginTop = '7px'; });
-  const aboutCard = el('div', null, app, 'card');
+  const aboutCard = el('div', null, app, 'card settings-compact-card about-settings-card');
   el('h3', L('حول Kinetic Car', 'About Kinetic Car'), aboutCard, 'card-title');
   el('p', 'KINETIC CAR', aboutCard, 'about-brand');
   el('p', L('إدارة وصيانة السيارات — نسخة تطوير تجريبية.', 'Vehicle management & maintenance — development preview.'), aboutCard, 'note-text');
