@@ -2463,7 +2463,7 @@ function addMainNavigation(activeKey) {
   app.classList.add('main-nav-visible');
   [
     {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:settings},
-    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:fleet},
+    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => { fleet(); addMainNavigation('reports'); }},
     {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:home},
     {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:pick}
   ].forEach(item => {
