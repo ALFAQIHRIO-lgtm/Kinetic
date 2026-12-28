@@ -2,11 +2,16 @@ package com.kineticcar.app
 
 import android.app.Activity
 import android.graphics.Color
+import android.content.Intent
+import android.net.Uri
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebChromeClient.FileChooserParams
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.TextView
 import androidx.webkit.WebViewAssetLoader
@@ -16,6 +21,8 @@ class MainActivity : Activity() {
     private val session = DiagnosticSessionController()
     private var webView: WebView? = null
     private var nativeBridge: KineticWebBridge? = null
+    private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
+    private val fileChooserRequestCode = 7402
     private lateinit var fallback: TextView
     private val trustedHost = "appassets.androidplatform.net"
     private val trustedPrefix = "https://$trustedHost/assets/kinetic/"
@@ -50,6 +57,32 @@ class MainActivity : Activity() {
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(false)
+        }
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                if (filePathCallback == null || fileChooserParams == null) return false
+                pendingFileChooser?.onReceiveValue(null)
+                pendingFileChooser = filePathCallback
+                return try {
+                    val intent = fileChooserParams.createIntent().apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = fileChooserParams.acceptTypes
+                            .map { it.trim() }
+                            .firstOrNull { it.isNotEmpty() && it != "*/*" }
+                            ?: "*/*"
+                    }
+                    startActivityForResult(intent, fileChooserRequestCode)
+                    true
+                } catch (_: Exception) {
+                    pendingFileChooser?.onReceiveValue(null)
+                    pendingFileChooser = null
+                    false
+                }
+            }
         }
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
@@ -97,7 +130,22 @@ class MainActivity : Activity() {
         view.loadUrl(trustedPrefix + "index.html")
     }
 
+    @Deprecated("Handled for Android WebView file chooser compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != fileChooserRequestCode) return
+        val callback = pendingFileChooser ?: return
+        pendingFileChooser = null
+        val results = if (resultCode == RESULT_OK) {
+            WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                ?: data?.data?.let { arrayOf(it) }
+        } else null
+        callback.onReceiveValue(results)
+    }
+
     private fun showFallback(failedView: WebView) {
+        pendingFileChooser?.onReceiveValue(null)
+        pendingFileChooser = null
         if (webView !== failedView) return
         failedView.removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
         failedView.stopLoading()
@@ -109,6 +157,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingFileChooser?.onReceiveValue(null)
+        pendingFileChooser = null
         nativeBridge?.close()
         nativeBridge = null
         webView?.apply {
