@@ -2272,6 +2272,8 @@ function appendMicIcon(parent, strokeWidth = '2') {
 
 function renderTopBar(titleText, back, { isHome = false } = {}) {
   app.classList.toggle('home-layout', isHome);
+  // Secondary screens must not retain the main-section navigation element.
+  app.querySelector('.kc-home-bottom-nav')?.remove();
   app.classList.remove('main-nav-visible');
   const bar = el('header', null, app, 'topbar');
   const start = el('div', null, bar, 'topbar-start');
