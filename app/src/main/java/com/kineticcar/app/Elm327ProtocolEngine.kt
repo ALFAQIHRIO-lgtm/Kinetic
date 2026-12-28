@@ -57,8 +57,13 @@ class Elm327ProtocolEngine(
         val lines = raw.split(Regex("[\\r\\n]+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.equals(normalized, ignoreCase = true) }
-        if (lines.any { it.equals("?", ignoreCase = true) || it.contains("UNABLE TO CONNECT", true) ||
-                    it.contains("CAN ERROR", true) || it.contains("BUS INIT", true) }) {
+        if (lines.any {
+                it.equals("?", ignoreCase = true) ||
+                    it.equals("NO DATA", ignoreCase = true) ||
+                    it.contains("UNABLE TO CONNECT", true) ||
+                    it.contains("CAN ERROR", true) ||
+                    it.contains("BUS INIT", true)
+            }) {
             throw IOException("قارئ OBD2 لم يقبل الأمر أو تعذر عليه تنفيذ الاتصال: ${lines.joinToString(" ")}")
         }
         Elm327Reply(normalized, raw, lines)
