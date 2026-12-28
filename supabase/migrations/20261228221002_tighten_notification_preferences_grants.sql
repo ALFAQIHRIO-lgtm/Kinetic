@@ -1,0 +1,4 @@
+revoke all privileges on table public.notification_preferences from authenticated;
+grant select on table public.notification_preferences to authenticated;
+grant insert(user_id,phone_e164,email,sms_enabled,email_enabled,reminder_offsets_days,monthly_spend_limit_minor,spend_limit_currency) on public.notification_preferences to authenticated;
+grant update(phone_e164,email,sms_enabled,email_enabled,reminder_offsets_days,monthly_spend_limit_minor,spend_limit_currency) on public.notification_preferences to authenticated;
