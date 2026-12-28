@@ -17,6 +17,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+
+    testOptions {
+        unitTests.all {
+            // Robolectric downloads Android framework jars outside Gradle dependency resolution.
+            // Use Google's Maven Central mirror to avoid intermittent direct Maven Central failures in CI.
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+        }
+    }
 }
 
 dependencies {
