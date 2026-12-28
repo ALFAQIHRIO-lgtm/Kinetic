@@ -4208,7 +4208,7 @@ function kcVaultGateFinish(){ app.textContent=''; bootAfterVault(); }
 const KC_OBD2 = (() => {
   const state = {
     device:null, server:null, characteristic:null, notifyChar:null, readChar:null,
-    connected:false, busy:false, protocol:'', supportedPids:new Set(), lastCodes:[],
+    connected:false, native:false, busy:false, protocol:'', supportedPids:new Set(), lastCodes:[],
     adapterName:'', transport:'', lastResponse:'', services:[]
   };
   const UART = [
@@ -4315,7 +4315,14 @@ const KC_OBD2 = (() => {
     else throw new Error('قناة BLE لا تدعم الكتابة.');
   }
   async function writeCommand(cmd, timeout=2600) {
-    if(!state.connected || !state.characteristic) throw new Error('القارئ غير متصل.');
+    if(!state.connected) throw new Error('القارئ غير متصل.');
+    if(state.native) {
+      const result=JSON.parse(window.KineticNative.executeDiagnosticCommand(cmd));
+      if(!result.ok) throw new Error(result.error||'تعذر تنفيذ أمر التشخيص.');
+      state.lastResponse=result.raw||'';
+      return state.lastResponse;
+    }
+    if(!state.characteristic) throw new Error('لا توجد قناة BLE متاحة.');
     rx='';
     await writeRaw(cmd);
     const start=Date.now(); let lastRead='';
@@ -4338,6 +4345,22 @@ const KC_OBD2 = (() => {
     const task=commandQueue.then(run,run);
     commandQueue=task.catch(()=>{});
     return task;
+  }
+  async function connectClassic(address) {
+    if(!window.KineticNative) throw new Error('الاتصال الأصلي متاح داخل تطبيق Kinetic Android فقط.');
+    const started=JSON.parse(window.KineticNative.connectClassic(address));
+    if(!started.accepted) throw new Error(started.error||'تعذر بدء اتصال Bluetooth Classic.');
+    const deadline=Date.now()+40000;
+    while(Date.now()<deadline) {
+      const status=JSON.parse(window.KineticNative.getDiagnosticStatus());
+      if(status.state==='SESSION_READY') {
+        state.native=true; state.connected=true; state.adapterName=address; state.transport='Android Native · Bluetooth Classic SPP';
+        state.protocol='Automatic OBD-II'; return {name:state.adapterName,transport:state.transport};
+      }
+      if(status.state==='ERROR') throw new Error(status.lastError||'فشل التحقق من اتصال OBD-II.');
+      await new Promise(resolve=>setTimeout(resolve,350));
+    }
+    throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic.');
   }
   async function connect() {
     if(!window.isSecureContext) throw new Error('يلزم فتح التطبيق عبر HTTPS حتى يسمح Android Chrome باتصال Bluetooth.');
@@ -4427,6 +4450,10 @@ const KC_OBD2 = (() => {
     state.lastCodes=[]; return raw;
   }
   function disconnect() {
+    if(state.native && window.KineticNative) {
+      try { window.KineticNative.disconnect(); } catch {}
+    }
+    state.native=false;
     try {
       if(state.notifyChar && notifyHandler) state.notifyChar.removeEventListener('characteristicvaluechanged',notifyHandler);
       if(state.device?.gatt?.connected) state.device.gatt.disconnect();
@@ -4434,7 +4461,7 @@ const KC_OBD2 = (() => {
     state.connected=false; state.server=null; state.characteristic=null; state.notifyChar=null; state.readChar=null;
     state.supportedPids.clear(); rx=''; notifyHandler=null;
   }
-  return {state,connect,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
+  return {state,connect,connectClassic,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
 })();
 
 function obd2Screen(v, back = () => carScreen(v)) {
