@@ -2387,7 +2387,7 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
     lab.htmlFor = id;
     let inp;
     if (type === 'date') {
-      const dateParts = String(value || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      const dateParts = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
       const dateWrap = el('div', null, wrap, 'kc-date-fields');
       dateWrap.dir = 'rtl';
       const makeDatePart = (part, arLabel, enLabel, val, max) => {
