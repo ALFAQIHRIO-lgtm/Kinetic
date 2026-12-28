@@ -8,6 +8,8 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.os.Bundle
+import android.os.Build
+import android.window.OnBackInvokedCallback
 import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -25,6 +27,7 @@ class MainActivity : Activity() {
     private val fileChooserRequestCode = 7402
     private val backupSaveRequestCode = 7403
     private val backupOpenRequestCode = 7404
+    private var systemBackCallback: OnBackInvokedCallback? = null
     private var pendingBackupContent: String? = null
     private lateinit var fallback: TextView
     private val trustedHost = "appassets.androidplatform.net"
@@ -32,6 +35,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) {
+            systemBackCallback = OnBackInvokedCallback { dispatchSystemBack() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                systemBackCallback!!
+            )
+        }
         openKineticUi()
     }
 
@@ -125,6 +135,27 @@ class MainActivity : Activity() {
         view.addJavascriptInterface(nativeBridge!!, KineticWebBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
+    }
+
+    private fun dispatchSystemBack() {
+        val view = webView
+        if (view == null) {
+            finish()
+            return
+        }
+        // The app is a single-Activity SPA. Let its current screen handler run first;
+        // finish the Activity only when the user is already on the home screen.
+        view.evaluateJavascript(
+            "(function(){try{return window.__kineticHandleSystemBack ? window.__kineticHandleSystemBack() : false;}catch(e){return false;}})()"
+        ) { result ->
+            if (result != "true" && !isFinishing) finish()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (Build.VERSION.SDK_INT < 33) dispatchSystemBack()
+        else super.onBackPressed()
     }
 
     @Deprecated("Handled for Android WebView file chooser compatibility")
