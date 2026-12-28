@@ -4319,6 +4319,8 @@ function kcVaultGate() {
     } finally { btn.disabled=false; }
   };
 }
+// Keep the vault session in WebView memory while Android backgrounds this Activity.
+// No visibility/pagehide idle lock is installed; a fresh process must pass through kcVaultGate again.
 function kcVaultGateFinish(){ app.textContent=''; bootAfterVault(); }
 
 // Kinetic OBD2 — Sprint 2: Android Chrome BLE transport + safer standard OBD-II parsing.
