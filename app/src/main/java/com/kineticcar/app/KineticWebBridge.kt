@@ -44,7 +44,7 @@ class KineticWebBridge(
         .put("bluetoothPermissionRequest", true)
         .put("classicConnect", true)
         .put("classicProfile", "SPP")
-        .put("bleScan", true)
+        .put("bleScan", false)
         .put("bleConnect", false)
         .put("rawTransportAccess", false)
         .put("diagnosticCommandApi", true)
