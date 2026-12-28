@@ -1194,6 +1194,11 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
   color:#ffffff;box-shadow:0 0 14px rgba(8,127,145,.22)
 }
 
+
+.kc-date-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.kc-date-part{display:flex;flex-direction:column;gap:6px;min-width:0}
+.kc-date-part-label{font-size:12px;font-weight:700;color:var(--ink-soft);text-align:center}
+.kc-date-part-input{width:100%;min-width:0;text-align:center;direction:ltr;font-variant-numeric:lining-nums tabular-nums;letter-spacing:.04em}
 </style>
 </head>
 <body>
@@ -2381,7 +2386,34 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
     const lab = el('label', label, wrap);
     lab.htmlFor = id;
     let inp;
-    if (type === 'select') {
+    if (type === 'date') {
+      const dateParts = String(value || '').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      const dateWrap = el('div', null, wrap, 'kc-date-fields');
+      dateWrap.dir = 'rtl';
+      const makeDatePart = (part, arLabel, enLabel, val, max) => {
+        const group = el('label', null, dateWrap, 'kc-date-part');
+        el('span', L(arLabel, enLabel), group, 'kc-date-part-label');
+        const field = el('input', null, group, 'kc-date-part-input');
+        field.type = 'text'; field.inputMode = 'numeric'; field.pattern = '[0-9]*';
+        field.autocomplete = 'off'; field.maxLength = max; field.placeholder = part;
+        field.value = val || ''; field.dir = 'ltr'; field.lang = 'en';
+        field.setAttribute('aria-label', L(arLabel, enLabel));
+        field.addEventListener('input', () => {
+          field.value = field.value.replace(/[^0-9]/g, '').slice(0, max);
+        });
+        return field;
+      };
+      const day = makeDatePart('DD', 'اليوم', 'Day', dateParts ? dateParts[3] : '', 2);
+      const month = makeDatePart('MM', 'الشهر', 'Month', dateParts ? dateParts[2] : '', 2);
+      const year = makeDatePart('YYYY', 'السنة', 'Year', dateParts ? dateParts[1] : '', 4);
+      inp = {
+        get value() {
+          if (!day.value && !month.value && !year.value) return '';
+          return year.value.padStart(4, '0') + '-' + month.value.padStart(2, '0') + '-' + day.value.padStart(2, '0');
+        },
+        focus() { day.focus(); }
+      };
+    } else if (type === 'select') {
       inp = el('select', null, wrap);
       (options || []).forEach(([val, txt]) => {
         const opt = el('option', txt, inp);
@@ -2391,14 +2423,15 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
       inp = el('textarea', null, wrap);
     } else {
       inp = el('input', null, wrap);
-      if (type === 'date') inp.type = 'date';
-      else if (type === 'number' || type === 'positive') { inp.type = 'text'; inp.inputMode = 'decimal'; }
+      if (type === 'number' || type === 'positive') { inp.type = 'text'; inp.inputMode = 'decimal'; }
       else inp.type = type === 'password' ? 'password' : (type === 'email' ? 'email' : 'text');
     }
-    inp.id = id;
-    inp.value = value ?? '';
-    if (placeholder) inp.placeholder = placeholder;
-    if (dir) inp.dir = dir;
+    if (inp instanceof HTMLElement) {
+      inp.id = id;
+      inp.value = value ?? '';
+      if (placeholder) inp.placeholder = placeholder;
+      if (dir) inp.dir = dir;
+    }
     if (hint) el('span', hint, wrap, 'hint');
     inputs[key] = inp;
   });
@@ -2905,9 +2938,12 @@ function carScreen(v) {
   fInp.onchange = () => {
     const file = fInp.files && fInp.files[0];
     if (!file) return;
+    if (!file.type.startsWith('image/')) { toast(L('اختر ملف صورة صالحاً.', 'Choose a valid image file.')); fInp.value = ''; return; }
     const objUrl = URL.createObjectURL(file);
     const im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(objUrl); fInp.value = ''; toast(L('تعذر قراءة الصورة. اختر صورة أخرى.', 'Could not read image. Choose another file.')); };
     im.onload = () => {
+      URL.revokeObjectURL(objUrl);
       const canvas = document.createElement('canvas');
       let w = Math.min(800, im.width), q = 0.78, out = '';
       do {
@@ -3760,7 +3796,7 @@ function reminders() {
 }
 
 // Backup & Restore (Copy/Paste + File Download & Upload!)
-function backup(from) {
+function renderBackupScreen(from) {
   const back = () => backup(from);
   app.textContent = '';
   scrollTo(0, 0);
@@ -3854,6 +3890,23 @@ function backup(from) {
   const r2 = el('div', null, importCard, 'btn-row');
   el('button', L('📂 اختيار ملف JSON', '📂 Choose JSON file'), r2, 'btn ghost').onclick = () => fileInp.click();
   el('button', L('استعادة النص', 'Restore pasted'), r2, 'btn danger').onclick = () => tryRestore(ta.value);
+}
+
+
+function backup(from) {
+  try {
+    renderBackupScreen(from);
+  } catch (error) {
+    console.error('Backup screen render failed', error);
+    app.textContent = '';
+    scrollTo(0, 0);
+    renderTopBar(L('النسخ الاحتياطي', 'Backup & Restore'), from || home);
+    const card = el('div', null, app, 'card');
+    el('h3', L('تعذر فتح شاشة النسخ الاحتياطي', 'Could not open Backup & Restore'), card);
+    el('p', L('لم تُحذف بياناتك. يمكنك الرجوع والمحاولة مرة أخرى.', 'Your data has not been deleted. Go back and try again.'), card, 'note-text');
+    el('p', String(error?.message || error).slice(0, 240), card, 'form-error');
+    el('button', L('إعادة المحاولة', 'Try again'), card, 'btn primary').onclick = () => backup(from);
+  }
 }
 
 // App Settings (Language + Dark/Light theme + Backup + Save)
@@ -4616,7 +4669,7 @@ async function bootAfterVault() {
 // Sprint 12: the encrypted vault is the sole local access gate. The former
 // secondary local username/password account is no longer created or required.
 // Any legacy `kia-garage-pro-acc` record is intentionally left untouched (not deleted).
-const isPro = () => false;
+// Preview build: enable every Pro-gated feature for hands-on testing; no payment or entitlement is recorded.\nconst isPro = () => true;
 let logged = true;
 let cloudAuthActive = false;
 let cloudAuthEmail = '';
