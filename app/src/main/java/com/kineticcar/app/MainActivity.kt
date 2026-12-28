@@ -13,6 +13,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebViewClient
 import android.widget.TextView
+import org.json.JSONObject
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
 
@@ -23,6 +24,7 @@ class MainActivity : Activity() {
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
     private val fileChooserRequestCode = 7402
     private val backupSaveRequestCode = 7403
+    private val backupOpenRequestCode = 7404
     private var pendingBackupContent: String? = null
     private lateinit var fallback: TextView
     private val trustedHost = "appassets.androidplatform.net"
@@ -119,7 +121,7 @@ class MainActivity : Activity() {
         }
 
         // Install before the first trusted document executes; all other navigation is denied.
-        nativeBridge = KineticWebBridge(this, session) { filename, content -> requestBackupSave(filename, content) }
+        nativeBridge = KineticWebBridge(this, session, { filename, content -> requestBackupSave(filename, content) }, { requestBackupOpen() })
         view.addJavascriptInterface(nativeBridge!!, KineticWebBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
@@ -136,6 +138,23 @@ class MainActivity : Activity() {
                 true
             } catch (_: Exception) { false }
             notifyBackupSaveResult(success)
+            return
+        }
+        if (requestCode == backupOpenRequestCode) {
+            if (resultCode != RESULT_OK || data?.data == null) {
+                notifyBackupOpenResult(null)
+                return
+            }
+            val content = try {
+                contentResolver.openInputStream(data.data!!)?.use { input ->
+                    val bytes = input.readBytes()
+                    if (bytes.size > 10 * 1024 * 1024) throw IllegalStateException("Backup exceeds 10 MB")
+                    String(bytes, Charsets.UTF_8)
+                } ?: throw IllegalStateException("Unable to read selected backup")
+            } catch (_: Exception) {
+                null
+            }
+            notifyBackupOpenResult(content)
             return
         }
         if (requestCode != fileChooserRequestCode) return
@@ -165,6 +184,26 @@ class MainActivity : Activity() {
             pendingBackupContent = null
             false
         }
+    }
+
+    private fun requestBackupOpen(): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
+            }
+            startActivityForResult(intent, backupOpenRequestCode)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun notifyBackupOpenResult(content: String?) {
+        val view = webView ?: return
+        val value = content?.let { JSONObject.quote(it) } ?: "null"
+        view.post { view.evaluateJavascript("window.onNativeBackupOpened && window.onNativeBackupOpened($value)", null) }
     }
 
     private fun notifyBackupSaveResult(success: Boolean) {
