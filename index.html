@@ -4490,7 +4490,7 @@ function obd2Screen(v, back = () => carScreen(v)) {
   const deviceLabel=el('label',L('جهاز الفحص','Diagnostic device'),connection,'kc-obd-device-label');
   const deviceMode=el('select',null,connection,'kc-obd-device-select');
   deviceMode.setAttribute('aria-label',L('اختر جهاز الفحص','Choose diagnostic device'));
-  [['ble','ELM327 / قارئ OBD2 عبر BLE'],['classic','ELM327 / Bluetooth Classic (SPP)']].forEach(([value,label])=>{const option=el('option',label,deviceMode);option.value=value;});
+  [['ble','ELM327 / قارئ OBD2 عبر BLE'],['classic','ELM327 / Bluetooth Classic (SPP)']].forEach(([value,label])=>{const option=el('option',value==='ble'&&window.KineticNative?L('BLE الأصلي — قيد التطوير','Native BLE — in development'):label,deviceMode);option.value=value;option.disabled=value==='ble'&&!!window.KineticNative;});
   deviceMode.value='ble';
   const pairedDeviceSelect=el('select',null,connection,'kc-obd-device-select');pairedDeviceSelect.hidden=true;pairedDeviceSelect.setAttribute('aria-label',L('أجهزة Bluetooth المقترنة','Paired Bluetooth devices'));
   const deviceNote=el('div',L('قارئ BLE عام محدد. اختر قارئ ELM327 متوافقاً مع Bluetooth Low Energy (BLE).','Generic BLE adapter selected. Choose an ELM327 adapter compatible with Bluetooth Low Energy (BLE).'),connection,'kc-obd-compatibility');
