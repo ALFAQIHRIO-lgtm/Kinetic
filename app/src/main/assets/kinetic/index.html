@@ -12,6 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Kinetic Car">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <style>
 :root{
   color-scheme:dark;
@@ -4205,7 +4208,7 @@ function kcVaultGateFinish(){ app.textContent=''; bootAfterVault(); }
 const KC_OBD2 = (() => {
   const state = {
     device:null, server:null, characteristic:null, notifyChar:null, readChar:null,
-    connected:false, busy:false, protocol:'', supportedPids:new Set(), lastCodes:[],
+    connected:false, native:false, busy:false, protocol:'', supportedPids:new Set(), lastCodes:[],
     adapterName:'', transport:'', lastResponse:'', services:[]
   };
   const UART = [
@@ -4312,7 +4315,14 @@ const KC_OBD2 = (() => {
     else throw new Error('قناة BLE لا تدعم الكتابة.');
   }
   async function writeCommand(cmd, timeout=2600) {
-    if(!state.connected || !state.characteristic) throw new Error('القارئ غير متصل.');
+    if(!state.connected) throw new Error('القارئ غير متصل.');
+    if(state.native) {
+      const result=JSON.parse(window.KineticNative.executeDiagnosticCommand(cmd));
+      if(!result.ok) throw new Error(result.error||'تعذر تنفيذ أمر التشخيص.');
+      state.lastResponse=result.raw||'';
+      return state.lastResponse;
+    }
+    if(!state.characteristic) throw new Error('لا توجد قناة BLE متاحة.');
     rx='';
     await writeRaw(cmd);
     const start=Date.now(); let lastRead='';
@@ -4335,6 +4345,23 @@ const KC_OBD2 = (() => {
     const task=commandQueue.then(run,run);
     commandQueue=task.catch(()=>{});
     return task;
+  }
+  async function connectClassic(address) {
+    if(!window.KineticNative) throw new Error('الاتصال الأصلي متاح داخل تطبيق Kinetic Android فقط.');
+    const started=JSON.parse(window.KineticNative.connectClassic(address));
+    if(!started.accepted) throw new Error(started.error||'تعذر بدء اتصال Bluetooth Classic.');
+    state.native=true;
+    const deadline=Date.now()+40000;
+    while(Date.now()<deadline) {
+      const status=JSON.parse(window.KineticNative.getDiagnosticStatus());
+      if(status.state==='SESSION_READY') {
+        state.native=true; state.connected=true; state.adapterName=address; state.transport='Android Native · Bluetooth Classic SPP';
+        state.protocol='Automatic OBD-II'; return {name:state.adapterName,transport:state.transport};
+      }
+      if(status.state==='ERROR') throw new Error(status.lastError||'فشل التحقق من اتصال OBD-II.');
+      await new Promise(resolve=>setTimeout(resolve,350));
+    }
+    throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic.');
   }
   async function connect() {
     if(!window.isSecureContext) throw new Error('يلزم فتح التطبيق عبر HTTPS حتى يسمح Android Chrome باتصال Bluetooth.');
@@ -4424,6 +4451,10 @@ const KC_OBD2 = (() => {
     state.lastCodes=[]; return raw;
   }
   function disconnect() {
+    if(state.native && window.KineticNative) {
+      try { window.KineticNative.disconnect(); } catch {}
+    }
+    state.native=false;
     try {
       if(state.notifyChar && notifyHandler) state.notifyChar.removeEventListener('characteristicvaluechanged',notifyHandler);
       if(state.device?.gatt?.connected) state.device.gatt.disconnect();
@@ -4431,7 +4462,7 @@ const KC_OBD2 = (() => {
     state.connected=false; state.server=null; state.characteristic=null; state.notifyChar=null; state.readChar=null;
     state.supportedPids.clear(); rx=''; notifyHandler=null;
   }
-  return {state,connect,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
+  return {state,connect,connectClassic,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
 })();
 
 function obd2Screen(v, back = () => carScreen(v)) {
@@ -4446,7 +4477,7 @@ function obd2Screen(v, back = () => carScreen(v)) {
   el('span','KINETIC DIAGNOSTICS',heroCopy,'kc-obd-eyebrow');
   el('h2',L('فحص السيارة','Vehicle scan'),heroCopy);
   el('p',L('قراءة مباشرة من كمبيوتر السيارة','Live data from the vehicle ECU'),heroCopy);
-  el('div','OBD-II  ·  ANDROID BLE',hero,'kc-obd-protocol');
+  el('div','OBD-II  ·  ANDROID NATIVE + BLE',hero,'kc-obd-protocol');
 
   const connection=el('section',null,shell,'kc-obd-connection');
   const connHead=el('div',null,connection,'kc-obd-connection-head');
@@ -4455,42 +4486,18 @@ function obd2Screen(v, back = () => carScreen(v)) {
   el('b',L('حالة الاتصال','Connection status'),connCopy);
   const statusText=el('span',L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect'),connCopy);
   const adapter=el('div',L('لم يتم اختيار قارئ بعد','No adapter selected'),connection,'kc-obd-adapter');
-  const compatibility=el('div',L('التوافق الحالي: قارئات OBD2 التي تعمل ببروتوكول Bluetooth Low Energy (BLE) فقط عبر Chrome على Android. قارئات Bluetooth Classic / SPP لا تعمل من هذه الصفحة حالياً.','Current compatibility: OBD2 adapters using Bluetooth Low Energy (BLE) through Chrome on Android only. Bluetooth Classic / SPP adapters are not supported by this page yet.'),connection,'kc-obd-compatibility');
-  const nativePanel=el('div',null,connection,'kc-obd-compatibility');
-  const nativeTitle=el('b',L('تكامل Android الأصلي','Native Android bridge'),nativePanel);
-  const nativeStatus=el('div',L('جارٍ التحقق من الجسر الأصلي…','Checking native bridge…'),nativePanel);
-  const nativeDetails=el('small',L('لا يتم تمكين أوامر التشخيص إلا بعد التحقق من بروتوكول الجهاز.','Diagnostic commands stay disabled until the device protocol is verified.'),nativePanel);
-  function refreshNativeBridge(){
-    try{
-      if(!window.KineticNative || typeof window.KineticNative.getDiagnosticStatus!=='function'){
-        nativeStatus.textContent=L('الجسر الأصلي غير متاح — افتح نسخة Android.','Native bridge unavailable — open the Android app.');
-        nativeDetails.textContent=L('واجهة الويب لا تملك صلاحية Bluetooth Classic أو أوامر التشخيص.','The web UI has no Bluetooth Classic or diagnostic-command access.');
-        return;
-      }
-      const status=JSON.parse(window.KineticNative.getDiagnosticStatus());
-      const capabilities=JSON.parse(window.KineticNative.getCapabilities());
-      const canConnect=capabilities.bluetoothConnect===true;
-      const ready=status.canSendDiagnosticCommands===true;
-      nativeStatus.textContent=L('الجسر متصل بالتطبيق · الحالة: ','Bridge attached · state: ')+(status.state||'UNKNOWN');
-      nativeDetails.textContent=ready
-        ? L('جلسة التشخيص جاهزة وفق حالة التطبيق الأصلي.','Native diagnostic session reports ready.')
-        : L('اتصال Bluetooth: ','Bluetooth connection: ')+(canConnect?L('متاح','available'):L('غير مفعّل','not enabled'))+' · '+L('أوامر التشخيص: غير مفعّلة','Diagnostic commands: disabled');
-    }catch(error){
-      nativeStatus.textContent=L('تعذر قراءة حالة الجسر الأصلي.','Could not read native bridge status.');
-      nativeDetails.textContent=String(error?.message||error);
-    }
-  }
-  refreshNativeBridge();
+  const compatibility=el('div',L('التوافق: قارئات ELM327 عبر Bluetooth Classic / SPP داخل تطبيق Android، أو BLE عبر Chrome على Android عند توفر Web Bluetooth.','Compatibility: ELM327 adapters over Bluetooth Classic / SPP in the Android app, or BLE through Chrome on Android when Web Bluetooth is available.'),connection,'kc-obd-compatibility');
   const deviceLabel=el('label',L('جهاز الفحص','Diagnostic device'),connection,'kc-obd-device-label');
   const deviceMode=el('select',null,connection,'kc-obd-device-select');
   deviceMode.setAttribute('aria-label',L('اختر جهاز الفحص','Choose diagnostic device'));
-  [['a30m','XTOOL A30M'],['ble','Generic BLE / ELM327']].forEach(([value,label])=>{const option=el('option',label,deviceMode);option.value=value;});
-  deviceMode.value='a30m';
-  const deviceNote=el('div',L('XTOOL A30M محدد. مواصفاته الرسمية تذكر Bluetooth 3.0/4.0 مع EDR. ربطه من صفحة الويب الحالية غير متاح بعد؛ نحتاج طبقة Android أصلية وطريقة الاتصال المعتمدة من XTOOL.','XTOOL A30M selected. Official specifications list Bluetooth 3.0/4.0 with EDR. This web page cannot connect to it yet; native Android Bluetooth integration and the XTOOL communication interface are required.'),connection,'kc-obd-compatibility');
+  [['ble','ELM327 / قارئ OBD2 عبر BLE'],['classic','ELM327 / Bluetooth Classic (SPP)']].forEach(([value,label])=>{const option=el('option',value==='ble'&&window.KineticNative?L('BLE الأصلي — قيد التطوير','Native BLE — in development'):label,deviceMode);option.value=value;option.disabled=value==='ble'&&!!window.KineticNative;});
+  deviceMode.value='ble';
+  const pairedDeviceSelect=el('select',null,connection,'kc-obd-device-select');pairedDeviceSelect.hidden=true;pairedDeviceSelect.setAttribute('aria-label',L('أجهزة Bluetooth المقترنة','Paired Bluetooth devices'));
+  const deviceNote=el('div',L('قارئ BLE عام محدد. اختر قارئ ELM327 متوافقاً مع Bluetooth Low Energy (BLE).','Generic BLE adapter selected. Choose an ELM327 adapter compatible with Bluetooth Low Energy (BLE).'),connection,'kc-obd-compatibility');
 
   const buttons=el('div',null,connection,'kc-obd-connect-actions');
   const connectBtn=el('button',L('اتصال بالقارئ','Connect adapter'),buttons,'btn primary kc-obd-connect');
-  connectBtn.disabled=true;
+  connectBtn.disabled=false;
   const disconnectBtn=el('button',L('قطع الاتصال','Disconnect'),buttons,'btn ghost kc-obd-disconnect');
   disconnectBtn.disabled=true;
 
@@ -4543,12 +4550,46 @@ function obd2Screen(v, back = () => carScreen(v)) {
   makeAction('▤',L('Freeze Frame','Freeze Frame'),L('لقطة البيانات عند تسجيل العطل','Snapshot when a fault was stored'),async()=>run(async()=>{const f=await KC_OBD2.freezeFrame();resultBody.textContent='';resultBadge.textContent=f.available?L('بيانات متاحة','Data available'):L('بيانات محدودة','Limited data');const c=el('div',null,resultBody,'kc-obd-freeze');el('small',L('سرعة المحرك وقت تسجيل الإطار','Engine RPM at stored frame'),c);el('b',f.available?f.rpm+' rpm':'—',c);el('small',L('الاستجابة الخام: ','Raw response: ')+f.raw,c);saveHistory({codes:[],freezeFrame:f});}));
   makeAction('⌫',L('مسح أكواد الأعطال','Clear fault codes'),L('يتطلب تأكيداً قبل إرسال الأمر','Confirmation required before sending'),()=>confirmScreen(L('تأكيد مسح الأعطال','Confirm clear codes'),L('سيُرسل أمر Mode 04 إلى وحدة التحكم. هذا لا يصلح سبب العطل وقد يمسح بيانات Freeze Frame والجاهزية. احفظ نتيجة الفحص أولاً.','Mode 04 will be sent to the ECU. This does not repair the cause and may erase freeze-frame/readiness data. Save scan results first.'),async()=>{try{const raw=await KC_OBD2.clearCodes();toast(L('تم إرسال أمر المسح. أعد الفحص للتحقق.','Clear command sent. Scan again to verify.'));resultBody.textContent='';el('p',raw,resultBody);resultBadge.textContent=L('أُرسل أمر المسح','Clear command sent');}catch(e){toast(e.message||String(e));}},()=>obd2Screen(v,returnTo),L('إرسال أمر المسح','Send clear command'),true));
 
-  const webBluetoothAvailable=!!(navigator.bluetooth&&typeof navigator.bluetooth.requestDevice==='function');
-  deviceMode.onchange=()=>{const a30m=deviceMode.value==='a30m';deviceNote.textContent=a30m?L('XTOOL A30M محدد. مواصفاته الرسمية تذكر Bluetooth 3.0/4.0 مع EDR. ربطه من صفحة الويب الحالية غير متاح بعد؛ نحتاج طبقة Android أصلية وطريقة الاتصال المعتمدة من XTOOL.','XTOOL A30M selected. Official specifications list Bluetooth 3.0/4.0 with EDR. This web page cannot connect to it yet; native Android Bluetooth integration and the XTOOL communication interface are required.'):L('وضع BLE العام مخصص لقارئات ELM327 المتوافقة مع BLE فقط، وليس XTOOL A30M.','Generic BLE mode is for BLE-compatible ELM327 adapters only, not the XTOOL A30M.');connectBtn.disabled=a30m||!webBluetoothAvailable;statusText.textContent=a30m?L('بانتظار تكامل Android الأصلي لجهاز XTOOL','Waiting for native Android integration for XTOOL'):(!webBluetoothAvailable?L('Web Bluetooth غير متاح في بيئة العرض الحالية.','Web Bluetooth is unavailable in this WebView/browser.'):L('غير متصل · جاهز لقارئ BLE','Disconnected · Ready for BLE adapter'));};
-  deviceMode.onchange(); // Apply the initial mode and Web Bluetooth capability guard immediately.
-
-  connectBtn.onclick=async()=>{if(deviceMode.value==='a30m'){toast(L('جهاز XTOOL A30M يحتاج تكامل Android أصلياً؛ لم يتم تفعيل اتصال وهمي.','XTOOL A30M requires native Android integration; no simulated connection was enabled.'));return;}if(!webBluetoothAvailable){toast(L('قارئ BLE غير مدعوم في بيئة العرض الحالية. افتح نسخة الويب في Chrome على Android أو استخدم تكامل Android الأصلي عند توفره.','BLE is unavailable in this WebView/browser. Open the web app in Chrome on Android or use the native Android integration when available.'));return;}connectBtn.disabled=true;statusText.textContent=L('جارٍ البحث عن قارئ BLE…','Searching for BLE adapter…');try{const r=await KC_OBD2.connect();connectedUI(r);toast(L('تم الاتصال والتحقق من استجابة OBD-II.','Connected and OBD-II response verified.'));}catch(e){disconnectedUI(e.message||String(e));toast(e.message||String(e));KC_OBD2.disconnect();}};
+  async function refreshPairedClassic(){
+    pairedDeviceSelect.textContent='';
+    if(!window.KineticNative){pairedDeviceSelect.hidden=true;return;}
+    try{
+      const result=JSON.parse(window.KineticNative.getPairedDevices());
+      if(!result.ok)throw new Error(result.error);
+      result.devices.forEach(d=>{const option=el('option',d.name+' · '+d.id,pairedDeviceSelect);option.value=d.id;});
+      if(!result.devices.length)el('option',L('لا توجد أجهزة مقترنة — اربط القارئ من إعدادات Android','No paired devices — pair your adapter in Android Settings'),pairedDeviceSelect).disabled=true;
+    }catch(e){toast(L('تعذر قراءة أجهزة Bluetooth. تحقق من الأذونات.','Could not read Bluetooth devices. Check permissions.'));}
+  }
+  deviceMode.onchange=()=>{
+    const classic=deviceMode.value==='classic';
+    pairedDeviceSelect.hidden=!classic||!window.KineticNative;
+    deviceNote.textContent=classic?L('وضع Bluetooth Classic يستخدم أجهزة SPP المقترنة مسبقاً. اختر القارئ بعد إقرانه من إعدادات Android.','Bluetooth Classic uses previously paired SPP devices. Pair the adapter in Android Settings, then select it here.'):L('وضع BLE مخصص لقارئات ELM327 المتوافقة مع Bluetooth Low Energy.','BLE mode is for ELM327 adapters compatible with Bluetooth Low Energy.');
+    if(classic)refreshPairedClassic();
+    statusText.textContent=L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect');
+  };
+  connectBtn.onclick=async()=>{
+    connectBtn.disabled=true;
+    try{
+      let r;
+      if(deviceMode.value==='classic'){
+        if(!window.KineticNative)throw new Error(L('اتصال Bluetooth Classic يتطلب تطبيق Kinetic على Android.','Bluetooth Classic requires the Kinetic Android app.'));
+        const permissions=JSON.parse(window.KineticNative.getBluetoothPermissionStatus());
+        if(!permissions.connectGranted){window.KineticNative.requestBluetoothPermissions();throw new Error(L('امنح أذونات Bluetooth ثم اضغط اتصال مرة أخرى.','Grant Bluetooth permissions, then press Connect again.'));}
+        if(!pairedDeviceSelect.options.length)await refreshPairedClassic();
+        const address=pairedDeviceSelect.value;
+        if(!address)throw new Error(L('اختر قارئاً مقترناً أولاً.','Select a paired adapter first.'));
+        statusText.textContent=L('جارٍ الاتصال والتحقق من بروتوكول OBD-II…','Connecting and verifying OBD-II protocol…');
+        r=await KC_OBD2.connectClassic(address);
+      }else{
+        statusText.textContent=L('جارٍ البحث عن قارئ BLE…','Searching for BLE adapter…');
+        r=await KC_OBD2.connect();
+      }
+      connectedUI(r);toast(L('تم الاتصال والتحقق من استجابة OBD-II.','Connected and OBD-II response verified.'));
+    }catch(e){disconnectedUI(e.message||String(e));toast(e.message||String(e));KC_OBD2.disconnect();}
+  };
   disconnectBtn.onclick=()=>{KC_OBD2.disconnect();disconnectedUI(L('تم قطع الاتصال','Disconnected'));};
+  if(window.KineticNative)deviceMode.value='classic';
+  deviceMode.onchange();
   if(KC_OBD2.state.connected)connectedUI({name:KC_OBD2.state.adapterName,transport:KC_OBD2.state.transport});
   if(KC_OBD2.state.device)KC_OBD2.state.device.addEventListener('gattserverdisconnected',()=>disconnectedUI(L('انقطع اتصال القارئ','Adapter disconnected')),{once:true});
 }
@@ -4638,6 +4679,16 @@ boot();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', updateNetworkStatus, { once: true });
   else updateNetworkStatus();
 
+  // Service worker is an optional static-shell enhancement only.
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(registration => {
+      // Ask the browser to check for a newer shell; do not force-reload the app.
+      if (navigator.onLine && registration.update) registration.update().catch(() => {});
+    }).catch(() => {
+      // The app remains usable without PWA/offline installation support.
+    });
+  }, { once: true });
 })();
 </script>
 </body>

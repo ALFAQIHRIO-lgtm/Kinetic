@@ -15,6 +15,7 @@ import java.io.ByteArrayInputStream
 class MainActivity : Activity() {
     private val session = DiagnosticSessionController()
     private var webView: WebView? = null
+    private var nativeBridge: KineticWebBridge? = null
     private lateinit var fallback: TextView
     private val trustedHost = "appassets.androidplatform.net"
     private val trustedPrefix = "https://$trustedHost/assets/kinetic/"
@@ -90,7 +91,8 @@ class MainActivity : Activity() {
         }
 
         // Install before the first trusted document executes; all other navigation is denied.
-        view.addJavascriptInterface(KineticWebBridge { session.state }, KineticWebBridge.BRIDGE_NAME)
+        nativeBridge = KineticWebBridge(this, session)
+        view.addJavascriptInterface(nativeBridge!!, KineticWebBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
     }
@@ -107,6 +109,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        nativeBridge?.close()
+        nativeBridge = null
         webView?.apply {
             removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
             stopLoading()
