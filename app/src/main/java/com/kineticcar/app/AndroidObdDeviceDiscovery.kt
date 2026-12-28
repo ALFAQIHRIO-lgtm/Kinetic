@@ -11,7 +11,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -73,7 +72,7 @@ class AndroidObdDeviceDiscovery(context: Context) {
 
             override fun onScanFailed(errorCode: Int) {
                 main.post {
-                    clearScan(callback)
+                    clearScan(this)
                     listener.onError("فشل البحث عن أجهزة BLE (رمز $errorCode).")
                 }
             }
@@ -114,17 +113,17 @@ class AndroidObdDeviceDiscovery(context: Context) {
 
     private fun ensureConnectPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             throw SecurityException("يلزم منح إذن Bluetooth Connect.")
         }
     }
 
     private fun ensureScanPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
+            if (appContext.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
                 throw SecurityException("يلزم منح إذن Bluetooth Scan.")
             }
-        } else if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        } else if (appContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             throw SecurityException("يلزم منح إذن الموقع للبحث عن أجهزة Bluetooth على هذا الإصدار من Android.")
         }
     }
