@@ -2,34 +2,39 @@ package com.kineticcar.app
 
 import android.Manifest
 import android.app.Activity
+import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.webkit.JavascriptInterface
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
+import java.util.concurrent.Executors
 
 /**
- * Narrow bridge for trusted app-owned WebView content.
- * It exposes device metadata and permission state, never raw sockets or bytes.
+ * Privileged bridge for the trusted, app-owned WebView.
+ * Device addresses are accepted only for already-bonded Classic devices.
+ * No arbitrary socket, UUID, byte-stream, or navigation API is exposed.
  */
 class KineticWebBridge(
     private val activity: Activity,
-    private val sessionState: () -> DiagnosticSessionState
+    private val session: DiagnosticSessionController
 ) {
     private val discovery by lazy { AndroidObdDeviceDiscovery(activity) }
+    private val protocolWorker = Executors.newSingleThreadExecutor()
+    @Volatile private var manager: DiagnosticConnectionManager? = null
+    @Volatile private var activeTransport: AndroidBluetoothClassicTransport? = null
+    @Volatile private var engine: Elm327ProtocolEngine? = null
 
     @JavascriptInterface
     fun getBridgeVersion(): String = BRIDGE_VERSION
 
     @JavascriptInterface
-    fun getDiagnosticStatus(): String {
-        val state = sessionState()
-        val commandsAllowed = state == DiagnosticSessionState.SESSION_READY
-        return JSONObject()
-            .put("state", state.name)
-            .put("canSendDiagnosticCommands", commandsAllowed)
-            .toString()
-    }
+    fun getDiagnosticStatus(): String = JSONObject()
+        .put("state", session.state.name)
+        .put("canSendDiagnosticCommands", session.canSendDiagnosticCommands)
+        .put("lastError", session.lastError)
+        .toString()
 
     @JavascriptInterface
     fun getCapabilities(): String = JSONObject()
@@ -37,11 +42,12 @@ class KineticWebBridge(
         .put("diagnosticStatus", true)
         .put("pairedDeviceListing", true)
         .put("bluetoothPermissionRequest", true)
-        .put("classicConnect", false)
-        .put("bleScan", false)
+        .put("classicConnect", true)
+        .put("classicProfile", "SPP")
+        .put("bleScan", true)
         .put("bleConnect", false)
         .put("rawTransportAccess", false)
-        .put("diagnosticCommandApi", false)
+        .put("diagnosticCommandApi", true)
         .put("xtoolA30mProtocolVerified", false)
         .toString()
 
@@ -53,10 +59,7 @@ class KineticWebBridge(
         val connectGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
         val scanGranted = activity.checkSelfPermission(scanPermission) == PackageManager.PERMISSION_GRANTED
-        return JSONObject()
-            .put("scanGranted", scanGranted)
-            .put("connectGranted", connectGranted)
-            .toString()
+        return JSONObject().put("scanGranted", scanGranted).put("connectGranted", connectGranted).toString()
     }
 
     @JavascriptInterface
@@ -64,9 +67,7 @@ class KineticWebBridge(
         activity.runOnUiThread {
             val requested = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-            } else {
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-            }
+            } else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
             val missing = requested.filter {
                 activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
             }
@@ -77,21 +78,126 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
-    fun getPairedDevices(): String {
+    fun getPairedDevices(): String = try {
+        val devices = JSONArray()
+        discovery.pairedClassicDevices().forEach { devices.put(it.toJson()) }
+        JSONObject().put("ok", true).put("devices", devices).toString()
+    } catch (_: SecurityException) {
+        JSONObject().put("ok", false).put("error", "BLUETOOTH_PERMISSION_REQUIRED").toString()
+    } catch (_: Exception) {
+        JSONObject().put("ok", false).put("error", "BLUETOOTH_UNAVAILABLE").toString()
+    }
+
+    /** Starts a Classic SPP connection to a paired device; protocol verification runs off the UI thread. */
+    @JavascriptInterface
+    fun connectClassic(deviceAddress: String): String {
+        if (!deviceAddress.matches(Regex("(?i)[0-9A-F]{2}(:[0-9A-F]{2}){5}"))) {
+            return errorJson("INVALID_DEVICE_ADDRESS")
+        }
         return try {
-            val devices = JSONArray()
-            discovery.pairedClassicDevices().forEach { devices.put(it.toJson()) }
-            JSONObject().put("ok", true).put("devices", devices).toString()
-        } catch (error: SecurityException) {
-            JSONObject().put("ok", false).put("error", "BLUETOOTH_PERMISSION_REQUIRED").toString()
-        } catch (error: Exception) {
-            JSONObject().put("ok", false).put("error", "BLUETOOTH_UNAVAILABLE").toString()
+            requireConnectPermission()
+            val adapter = activity.getSystemService(BluetoothManager::class.java)?.adapter
+                ?: return errorJson("BLUETOOTH_UNAVAILABLE")
+            val device = adapter.bondedDevices.firstOrNull { it.address.equals(deviceAddress, true) }
+                ?: return errorJson("DEVICE_NOT_PAIRED")
+            disconnectInternal()
+            session.reset()
+            session.moveTo(DiagnosticSessionState.PERMISSION_GRANTED)
+            session.moveTo(DiagnosticSessionState.DEVICE_PAIRED)
+            session.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTING)
+
+            val transport = AndroidBluetoothClassicTransport()
+            activeTransport = transport
+            val connection = DiagnosticConnectionManager(
+                transportFactory = { transport }
+            )
+            manager = connection
+            connection.connect(device, SPP_UUID, listener = object : DiagnosticConnectionManager.Listener {
+                override fun onConnecting() = Unit
+
+                override fun onConnected() {
+                    if (!session.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTED)) {
+                        disconnectInternal()
+                        return
+                    }
+                    session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED)
+                    protocolWorker.execute {
+                        try {
+                            val protocol = Elm327ProtocolEngine(DiagnosticTransportElmChannel(transport))
+                            engine = protocol
+                            protocol.verifyAdapter()
+                            if (session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFIED)) {
+                                session.moveTo(DiagnosticSessionState.SESSION_READY)
+                            } else {
+                                protocol.close()
+                                session.fail("تعذر تثبيت حالة جلسة التشخيص.")
+                            }
+                        } catch (error: Exception) {
+                            engine?.close()
+                            engine = null
+                            session.fail(error.message ?: "فشل التحقق من بروتوكول OBD-II.")
+                        }
+                    }
+                }
+
+                override fun onFailure(message: String) {
+                    session.fail(message)
+                }
+
+                override fun onDisconnected() {
+                    engine = null
+                    session.reset()
+                }
+            })
+            JSONObject().put("accepted", true).put("state", session.state.name).toString()
+        } catch (_: SecurityException) {
+            errorJson("BLUETOOTH_PERMISSION_REQUIRED")
+        } catch (_: Exception) {
+            errorJson("BLUETOOTH_CONNECT_FAILED")
         }
     }
 
+    @JavascriptInterface
+    fun executeDiagnosticCommand(command: String): String {
+        if (!session.canSendDiagnosticCommands) return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
+        return try {
+            val reply = engine?.execute(command) ?: return errorJson("DIAGNOSTIC_ENGINE_UNAVAILABLE")
+            JSONObject().put("ok", true).put("command", reply.command)
+                .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
+        } catch (error: Exception) {
+            errorJson(error.message ?: "DIAGNOSTIC_COMMAND_FAILED")
+        }
+    }
+
+    @JavascriptInterface
+    fun disconnect(): String {
+        disconnectInternal()
+        return JSONObject().put("ok", true).put("state", session.state.name).toString()
+    }
+
+    private fun disconnectInternal() {
+        try { engine?.close() } catch (_: Exception) { }
+        engine = null
+        manager?.close()
+        manager = null
+        try { activeTransport?.close() } catch (_: Exception) { }
+        activeTransport = null
+        session.reset()
+    }
+
+    private fun requireConnectPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("Bluetooth Connect permission required")
+        }
+    }
+
+    private fun errorJson(code: String): String = JSONObject().put("ok", false).put("error", code).toString()
+
     companion object {
         const val BRIDGE_NAME = "KineticNative"
-        const val BRIDGE_VERSION = "2"
+        const val BRIDGE_VERSION = "3"
         const val REQUEST_BLUETOOTH_PERMISSIONS = 7301
+        private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     }
 }
