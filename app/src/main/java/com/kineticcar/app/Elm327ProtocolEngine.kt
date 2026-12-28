@@ -1,0 +1,101 @@
+package com.kineticcar.app
+
+import java.io.Closeable
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/**
+ * ELM327 protocol layer, deliberately independent from Classic RFCOMM or BLE GATT.
+ * Implementations must return available bytes within the supplied timeout.
+ */
+interface Elm327Channel : Closeable {
+    @Throws(IOException::class) fun write(bytes: ByteArray)
+    @Throws(IOException::class) fun readAvailable(timeoutMs: Long): ByteArray
+}
+
+data class Elm327Reply(val command: String, val raw: String, val lines: List<String>)
+
+class Elm327ProtocolEngine(
+    private val channel: Elm327Channel,
+    private val responseTimeoutMs: Long = DEFAULT_RESPONSE_TIMEOUT_MS
+) : Closeable {
+    private val commandLock = Any()
+
+    init {
+        require(responseTimeoutMs in 250L..30_000L) { "Response timeout is out of range" }
+    }
+
+    /** Runs one command at a time; ELM responses are never read concurrently. */
+    @Throws(IOException::class)
+    fun execute(command: String): Elm327Reply = synchronized(commandLock) {
+        val normalized = validateCommand(command)
+        channel.write((normalized + "\r").toByteArray(Charsets.US_ASCII))
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(responseTimeoutMs)
+        val response = StringBuilder()
+        var promptSeen = false
+
+        while (!promptSeen) {
+            val remainingNanos = deadline - System.nanoTime()
+            if (remainingNanos <= 0L) throw IOException("انتهت مهلة استجابة قارئ OBD2.")
+            val waitMs = (TimeUnit.NANOSECONDS.toMillis(remainingNanos)).coerceAtLeast(1L)
+            val chunk = channel.readAvailable(waitMs)
+            if (chunk.isEmpty()) continue
+            val part = String(chunk, Charsets.US_ASCII)
+            val promptIndex = part.indexOf('>')
+            if (promptIndex >= 0) {
+                response.append(part.substring(0, promptIndex))
+                promptSeen = true
+            } else {
+                response.append(part)
+            }
+            if (response.length > MAX_RESPONSE_CHARS) {
+                throw IOException("استجابة قارئ OBD2 تجاوزت الحد المسموح.")
+            }
+        }
+
+        val raw = response.toString().replace("\u0000", "").trim()
+        val lines = raw.split(Regex("[\\r\\n]+"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals(normalized, ignoreCase = true) }
+        if (lines.any { it.equals("?", ignoreCase = true) || it.contains("UNABLE TO CONNECT", true) ||
+                    it.contains("CAN ERROR", true) || it.contains("BUS INIT", true) }) {
+            throw IOException("قارئ OBD2 لم يقبل الأمر أو تعذر عليه تنفيذ الاتصال: ${lines.joinToString(" ")}")
+        }
+        Elm327Reply(normalized, raw, lines)
+    }
+
+    /** A session is considered verified only after the adapter answers the supported-PIDs query. */
+    @Throws(IOException::class)
+    fun verifyAdapter(): Elm327Reply {
+        execute("ATZ")
+        execute("ATE0")
+        execute("ATL0")
+        execute("ATS0")
+        execute("ATH0")
+        execute("ATSP0")
+        val supported = execute("0100")
+        val normalized = supported.lines.joinToString(" ").replace(" ", "").uppercase()
+        if (normalized.isBlank() || normalized.contains("NODATA") ||
+            normalized.contains("UNABLETOCONNECT") || normalized == "?") {
+            throw IOException("لم يتم التحقق من استجابة OBD-II من المركبة.")
+        }
+        return supported
+    }
+
+    private fun validateCommand(command: String): String {
+        val value = command.trim().uppercase()
+        require(value.isNotEmpty() && value.length <= MAX_COMMAND_LENGTH) { "Invalid ELM327 command length" }
+        require(value.matches(Regex("AT(?:Z|WS|E[01]|L[01]|S[01]|H[01]|SP[0-9A]|DP|DPN|RV|IGN|CAF[01]|CFC[01])|[0-9A-F]{2,8}"))) {
+            "ELM327 command is not in the supported allowlist"
+        }
+        return value
+    }
+
+    override fun close() = channel.close()
+
+    companion object {
+        const val DEFAULT_RESPONSE_TIMEOUT_MS = 5_000L
+        const val MAX_COMMAND_LENGTH = 8
+        const val MAX_RESPONSE_CHARS = 8_192
+    }
+}
