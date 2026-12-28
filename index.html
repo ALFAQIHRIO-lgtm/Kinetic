@@ -4462,13 +4462,13 @@ function obd2Screen(v, back = () => carScreen(v)) {
   const deviceLabel=el('label',L('جهاز الفحص','Diagnostic device'),connection,'kc-obd-device-label');
   const deviceMode=el('select',null,connection,'kc-obd-device-select');
   deviceMode.setAttribute('aria-label',L('اختر جهاز الفحص','Choose diagnostic device'));
-  [['a30m','XTOOL A30M'],['ble','Generic BLE / ELM327']].forEach(([value,label])=>{const option=el('option',label,deviceMode);option.value=value;});
-  deviceMode.value='a30m';
-  const deviceNote=el('div',L('XTOOL A30M محدد. مواصفاته الرسمية تذكر Bluetooth 3.0/4.0 مع EDR. ربطه من صفحة الويب الحالية غير متاح بعد؛ نحتاج طبقة Android أصلية وطريقة الاتصال المعتمدة من XTOOL.','XTOOL A30M selected. Official specifications list Bluetooth 3.0/4.0 with EDR. This web page cannot connect to it yet; native Android Bluetooth integration and the XTOOL communication interface are required.'),connection,'kc-obd-compatibility');
+  [['ble','ELM327 / قارئ OBD2 عبر BLE']].forEach(([value,label])=>{const option=el('option',label,deviceMode);option.value=value;});
+  deviceMode.value='ble';
+  const deviceNote=el('div',L('قارئ BLE عام محدد. اختر قارئ ELM327 متوافقاً مع Bluetooth Low Energy (BLE).','Generic BLE adapter selected. Choose an ELM327 adapter compatible with Bluetooth Low Energy (BLE).'),connection,'kc-obd-compatibility');
 
   const buttons=el('div',null,connection,'kc-obd-connect-actions');
   const connectBtn=el('button',L('اتصال بالقارئ','Connect adapter'),buttons,'btn primary kc-obd-connect');
-  connectBtn.disabled=true;
+  connectBtn.disabled=false;
   const disconnectBtn=el('button',L('قطع الاتصال','Disconnect'),buttons,'btn ghost kc-obd-disconnect');
   disconnectBtn.disabled=true;
 
