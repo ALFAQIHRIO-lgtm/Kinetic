@@ -1545,13 +1545,14 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
       if (!envelope) throw new Error('Encrypted vault is not initialized.');
       return JSON.stringify({ format: 'kinetic-car-encrypted-backup', version: 1, exportedAt: new Date().toISOString(), envelope }, null, 2);
     }
-    async restoreEncrypted(rawText, secret, method) {
+    async restoreEncrypted(rawText, secret, method, beforeCommit = null) {
       if (typeof rawText !== 'string' || new TextEncoder().encode(rawText).byteLength > MAX_BACKUP_BYTES) throw new Error('Backup is empty or exceeds the 10 MiB limit.');
       const backup = JSON.parse(rawText);
       if (!backup || backup.format !== 'kinetic-car-encrypted-backup' || backup.version !== 1) throw new Error('Unsupported encrypted backup format.');
       this.crypto.validateEnvelope(backup.envelope);
       const payload = await this.crypto.openEnvelope(backup.envelope, secret, method === 'recovery' ? 'recovery' : 'password');
       if (!payload || !Array.isArray(payload.vehicles)) throw new Error('Restored garage payload is invalid.');
+      if (typeof beforeCommit === 'function') await beforeCommit(structuredClone(payload));
       const nextRaw = JSON.stringify(backup.envelope);
       const previousRaw = this.storage.getItem(ENVELOPE_KEY);
       this.storage.setItem(ENVELOPE_KEY, nextRaw);
@@ -1955,14 +1956,12 @@ function validateBackupPayload(parsed) {
 }
 
 function createPreRestoreSnapshot() {
-  const current = localStorage.getItem(KEY);
+  const vaultKey = 'kinetic-car-encrypted-vault-v1';
+  const current = localStorage.getItem(vaultKey);
   if (current == null) return true;
-  // Preserve the exact pre-restore bytes, not a re-serialized approximation.
-  localStorage.setItem(RESTORE_SNAPSHOT_KEY, JSON.stringify({
-    createdAt: Date.now(),
-    sourceKey: KEY,
-    data: current
-  }));
+  const snapshot = JSON.stringify({ createdAt: Date.now(), sourceKey: vaultKey, data: current });
+  localStorage.setItem(RESTORE_SNAPSHOT_KEY, snapshot);
+  if (localStorage.getItem(RESTORE_SNAPSHOT_KEY) !== snapshot) throw new Error('تعذر التحقق من نقطة الرجوع قبل الاستعادة.');
   return true;
 }
 
@@ -3795,6 +3794,11 @@ function reminders() {
   dlBtn.onclick = () => downloadCalendar(downloadCalendarNow);
 }
 
+window.onNativeBackupSaved = success => {
+  if (success) { markBackup(); toast(L('✓ تم حفظ النسخة الاحتياطية على الجهاز', '✓ Backup saved on device')); }
+  else toast(L('لم يتم حفظ الملف. لم تتغير بياناتك.', 'File was not saved. Your data was not changed.'));
+};
+
 // Backup & Restore (Copy/Paste + File Download & Upload!)
 function renderBackupScreen(from) {
   const back = () => backup(from);
@@ -3807,7 +3811,17 @@ function renderBackupScreen(from) {
   el('p', L('تُحفظ النسخة المشفّرة كملف على جهازك.', 'The encrypted backup is saved as a file on your device.'), exportCard, 'note-text');
   const r1 = el('div', null, exportCard, 'btn-row');
   el('button', L('تحميل ملف JSON', 'Download JSON'), r1, 'btn primary').onclick = async () => {
-    const ok = await downloadFile(`kinetic-car-backup-${toISODate()}.json`, exportData(), 'application/json');
+    const filename = `kinetic-car-backup-${toISODate()}.json`;
+    const content = exportData();
+    if (window.KineticNative && typeof window.KineticNative.saveBackupFile === 'function') {
+      if (window.KineticNative.saveBackupFile(filename, content) !== 'accepted') {
+        toast(L('تعذر فتح نافذة حفظ الملف.', 'Could not open the file save dialog.'));
+        return;
+      }
+      toast(L('اختر مكان حفظ النسخة على جهازك.', 'Choose where to save the backup on your device.'));
+      return;
+    }
+    const ok = await downloadFile(filename, content, 'application/json');
     if (ok) markBackup();
     toast(ok ? L('✓ تم تنزيل النسخة الاحتياطية', '✓ Backup file downloaded') : L('تعذر التحميل، انسخ النص', 'Download failed — copy text'));
   };
@@ -3857,7 +3871,7 @@ function renderBackupScreen(from) {
       L('سيتم التحقق من النسخة قبل استبدال البيانات الحالية. إذا فشل التحقق فلن تتغير الخزنة الحالية.', 'The backup is verified before replacing current data. A failed verification leaves the current vault unchanged.'),
       async () => {
         try {
-          const restored = await kcVault.restoreEncrypted(rawText, secret, useRecovery ? 'recovery' : 'password');
+          const restored = await kcVault.restoreEncrypted(rawText, secret, useRecovery ? 'recovery' : 'password', payload => { validateBackupPayload(payload); createPreRestoreSnapshot(); });
           kcVaultSecret = secret; kcVaultMethod = useRecovery ? 'recovery' : 'password';
           cars = validateBackupPayload(restored); stamp = Date.now(); localDataInvalid = false;
           markBackup(); toast(L('✓ تمت استعادة النسخة المشفّرة', '✓ Encrypted backup restored')); home();
