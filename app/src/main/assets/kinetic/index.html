@@ -3814,7 +3814,7 @@ window.onNativeBackupOpened = content => {
   if (status) status.textContent = L('تم تحميل الملف. أدخل كلمة المرور ثم أكد الاستعادة.', 'File loaded. Enter the password and confirm restore.');
 };
 
-async function renderBackupScreen(from) {
+function renderBackupScreen(from) {
   const back = () => backup(from);
   app.textContent = '';
   scrollTo(0, 0);
