@@ -4255,7 +4255,7 @@ function kcVaultGate() {
   const recoveryModeBtn = el('button', L('مفتاح الاسترداد', 'Recovery key'), modeRow, 'btn ghost');
   recoveryModeBtn.hidden = isCreate;
   const fieldLabel = el('label', L(isCreate ? 'أنشئ كلمة مرور' : 'كلمة مرور الخزنة', isCreate ? 'Create a password' : 'Vault password'), card, 'field-label');
-  const secretInput = el('input', null, card, 'field-input'); secretInput.type='password'; secretInput.autocomplete=isCreate?'new-password':'current-password'; secretInput.placeholder=L(isCreate?'6 أرقام فقط':'أدخل كلمة مرور الخزنة',isCreate?'6 digits only':'Enter vault password'); secretInput.maxLength=accessMode==='recovery'?128:6; secretInput.inputMode='numeric'; secretInput.pattern='[0-9]{6}'; secretInput.style.marginTop='6px';
+  const secretInput = el('input', null, card, 'field-input'); secretInput.type='password'; secretInput.autocomplete=isCreate?'new-password':'current-password'; secretInput.placeholder=L(isCreate?'6 أرقام فقط':'أدخل كلمة مرور الخزنة',isCreate?'6 digits only':'Enter vault password'); secretInput.maxLength=isCreate?6:128; secretInput.inputMode=isCreate?'numeric':'text'; secretInput.pattern=isCreate?'[0-9]{6}':''; secretInput.style.marginTop='6px';
   const confirmWrap = el('div', null, card); confirmWrap.hidden=!isCreate;
   const confirmLabel=el('label',L('تأكيد كلمة المرور', 'Confirm password'),confirmWrap,'field-label');
   const confirmInput=el('input',null,confirmWrap,'field-input'); confirmInput.type='password'; confirmInput.autocomplete='new-password'; confirmInput.maxLength=6; confirmInput.inputMode='numeric'; confirmInput.pattern='[0-9]{6}'; confirmInput.placeholder=L('أعد كتابة الأرقام الستة','Re-enter the same six digits'); confirmInput.style.marginTop='6px';
@@ -4271,7 +4271,7 @@ function kcVaultGate() {
     fieldLabel.textContent=recovery?L('مفتاح الاسترداد','Recovery key'):L('كلمة مرور الخزنة','Vault password');
     secretInput.placeholder=recovery?L('الصق مفتاح الاسترداد كاملاً','Paste the full recovery key'):L('أدخل كلمة مرور الخزنة','Enter vault password');
     secretInput.autocomplete=recovery?'off':'current-password';
-    secretInput.value=''; secretInput.type='password';
+    secretInput.value=''; secretInput.type='password'; secretInput.maxLength=recovery?128:(isCreate?6:128); secretInput.inputMode=recovery?'text':(isCreate?'numeric':'text'); secretInput.pattern=isCreate&&!recovery?'[0-9]{6}':'';
     help.textContent=recovery?L('استخدم مفتاح الاسترداد الذي حفظته عند إنشاء الخزنة. لا تستخدم كلمة المرور هنا.','Use the recovery key saved when you created the vault. Do not enter your password here.'):
       L('أدخل كلمة المرور التي أنشأت بها الخزنة.','Enter the password used when creating the vault.');
     btn.textContent=L('فتح الخزنة','Unlock vault'); err.hidden=true; secretInput.focus();
