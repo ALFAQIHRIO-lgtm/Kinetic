@@ -1098,6 +1098,25 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
   .about-settings-card .about-brand{font-size:11px}
 }
 
+
+/* Compact settings cards — final mobile pass */
+.settings-compact-card{padding:9px 11px!important;margin-bottom:8px!important;border-radius:14px}
+.settings-compact-card .card-title{font-size:12px!important;line-height:1.25!important;margin-bottom:5px!important}
+.settings-compact-card .note-text,
+.settings-compact-card p,
+.settings-compact-card small{font-size:11px!important;line-height:1.38!important}
+.settings-compact-card .note-text + .note-text{margin-top:3px!important}
+.cloud-settings-card .btn{font-size:12px!important;min-height:36px;padding:8px 11px;margin-top:7px}
+.cloud-settings-card .note-text:last-child{margin-top:5px!important}
+.privacy-settings-card .privacy-points{display:flex;flex-direction:column;gap:3px!important;margin-top:6px;padding-top:6px}
+.privacy-settings-card .privacy-points .note-text{margin:0!important;font-size:11px!important;line-height:1.35!important}
+.about-settings-card .about-brand{font-size:13px!important;line-height:1.2;margin:1px 0 3px}
+@media(max-width:380px){
+ .settings-compact-card{padding:8px 10px!important}
+ .settings-compact-card .note-text,.settings-compact-card p,.settings-compact-card small,
+ .privacy-settings-card .privacy-points .note-text{font-size:10.5px!important;line-height:1.32!important}
+}
+
 </style>
 </head>
 <body>
@@ -3767,8 +3786,8 @@ function settings() {
   // Cloud preparation: explicit connectivity check only. No auth, data upload, or sync here.
   const cloudCard = el('div', null, app, 'card settings-compact-card cloud-settings-card');
   el('h3', L('الاتصال السحابي', 'Cloud connection'), cloudCard, 'card-title');
-  el('p', L('فحص يدوي لاتصال Supabase فقط. لا يرفع بيانات السيارات ولا يفعّل المزامنة أو يغيّر حسابك المحلي.', 'Manual Supabase connectivity check only. It does not upload vehicle data, enable sync, or change your local account.'), cloudCard, 'note-text');
-  const cloudStatus = el('p', L('الحالة: جاهز للفحص', 'Status: ready to test'), cloudCard, 'note-text');
+  el('p', L('فحص اتصال Supabase فقط؛ دون رفع بيانات أو تغيير حسابك.', 'Checks Supabase only. No data upload, sync, or account changes.'), cloudCard, 'note-text');
+  const cloudStatus = el('p', L('الحالة: جاهز', 'Status: ready'), cloudCard, 'note-text');
   const cloudBtn = el('button', L('اختبار الاتصال السحابي', 'Test cloud connection'), cloudCard, 'btn primary');
   cloudBtn.type = 'button';
   cloudBtn.onclick = async () => {
@@ -3787,26 +3806,26 @@ function settings() {
       cloudBtn.disabled = false;
     }
   };
-  const cloudHint = el('p', L('هذا الفحص لا يختبر تسجيل الدخول أو قاعدة البيانات أو نقل بيانات السيارات.', 'This check does not test sign-in, database access, or vehicle-data transfer.'), cloudCard, 'note-text');
+  const cloudHint = el('p', L('الفحص لا يشمل الدخول أو قاعدة البيانات أو نقل البيانات.', 'Does not test sign-in, database access, or data transfer.'), cloudCard, 'note-text');
   cloudHint.style.marginTop = '10px';
 
   // Sprint 7 — local-first data transparency. Informational; no data is transmitted.
   const privacyCard = el('div', null, app, 'card settings-compact-card privacy-settings-card');
   el('h3', L('الخصوصية والبيانات', 'Privacy & data'), privacyCard, 'card-title');
-  el('p', L('بيانات السيارات وسجلات الصيانة محفوظة محلياً على هذا الجهاز حالياً. لا توجد مزامنة سحابية مفعّلة في هذه النسخة.', 'Vehicle and maintenance records are currently stored locally on this device. Cloud sync is not enabled in this build.'), privacyCard, 'note-text');
+  el('p', L('بياناتك محفوظة على الجهاز. المزامنة السحابية غير مفعّلة.', 'Your data stays on this device. Cloud sync is off.'), privacyCard, 'note-text');
   const privacyList = el('div', null, privacyCard, 'privacy-points');
   [
-    L('يمكنك تصدير نسخة احتياطية من بياناتك من قسم النسخ الاحتياطي.', 'You can export a backup from Backup & Restore.'),
-    L('احتفظ بنسخة احتياطية خارج الجهاز، خصوصاً قبل تغيير الهاتف أو المتصفح.', 'Keep a backup outside this device, especially before changing phones or browsers.'),
-    L('مسح بيانات المتصفح أو التطبيق قد يؤدي إلى فقدان البيانات المحلية إذا لم تكن لديك نسخة احتياطية.', 'Clearing browser or app data may remove local records if you do not have a backup.'),
-    L('لن تُرفع بيانات السيارات إلى Supabase ما دامت المزامنة غير مفعّلة.', 'Vehicle data will not be uploaded to Supabase while sync remains disabled.')
+    L('صدّر نسخة احتياطية من قسم النسخ.', 'Export a backup from Backup & Restore.'),
+    L('احتفظ بنسخة خارجية قبل تغيير الهاتف أو المتصفح.', 'Keep an external backup before changing phones or browsers.'),
+    L('مسح بيانات التطبيق قد يفقدك بياناتك دون نسخة احتياطية.', 'Clearing app data may erase records without a backup.'),
+    L('لن تُرفع بياناتك إلى Supabase دون تفعيل المزامنة.', 'Your data is not uploaded to Supabase while sync is off.')
   ].forEach(line => { const p = el('p', '• ' + line, privacyList, 'note-text'); p.style.marginTop = '7px'; });
   const aboutCard = el('div', null, app, 'card settings-compact-card about-settings-card');
   el('h3', L('حول Kinetic Car', 'About Kinetic Car'), aboutCard, 'card-title');
   el('p', 'KINETIC CAR', aboutCard, 'about-brand');
-  el('p', L('إدارة وصيانة السيارات — نسخة تطوير تجريبية.', 'Vehicle management & maintenance — development preview.'), aboutCard, 'note-text');
+  el('p', L('إدارة وصيانة السيارات — نسخة تجريبية.', 'Vehicle management & maintenance — beta.'), aboutCard, 'note-text');
   el('p', L('الإصدار: ', 'Version: ') + APP_VERSION, aboutCard, 'note-text');
-  el('p', L('هذه النسخة ليست إصداراً تجارياً نهائياً، وبعض الخدمات مثل الحسابات السحابية والاشتراكات والدفع لم تُفعّل بعد.', 'This is not a final commercial release. Cloud accounts, subscriptions, and payments are not yet enabled.'), aboutCard, 'note-text');
+  el('p', L('الحسابات السحابية والاشتراكات والدفع غير مفعّلة بعد.', 'Cloud accounts, subscriptions, and payments are not enabled.'), aboutCard, 'note-text');
 
   addMenuRow(list, { icon: '💾', title: L('النسخ الاحتياطي والاستعادة', 'Backup & Restore'), onclick: () => backup(settings) });
   addMenuRow(list, { icon: '✅', title: L('حفظ جميع البيانات الآن', 'Save data now'), onclick: () => save() });
