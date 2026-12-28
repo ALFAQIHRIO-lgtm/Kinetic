@@ -929,6 +929,7 @@ main.home-layout>.topbar .brand-sub{font-size:10px}
 .kc-home-utilities .menu-tile{min-width:0;min-height:72px;flex-direction:row;align-items:center;justify-content:flex-start;padding:10px;border-radius:18px;background:linear-gradient(120deg,#263d58,#15283f);border-color:#b7d4ed30}
 .kc-home-utilities .menu-tile .m-ico{width:34px;height:34px;flex:none;background:#ffffff14;border:0}
 .kc-home-utilities .menu-tile b{font-size:11px}.kc-home-utilities .menu-tile small{font-size:9px}
+.main-nav-visible{padding-bottom:110px!important}
 .kc-home-bottom-nav{position:fixed;z-index:50;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,520px);padding:9px 10px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#0b1828ed;border:1px solid #b7d4ed24;border-bottom:0;border-radius:23px 23px 0 0;box-shadow:0 -8px 30px #0006;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .kc-home-nav-item{border:0;background:transparent;box-shadow:none;color:#aebfd2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 2px}
 .kc-home-nav-icon{font-size:22px;line-height:1.1}
@@ -2274,6 +2275,7 @@ function appendMicIcon(parent, strokeWidth = '2') {
 
 function renderTopBar(titleText, back, { isHome = false } = {}) {
   app.classList.toggle('home-layout', isHome);
+  app.classList.remove('main-nav-visible');
   const bar = el('header', null, app, 'topbar');
   const start = el('div', null, bar, 'topbar-start');
   if (back) {
@@ -2445,6 +2447,24 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
 
 // ---------- SCREENS ----------
 
+function addMainNavigation(activeKey) {
+  app.classList.add('main-nav-visible');
+  const nav = el('nav', null, app, 'kc-home-bottom-nav');
+  nav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
+  [
+    {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:settings},
+    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:fleet},
+    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:home},
+    {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:pick}
+  ].forEach(item => {
+    const b = el('button', null, nav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
+    b.type = 'button'; b.onclick = item.fn;
+    el('span', item.icon, b, 'kc-home-nav-icon');
+    el('small', item.label, b);
+    if (item.key === activeKey) b.setAttribute('aria-current', 'page');
+  });
+}
+
 function home() {
   app.textContent = '';
   scrollTo(0, 0);
@@ -2534,20 +2554,7 @@ function home() {
   if (cars.length) addMenuTile(utilities, {icon:'🚘',title:L('إدارة السيارات','Manage vehicles'),sub:vehiclesCountLabel(cars.length),accent:'teal',onclick:pick});
   addMenuTile(utilities, {icon:'☁️',title:L('النسخ الاحتياطي','Backup'),sub:L('حفظ واستعادة البيانات','Save and restore data'),accent:'green',onclick:()=>backup(home)});
 
-  const nav = el('nav', null, app, 'kc-home-bottom-nav');
-  nav.setAttribute('aria-label', L('التنقل الرئيسي','Main navigation'));
-  [
-    {icon:'⚙️',label:L('الإعدادات','Settings'),fn:settings},
-    {icon:'▥',label:L('التقارير','Reports'),fn:fleet},
-    {icon:'⌂',label:L('الرئيسية','Home'),fn:home,active:true},
-    {icon:'🚘',label:L('مركباتي','My cars'),fn:pick}
-  ].forEach(item => {
-    const b = el('button', null, nav, 'kc-home-nav-item' + (item.active ? ' active' : ''));
-    b.type='button'; b.onclick=item.fn;
-    el('span',item.icon,b,'kc-home-nav-icon');
-    el('small',item.label,b);
-    if(item.active)b.setAttribute('aria-current','page');
-  });
+  addMainNavigation('home');
   el('p', 'KINETIC CAR • Vehicle care, simplified', app, 'legal');
 }
 
@@ -2627,6 +2634,7 @@ function pick() {
     el('span', '🚘', empty, 'e-ico');
     el('h3', L('لا توجد سيارات مضافة', 'No vehicles yet'), empty);
     el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
+    addMainNavigation('vehicles');
     return;
   }
   app.textContent = '';
@@ -3587,6 +3595,7 @@ function fleet() {
     const empty = el('div', null, app, 'card empty-state');
     el('span', '📊', empty, 'e-ico');
     el('h3', L('لا توجد سيارات مضافة', 'No vehicles added'), empty);
+    addMainNavigation('reports');
     return;
   }
 
@@ -3619,6 +3628,7 @@ function fleet() {
       el('b', val, r);
     });
   });
+  addMainNavigation('reports');
 }
 
 // Notifications Center
@@ -3904,6 +3914,7 @@ function settings() {
 
   addMenuRow(list, { icon: '💾', title: L('النسخ الاحتياطي والاستعادة', 'Backup & Restore'), onclick: () => backup(settings) });
   addMenuRow(list, { icon: '✅', title: L('حفظ جميع البيانات الآن', 'Save data now'), onclick: () => save() });
+  addMainNavigation('settings');
 }
 
 // Voice Entry (Fixed debug label, fixed duplicate textarea, improved Arabic parsing!)
