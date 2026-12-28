@@ -34,7 +34,9 @@
 
 ## SMS and privacy
 - Phone numbers use E.164 format and require server-side OTP verification.
-- Changing a phone number resets verification and disables SMS until re-verified.
+- Authenticated users may manage only their own phone number, reminder offsets and LYD monthly spend limit; RLS enforces owner scope.
+- The client cannot write `phone_verified_at`; only a trusted verification flow may mark a phone as verified.
+- SMS cannot be enabled until the server has verified the phone. Changing a phone number resets verification and disables SMS until re-verified.
 - SMS reminders are opt-in and provide an opt-out and delivery history.
 - Show the actual per-message cost before enabling SMS; do not add application markup.
 - Store only the minimum event data needed; never upload the encrypted garage vault or full vehicle profile.
@@ -48,13 +50,14 @@
 - Owner-scoped RLS and restricted client write privileges.
 - Server-only wallet posting function with non-negative balance checks and idempotency.
 - The approved scope migration is `20261228222535_restrict_wallet_to_lyd_carrier_credit_and_sms_only`.
+- `20261229130000_grant_sms_preferences_self_service` grants authenticated users narrowly scoped access to their own non-sensitive SMS preferences without exposing verification timestamps or financial writes.
 
 ## Not live yet
 - Carrier-credit API adapter and verified callbacks/webhooks.
 - SMS provider adapter, pricing catalog and delivery receipts.
 - OTP issue/verify endpoints.
 - Scheduled worker and server-side per-user SMS charging.
-- App screens for wallet, carrier selection, top-up, SMS preferences and history.
+- App screens for account sign-in, wallet, carrier selection, top-up, SMS preferences and history.
 - Actual carrier settlement and production SMS end-to-end tests.
 
 ## Launch gates
