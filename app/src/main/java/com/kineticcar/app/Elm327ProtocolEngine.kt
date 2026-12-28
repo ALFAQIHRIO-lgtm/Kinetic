@@ -75,9 +75,10 @@ class Elm327ProtocolEngine(
         execute("ATSP0")
         val supported = execute("0100")
         val normalized = supported.lines.joinToString(" ").replace(" ", "").uppercase()
-        if (normalized.isBlank() || normalized.contains("NODATA") ||
+        val positivePidResponse = Regex("4100[0-9A-F]{8}").containsMatchIn(normalized)
+        if (!positivePidResponse || normalized.contains("NODATA") ||
             normalized.contains("UNABLETOCONNECT") || normalized == "?") {
-            throw IOException("لم يتم التحقق من استجابة OBD-II من المركبة.")
+            throw IOException("لم يتم التحقق من استجابة OBD-II صحيحة من المركبة.")
         }
         return supported
     }
