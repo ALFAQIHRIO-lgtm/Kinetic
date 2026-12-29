@@ -3879,7 +3879,7 @@ function phoneAuthScreen(backToSettings = settings) {
 
   const phoneLabel = el('label', L('رقم الهاتف', 'Phone number'), card, 'field-label');
   const phoneInput = el('input', null, card, 'field-input');
-  phoneInput.type = 'tel'; phoneInput.inputMode = 'tel'; phoneInput.autocomplete = 'tel';
+  phoneInput.id = 'kc-phone-auth-number'; phoneInput.type = 'tel'; phoneInput.inputMode = 'tel'; phoneInput.autocomplete = 'tel';
   phoneInput.placeholder = '0912345678'; phoneInput.dir = 'ltr'; phoneInput.maxLength = 16;
   phoneInput.setAttribute('aria-label', L('رقم الهاتف', 'Phone number'));
   phoneLabel.htmlFor = phoneInput.id || '';
@@ -3887,7 +3887,7 @@ function phoneAuthScreen(backToSettings = settings) {
   const codeWrap = el('div', null, card); codeWrap.hidden = true;
   el('label', L('رمز التحقق المكوّن من 6 أرقام', '6-digit verification code'), codeWrap, 'field-label');
   const codeInput = el('input', null, codeWrap, 'field-input');
-  codeInput.type = 'text'; codeInput.inputMode = 'numeric'; codeInput.autocomplete = 'one-time-code';
+  codeInput.id = 'kc-phone-auth-code'; codeInput.type = 'text'; codeInput.inputMode = 'numeric'; codeInput.autocomplete = 'one-time-code';
   codeInput.maxLength = 6; codeInput.placeholder = '••••••'; codeInput.dir = 'ltr';
   codeInput.setAttribute('aria-label', L('رمز التحقق', 'Verification code'));
 
@@ -4031,7 +4031,7 @@ function settings() {
   el('p', 'KINETIC CAR', aboutCard, 'about-brand');
   el('p', L('إدارة وصيانة السيارات — نسخة تجريبية.', 'Vehicle management & maintenance — beta.'), aboutCard, 'note-text');
   el('p', L('الإصدار: ', 'Version: ') + APP_VERSION, aboutCard, 'note-text');
-  el('p', L('الحسابات السحابية والاشتراكات والدفع غير مفعّلة بعد.', 'Cloud accounts, subscriptions, and payments are not enabled.'), aboutCard, 'note-text');
+  el('p', L('تسجيل الدخول برقم الهاتف متاح؛ الاشتراكات والدفع غير مفعّلة.', 'Phone sign-in is available; subscriptions and payments are not enabled.'), aboutCard, 'note-text');
 
   addMenuRow(list, { icon: '💾', title: L('النسخ الاحتياطي والاستعادة', 'Backup & Restore'), onclick: () => backup(settings) });
   addMenuRow(list, { icon: '✅', title: L('حفظ جميع البيانات الآن', 'Save data now'), onclick: () => save() });
