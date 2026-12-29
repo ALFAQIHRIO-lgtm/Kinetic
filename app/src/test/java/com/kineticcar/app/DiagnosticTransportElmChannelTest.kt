@@ -49,6 +49,37 @@ class DiagnosticTransportElmChannelTest {
         }
     }
 
+
+    @Test
+    fun intentionalCloseDoesNotReportTransportLoss() {
+        val readStarted = CountDownLatch(1)
+        val releaseRead = CountDownLatch(1)
+        val callback = CountDownLatch(1)
+        val transport = object : DiagnosticTransport {
+            @Volatile private var closed = false
+            override val isConnected: Boolean get() = !closed
+            override fun connect(device: BluetoothDevice, serviceUuid: UUID) = Unit
+            override fun read(buffer: ByteArray): Int {
+                readStarted.countDown()
+                releaseRead.await()
+                throw IOException("socket closed")
+            }
+            override fun write(bytes: ByteArray) = Unit
+            override fun close() {
+                closed = true
+                releaseRead.countDown()
+            }
+        }
+        val channel = DiagnosticTransportElmChannel(transport) { callback.countDown() }
+
+        assertTrue("Reader did not start", readStarted.await(2, TimeUnit.SECONDS))
+        channel.close()
+        assertTrue(
+            "Intentional close was incorrectly reported as link loss",
+            !callback.await(200, TimeUnit.MILLISECONDS)
+        )
+    }
+
     @Test
     fun reportsEndOfStreamAsTerminalFailure() {
         val transport = object : DiagnosticTransport {
