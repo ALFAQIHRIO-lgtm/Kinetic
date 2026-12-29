@@ -45,7 +45,7 @@ internal object LocalReminderScheduler {
             val key = item.optString("key")
             val category = item.optString("category")
             val triggerAt = item.optLong("at", 0L)
-            require(id.matches(Regex("lrk-[a-f0-9]{64}"))) { "invalid_key" }
+            require(key.matches(Regex("lrk-[a-f0-9]{64}"))) { "invalid_key" }
             require(category in categories) { "invalid_category" }
             require(triggerAt >= now - TimeUnit.DAYS.toMillis(1) &&
                 triggerAt <= now + TimeUnit.DAYS.toMillis(365 * 5L)) { "invalid_trigger" }
