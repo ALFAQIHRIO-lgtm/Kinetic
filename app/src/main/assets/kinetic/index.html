@@ -2528,7 +2528,9 @@ async function buildLocalReminderSchedule() {
           estimates.push(now + (state.rem / rate) * DAY);
         const dueAt = estimates.length ? Math.min(...estimates) : NaN;
         if (Number.isFinite(dueAt)) {
-          await addMilestones(vehicleKey + '|maintenance|' + item.id + '|' + Math.round(dueAt / DAY),
+          const stableDue = Number.isFinite(state.dueDate) && state.dueDate > 0 ? state.dueDate
+            : Number.isFinite(state.next) ? state.next : (state.at || 0);
+          await addMilestones(vehicleKey + '|maintenance|' + item.id + '|' + Math.round(stableDue / DAY),
             'maintenance', dueAt, [7, 0]);
         }
       }
