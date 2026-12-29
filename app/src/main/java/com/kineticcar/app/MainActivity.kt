@@ -12,6 +12,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.TextView
+import com.google.firebase.messaging.FirebaseMessaging
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
 
@@ -25,6 +26,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ensureNotificationChannel()
+        refreshFcmRegistrationToken()
         openKineticUi()
     }
 
@@ -45,6 +47,17 @@ class MainActivity : Activity() {
                 )
             }
         }
+    }
+
+    private fun refreshFcmRegistrationToken() {
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { token ->
+                KineticFirebaseMessagingService.persistToken(this, token)
+            }
+            .addOnFailureListener { error ->
+                // FCM token retrieval can be retried by Firebase; never block app startup.
+                android.util.Log.w("KineticFCM", "Unable to refresh registration token", error)
+            }
     }
 
     private fun ensureNotificationChannel() {
