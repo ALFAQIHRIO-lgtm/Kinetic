@@ -1576,7 +1576,6 @@ const KC_CLOUD_CONFIG = Object.freeze({
   enabled: true, // Enables only explicitly invoked cloud operations; no automatic sync or background requests.
   supabaseUrl: 'https://mqueluipemntapgerbpg.supabase.co',
   publishableKey: 'sb_publishable_hZmIPdvEyLYSd9y7YXeAkg_cJuXNcWv',
-  siteUrl: 'https://guileless-gecko-163123.netlify.app',
   authStorageKey: 'kinetic-car-supabase-session-v1'
 });
 
@@ -1675,10 +1674,6 @@ const KCSupabase = (() => {
         finally { clearSession(); }
       } else clearSession();
     },
-    sendPasswordReset: email => request('/auth/v1/recover', {
-      method: 'POST',
-      body: { email: String(email).trim(), redirect_to: cfg.siteUrl }
-    }),
     getUser: async () => {
       const s = await validSession();
       if (!s) return null;
