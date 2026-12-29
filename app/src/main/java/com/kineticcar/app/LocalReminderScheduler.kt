@@ -33,6 +33,7 @@ internal object LocalReminderScheduler {
     private const val PREFS = "kinetic_local_reminder_schedule"
     private const val KEY_IDS = "scheduled_ids"
     private const val KEY_MAP = "schedule_key_map"
+    private const val KEY_DELIVERED = "delivered_keys"
     private const val WORK_PREFIX = "kinetic-local-reminder-"
     private val categories = setOf("maintenance", "oil", "documents")
 
@@ -72,8 +73,12 @@ internal object LocalReminderScheduler {
             return JSONObject().put("ok", false).put("status", "permission_required").put("scheduled", 0).toString()
         }
 
+        val deliveredKeys = prefs.getStringSet(KEY_DELIVERED, emptySet())?.toSet() ?: emptySet()
+        val activeKeys = schedules.map { it.key }.toSet()
+        val retainedDelivered = deliveredKeys.intersect(activeKeys)
+        val pendingSchedules = schedules.filterNot { it.key in retainedDelivered }
         val activeMap = JSONObject()
-        val resolved = schedules.map { spec ->
+        val resolved = pendingSchedules.map { spec ->
             val previous = oldMap.optString(spec.key)
             val id = if (previous.matches(Regex("lr-[a-f0-9]{32}"))) previous
                 else "lr-" + UUID.randomUUID().toString().replace("-", "")
@@ -87,6 +92,7 @@ internal object LocalReminderScheduler {
             val delay = (spec.triggerAt - System.currentTimeMillis()).coerceAtLeast(5_000L)
             val data = Data.Builder()
                 .putString("reminder_id", id)
+                .putString("schedule_key", schedules.first { it.key == activeMap.keys().asSequence().firstOrNull { key -> activeMap.optString(key) == id } }.key)
                 .putString("category", spec.category)
                 .putBoolean("arabic", spec.arabic)
                 .build()
@@ -97,7 +103,11 @@ internal object LocalReminderScheduler {
                 .build()
             manager.enqueueUniqueWork(WORK_PREFIX + id, ExistingWorkPolicy.KEEP, request)
         }
-        prefs.edit().putStringSet(KEY_IDS, newIds).putString(KEY_MAP, activeMap.toString()).apply()
+        prefs.edit()
+            .putStringSet(KEY_IDS, newIds)
+            .putString(KEY_MAP, activeMap.toString())
+            .putStringSet(KEY_DELIVERED, retainedDelivered)
+            .apply()
         return JSONObject().put("ok", true).put("status", "scheduled")
             .put("scheduled", schedules.size).toString()
     }
