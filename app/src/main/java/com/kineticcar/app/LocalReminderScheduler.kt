@@ -34,6 +34,13 @@ internal object LocalReminderScheduler {
     private const val KEY_IDS = "scheduled_fingerprints"
     private const val KEY_SENT = "sent_fingerprints"
     private const val WORK_PREFIX = "kinetic-local-reminder-"
+    private const val WORK_TAG = "kinetic-local-reminders"
+    private const val KEY_LAST_SYNC_AT = "last_sync_at"
+    private const val KEY_LAST_SYNC_STATE = "last_sync_state"
+    private const val KEY_LAST_SYNC_COUNT = "last_sync_count"
+    private const val KEY_LAST_WORKER_AT = "last_worker_at"
+    private const val KEY_LAST_WORKER_STATE = "last_worker_state"
+    private const val KEY_LAST_WORKER_CATEGORY = "last_worker_category"
     private val categories = setOf("maintenance", "oil", "documents")
 
     fun parseSchedules(payload: String, now: Long = System.currentTimeMillis()): List<LocalReminderSpec> {
@@ -72,7 +79,10 @@ internal object LocalReminderScheduler {
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (!permissionGranted) {
             oldFingerprints.forEach { manager.cancelUniqueWork(WORK_PREFIX + it) }
-            prefs.edit().putStringSet(KEY_IDS, emptySet()).apply()
+            prefs.edit().putStringSet(KEY_IDS, emptySet())
+                .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
+                .putString(KEY_LAST_SYNC_STATE, "permission_required")
+                .putInt(KEY_LAST_SYNC_COUNT, 0).apply()
             return JSONObject().put("ok", false).put("status", "permission_required").put("scheduled", 0).toString()
         }
 
@@ -90,26 +100,59 @@ internal object LocalReminderScheduler {
             val request = OneTimeWorkRequestBuilder<LocalReminderWorker>()
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS)
                 .setInputData(data)
-                .addTag("kinetic-local-reminders")
+                .addTag(WORK_TAG)
                 .build()
             manager.enqueueUniqueWork(WORK_PREFIX + spec.fingerprint, ExistingWorkPolicy.KEEP, request)
         }
         // Do not report a successful sync until WorkManager has persisted each enqueue operation.
         enqueueOperations.forEach { it.result.get(15, TimeUnit.SECONDS) }
-        prefs.edit().putStringSet(KEY_IDS, newFingerprints).apply()
+        prefs.edit().putStringSet(KEY_IDS, newFingerprints)
+            .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
+            .putString(KEY_LAST_SYNC_STATE, "scheduled")
+            .putInt(KEY_LAST_SYNC_COUNT, pending.size).apply()
         return JSONObject().put("ok", true).put("status", "scheduled")
             .put("scheduled", pending.size).toString()
+    }
+
+    fun diagnostics(context: Context): String {
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val states = JSONObject()
+        try {
+            val infos = WorkManager.getInstance(app).getWorkInfosByTag(WORK_TAG).get(5, TimeUnit.SECONDS)
+            infos.groupingBy { it.state.name }.eachCount().forEach { (state, count) ->
+                states.put(state.lowercase(), count)
+            }
+        } catch (_: Exception) {
+            states.put("query_error", true)
+        }
+        return JSONObject()
+            .put("lastSyncAt", prefs.getLong(KEY_LAST_SYNC_AT, 0L))
+            .put("lastSyncState", prefs.getString(KEY_LAST_SYNC_STATE, "never") ?: "never")
+            .put("scheduledCount", prefs.getInt(KEY_LAST_SYNC_COUNT, 0))
+            .put("lastWorkerAt", prefs.getLong(KEY_LAST_WORKER_AT, 0L))
+            .put("lastWorkerState", prefs.getString(KEY_LAST_WORKER_STATE, "never") ?: "never")
+            .put("lastWorkerCategory", prefs.getString(KEY_LAST_WORKER_CATEGORY, "") ?: "")
+            .put("workStates", states).toString()
+    }
+
+    internal fun recordWorkerState(context: Context, state: String, category: String = "") {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_LAST_WORKER_AT, System.currentTimeMillis())
+            .putString(KEY_LAST_WORKER_STATE, state)
+            .putString(KEY_LAST_WORKER_CATEGORY, category.take(24)).apply()
     }
 }
 
 /** Shows generic text so Android's notification history never stores vehicle details. */
 internal class LocalReminderWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     override fun doWork(): Result {
+        val category = inputData.getString("category") ?: return Result.failure()
+        LocalReminderScheduler.recordWorkerState(applicationContext, "started", category)
         val id = inputData.getString("reminder_id") ?: return Result.failure()
         val fingerprint = inputData.getString("reminder_fingerprint") ?: return Result.failure()
         if (!id.matches(Regex("lr-[a-f0-9]{32}")) ||
             !fingerprint.matches(Regex("rf-[a-f0-9]{24}"))) return Result.failure()
-        val category = inputData.getString("category") ?: return Result.failure()
         val arabic = inputData.getBoolean("arabic", true)
         val (title, body) = when (category) {
             "maintenance" -> if (arabic) "تذكير الصيانة" to "لديك موعد صيانة قريب. افتح Kinetic Car للاطلاع على التفاصيل."
@@ -122,7 +165,10 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
         }
         val permissionGranted = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        if (!permissionGranted) return Result.success()
+        if (!permissionGranted) {
+            LocalReminderScheduler.recordWorkerState(applicationContext, "skipped_permission", category)
+            return Result.success()
+        }
 
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -153,6 +199,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
             .build()
         manager.notify(notificationId, notification)
         rememberSentFingerprint(fingerprint)
+        LocalReminderScheduler.recordWorkerState(applicationContext, "posted", category)
         return Result.success()
     }
 
