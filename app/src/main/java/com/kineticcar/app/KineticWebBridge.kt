@@ -2,6 +2,7 @@ package com.kineticcar.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.os.Build
@@ -9,7 +10,10 @@ import android.webkit.JavascriptInterface
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Privileged bridge for the trusted, app-owned WebView.
@@ -196,12 +200,59 @@ class KineticWebBridge(
     @JavascriptInterface
     fun executeDiagnosticCommand(command: String): String {
         if (!session.canSendDiagnosticCommands) return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
+        if (command.trim().equals("04", ignoreCase = true) && !confirmClearCodesOnUiThread()) {
+            return errorJson("CLEAR_CODES_NOT_CONFIRMED")
+        }
         return try {
             val reply = engine?.execute(command) ?: return errorJson("DIAGNOSTIC_ENGINE_UNAVAILABLE")
             JSONObject().put("ok", true).put("command", reply.command)
                 .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
         } catch (error: Exception) {
             errorJson(error.message ?: "DIAGNOSTIC_COMMAND_FAILED")
+        }
+    }
+
+    /**
+     * Mode 04 can erase diagnostic/readiness information. Require a native
+     * Android confirmation as a second guard, independent of the WebView UI.
+     */
+    private fun confirmClearCodesOnUiThread(): Boolean {
+        if (activity.isFinishing || activity.isDestroyed) return false
+        val latch = CountDownLatch(1)
+        val confirmed = AtomicBoolean(false)
+        activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) {
+                latch.countDown()
+                return@runOnUiThread
+            }
+            try {
+                AlertDialog.Builder(activity)
+                    .setTitle("تأكيد مسح أكواد الأعطال")
+                    .setMessage(
+                        "سيُرسل أمر Mode 04 إلى وحدة التحكم. قد يؤدي ذلك إلى مسح بيانات Freeze Frame " +
+                            "وحالة الجاهزية. لا تستخدمه قبل حفظ نتيجة الفحص والتأكد من رغبتك في المتابعة."
+                    )
+                    .setNegativeButton("إلغاء") { dialog, _ ->
+                        confirmed.set(false)
+                        dialog.dismiss()
+                        latch.countDown()
+                    }
+                    .setPositiveButton("تأكيد المسح") { dialog, _ ->
+                        confirmed.set(true)
+                        dialog.dismiss()
+                        latch.countDown()
+                    }
+                    .setOnCancelListener { latch.countDown() }
+                    .show()
+            } catch (_: Exception) {
+                latch.countDown()
+            }
+        }
+        return try {
+            latch.await(60, TimeUnit.SECONDS) && confirmed.get()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
         }
     }
 
