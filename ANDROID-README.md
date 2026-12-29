@@ -5,7 +5,7 @@ This repository contains the existing Kinetic Car web application and an additiv
 ## Approved baseline
 
 - Product baseline: **Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX)**.
-- Android preview version: `5.7.1-android-preview`.
+- Android preview version: `5.7.4-android-preview` (versionCode `4`).
 - The Android work is additive; it does not replace or rewrite the approved root web application.
 
 ## Android implementation
@@ -38,7 +38,7 @@ A Bluetooth transport connection alone must not be described as a validated vehi
 
 ## WebView authentication boundary
 
-The packaged web UI configures Supabase email sign-up with a redirect to the configured Netlify site. The privileged WebView currently blocks external top-level navigation and does not implement OAuth pop-ups or an external redirect hand-off. Do not weaken the origin allowlist to make a redirect work; any future OAuth/deep-link flow needs a separately reviewed system-browser or verified-app-link design.
+The packaged UI uses Supabase phone OTP (`/auth/v1/otp` and `/auth/v1/verify`) through the configured HTTPS API origin. The SMS Hook forwards Supabase-generated OTP values to Resala; the current Resala Sandbox mode accepts test requests but does not deliver real SMS. Do not switch to live delivery until the provider response, Libyana/Almadar delivery and actual fees have been verified. Phone account sessions are separate from the encrypted local garage vault: signing in does not upload vehicle data or replace the local-vault access gate. The WebView continues to block untrusted top-level navigation; no redirect allowlist relaxation is required.
 
 ## Build and automated verification
 
@@ -60,7 +60,7 @@ The latest WebView-policy changes are awaiting their own CI run. Unit tests use 
 
 1. Pass CI on the latest WebView policy and lifecycle changes.
 2. Install the generated debug APK on a physical Android device and validate local UI rendering, local storage and app restart.
-3. Test Supabase connectivity and the email sign-up / email-link return flow without relaxing WebView navigation restrictions.
+3. Test the Supabase phone OTP request through the enabled HTTPS Send SMS Hook in Sandbox, then complete a real OTP verification only after live SMS delivery is explicitly approved and verified.
 4. Confirm exact A30M hardware and firmware identifiers.
 5. Obtain a vendor SDK/API or authorized protocol specification for that hardware revision.
 6. Verify transport and read-only ECU behavior on physical hardware before implementing any device-specific diagnostic capability.
