@@ -2490,10 +2490,10 @@ function buildLocalReminderSchedule() {
     const vehicleKey = String(vehicle.id || 'vehicle');
     if (enabled.oil) {
       const oil = oilInfo(vehicle);
-      if (Number.isFinite(oil.due)) {
+      if (oil.over) {
+        add(vehicleKey + '|oil|overdue|' + Math.round((oil.due || now) / DAY), 'oil', now + 60 * 1000);
+      } else if (Number.isFinite(oil.due)) {
         addMilestones(vehicleKey + '|oil|' + Math.round(oil.due / DAY), 'oil', oil.due, [14, 1, 0]);
-      } else if (oil.over) {
-        add(vehicleKey + '|oil|overdue|' + Math.round(now / DAY), 'oil', now + 60 * 1000);
       }
     }
 
@@ -2514,10 +2514,11 @@ function buildLocalReminderSchedule() {
         const state = itemState(vehicle, item);
         if (state.st === 'none') return;
         const estimates = [];
-        if (Number.isFinite(state.dueDate) && state.dueDate > 0) estimates.push(state.dueDate);
-        if (rate > 0 && Number.isFinite(state.rem) && state.rem > 0)
+        if (state.st === 'due') estimates.push(now);
+        else if (Number.isFinite(state.dueDate) && state.dueDate > 0) estimates.push(state.dueDate);
+        if (state.st !== 'due' && rate > 0 && Number.isFinite(state.rem) && state.rem > 0)
           estimates.push(now + (state.rem / rate) * DAY);
-        const dueAt = estimates.length ? Math.min(...estimates) : (state.st === 'due' ? now : NaN);
+        const dueAt = estimates.length ? Math.min(...estimates) : NaN;
         if (Number.isFinite(dueAt)) {
           addMilestones(vehicleKey + '|maintenance|' + item.id + '|' + Math.round(dueAt / DAY),
             'maintenance', dueAt, [7, 0]);
