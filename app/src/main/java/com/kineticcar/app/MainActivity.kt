@@ -127,7 +127,7 @@ class MainActivity : Activity() {
         }
 
         // Install before the first trusted document executes; all other navigation is denied.
-        view.addJavascriptInterface(KineticWebBridge({ session.state }, this), KineticWebBridge.BRIDGE_NAME)
+        view.addJavascriptInterface(KineticWebBridge(this) { session.state }, KineticWebBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
     }
