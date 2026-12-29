@@ -1741,6 +1741,18 @@ const KCSupabase = (() => {
       if (!s) return null;
       return request('/auth/v1/user', { token: s.access_token });
     },
+    registerFcmToken: async fcmToken => {
+      const s = await validSession();
+      if (!s) return { registered: false, reason: 'signed_out' };
+      if (typeof fcmToken !== 'string' || fcmToken.length < 20 || fcmToken.length > 4096) {
+        throw new Error('رمز إشعارات الجهاز غير صالح.');
+      }
+      return request('/functions/v1/kinetic-fcm-register', {
+        method: 'POST',
+        token: s.access_token,
+        body: { token: fcmToken }
+      });
+    },
     loadGarage: async () => {
       const s = await validSession();
       if (!s) throw new Error('يلزم تسجيل الدخول أولاً');
@@ -3891,6 +3903,25 @@ function notices() {
     }
   } catch (_) {
     fcmInfo.textContent = L('تعذر قراءة حالة FCM.', 'Could not read FCM status.');
+  }
+  const fcmRegistrationStatus = el('span', L('ربط الجهاز بحسابك: جارٍ التحقق…', 'Linking device to your account: checking…'), controls, 'note-text');
+  try {
+    const fcm = JSON.parse(window.KineticNative?.getFcmTokenStatus?.() || '{}');
+    if (fcm.available && fcm.token && KCSupabase.hasSession()) {
+      KCSupabase.registerFcmToken(fcm.token).then(result => {
+        fcmRegistrationStatus.textContent = result?.registered
+          ? L('هذا الجهاز مرتبط بحسابك لاستقبال الإشعارات.', 'This device is linked to your account for notifications.')
+          : L('سجّل الدخول لربط هذا الجهاز بحسابك.', 'Sign in to link this device to your account.');
+      }).catch(error => {
+        fcmRegistrationStatus.textContent = L('تعذر ربط الجهاز: ', 'Could not link device: ') + String(error?.message || error).slice(0, 180);
+      });
+    } else {
+      fcmRegistrationStatus.textContent = KCSupabase.hasSession()
+        ? L('رمز الجهاز غير متاح حالياً.', 'Device token is not available yet.')
+        : L('سجّل الدخول لربط هذا الجهاز بحسابك.', 'Sign in to link this device to your account.');
+    }
+  } catch (_) {
+    fcmRegistrationStatus.textContent = L('تعذر التحقق من ربط الجهاز.', 'Could not check device registration.');
   }
   const pushRow = el('div', null, controls, 'info-row');
   const pushText = el('span', permissionStatus.granted
