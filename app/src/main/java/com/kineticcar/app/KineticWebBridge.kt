@@ -142,23 +142,24 @@ class KineticWebBridge(
                     protocolWorker.execute {
                         var protocol: Elm327ProtocolEngine? = null
                         try {
-                            protocol = Elm327ProtocolEngine(DiagnosticTransportElmChannel(transport))
+                            val currentProtocol = Elm327ProtocolEngine(DiagnosticTransportElmChannel(transport))
+                            protocol = currentProtocol
                             if (!attemptGate.isCurrent(attemptToken)) {
-                                protocol.close()
+                                currentProtocol.close()
                                 return@execute
                             }
-                            engine = protocol
-                            protocol.verifyAdapter()
+                            engine = currentProtocol
+                            currentProtocol.verifyAdapter()
                             if (!attemptGate.isCurrent(attemptToken)) {
-                                if (engine === protocol) engine = null
-                                protocol.close()
+                                if (engine === currentProtocol) engine = null
+                                currentProtocol.close()
                                 return@execute
                             }
                             if (session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFIED)) {
                                 session.moveTo(DiagnosticSessionState.SESSION_READY)
                             } else {
-                                if (engine === protocol) engine = null
-                                protocol.close()
+                                if (engine === currentProtocol) engine = null
+                                currentProtocol.close()
                                 if (attemptGate.isCurrent(attemptToken)) {
                                     session.fail("تعذر تثبيت حالة جلسة التشخيص.")
                                 }
