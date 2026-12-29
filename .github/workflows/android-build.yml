@@ -44,7 +44,30 @@ jobs:
           gradle-version: "8.9"
       - name: Run diagnostic session unit tests
         run: gradle :app:testDebugUnitTest
+      - name: Configure persistent Android signing
+        env:
+          KINETIC_ANDROID_KEYSTORE_BASE64: ${{ secrets.KINETIC_ANDROID_KEYSTORE_BASE64 }}
+          KINETIC_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEYSTORE_PASSWORD }}
+          KINETIC_ANDROID_KEY_ALIAS: ${{ secrets.KINETIC_ANDROID_KEY_ALIAS }}
+          KINETIC_ANDROID_KEY_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KINETIC_ANDROID_KEYSTORE_BASE64" || { echo "Missing KINETIC_ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
+          test -n "$KINETIC_ANDROID_KEYSTORE_PASSWORD" || { echo "Missing KINETIC_ANDROID_KEYSTORE_PASSWORD repository secret"; exit 1; }
+          test -n "$KINETIC_ANDROID_KEY_ALIAS" || { echo "Missing KINETIC_ANDROID_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$KINETIC_ANDROID_KEY_PASSWORD" || { echo "Missing KINETIC_ANDROID_KEY_PASSWORD repository secret"; exit 1; }
+          KEYSTORE_PATH="$RUNNER_TEMP/kinetic-test165-signing.jks"
+          printf '%s' "$KINETIC_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "KINETIC_ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "Persistent Android signing keystore configured."
+
       - name: Assemble debug APK
+        env:
+          KINETIC_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEYSTORE_PASSWORD }}
+          KINETIC_ANDROID_KEY_ALIAS: ${{ secrets.KINETIC_ANDROID_KEY_ALIAS }}
+          KINETIC_ANDROID_KEY_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEY_PASSWORD }}
         run: gradle :app:assembleDebug
 
       - name: Upload debug APK
