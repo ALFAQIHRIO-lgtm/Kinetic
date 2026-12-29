@@ -4007,14 +4007,17 @@ function phoneAuthScreen(backToSettings = settings) {
   phoneInput.id = 'kc-phone-auth-number'; phoneInput.type = 'tel'; phoneInput.inputMode = 'tel'; phoneInput.autocomplete = 'tel';
   phoneInput.placeholder = '0912345678'; phoneInput.dir = 'ltr'; phoneInput.maxLength = 16;
   phoneInput.setAttribute('aria-label', L('رقم الهاتف', 'Phone number'));
-  phoneLabel.htmlFor = phoneInput.id;
+  phoneInput.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:13px 14px;margin:8px 0 16px;text-align:left;';
+  phoneLabel.htmlFor = phoneInput.id; phoneLabel.style.cssText = 'display:block;font-weight:700;margin:12px 0 6px;';
 
   const codeWrap = el('div', null, card); codeWrap.hidden = true;
-  el('label', L('رمز التحقق المكوّن من 6 أرقام', '6-digit verification code'), codeWrap, 'field-label');
+  const codeLabel = el('label', L('رمز التحقق المكوّن من 6 أرقام', '6-digit verification code'), codeWrap, 'field-label');
+  codeLabel.style.cssText = 'display:block;font-weight:700;margin:12px 0 6px;';
   const codeInput = el('input', null, codeWrap, 'field-input');
   codeInput.id = 'kc-phone-auth-code'; codeInput.type = 'text'; codeInput.inputMode = 'numeric'; codeInput.autocomplete = 'one-time-code';
   codeInput.maxLength = 6; codeInput.placeholder = '••••••'; codeInput.dir = 'ltr';
   codeInput.setAttribute('aria-label', L('رمز التحقق', 'Verification code'));
+  codeInput.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:13px 14px;text-align:center;letter-spacing:0.35em;';
 
   const status = el('p', '', card, 'note-text');
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
