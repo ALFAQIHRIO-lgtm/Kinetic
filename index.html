@@ -4409,7 +4409,7 @@ function kcVaultGate() {
     if (biometricStatus.enabled) {
       const bioLogin = el('button', L('الدخول بالبصمة','Unlock with biometrics'), card, 'btn ghost');
       bioLogin.style.width='100%'; bioLogin.style.marginTop='10px';
-      bioLogin.onclick = () => { bioLogin.disabled=true; window.KineticBiometric.authenticate(); setTimeout(()=>{bioLogin.disabled=false;},1200); };
+      bioLogin.onclick = () => { bioLogin.disabled=true; window.KineticBiometric.authenticate(); };
       const bioOff = el('button', L('تعطيل الدخول بالبصمة','Disable biometric unlock'), card, 'btn ghost');
       bioOff.style.width='100%'; bioOff.style.marginTop='8px';
       bioOff.onclick = () => window.KineticBiometric.disable();
