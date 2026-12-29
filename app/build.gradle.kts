@@ -10,9 +10,36 @@ android {
         applicationId = "com.kineticcar.app.preview574.test165"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "5.7.4-android-preview-test165"
+        versionCode = 7
+        versionName = "5.7.5-android-preview-test165"
     }
+    signingConfigs {
+        val stableStorePath = System.getenv("KINETIC_ANDROID_KEYSTORE_PATH")
+        val stableStorePassword = System.getenv("KINETIC_ANDROID_KEYSTORE_PASSWORD")
+        val stableKeyAlias = System.getenv("KINETIC_ANDROID_KEY_ALIAS")
+        val stableKeyPassword = System.getenv("KINETIC_ANDROID_KEY_PASSWORD")
+        if (!stableStorePath.isNullOrBlank() &&
+            !stableStorePassword.isNullOrBlank() &&
+            !stableKeyAlias.isNullOrBlank() &&
+            !stableKeyPassword.isNullOrBlank()
+        ) {
+            create("stableDebug") {
+                storeFile = file(stableStorePath)
+                storePassword = stableStorePassword
+                keyAlias = stableKeyAlias
+                keyPassword = stableKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            if (signingConfigs.findByName("stableDebug") != null) {
+                signingConfig = signingConfigs.getByName("stableDebug")
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
