@@ -32,6 +32,8 @@ class KineticWebBridge(
     @Volatile private var activeTransport: AndroidBluetoothClassicTransport? = null
     @Volatile private var engine: Elm327ProtocolEngine? = null
     private val attemptGate = DiagnosticAttemptGate()
+    // Serializes native command execution against disconnect/connection teardown.
+    private val commandExecutionLock = Any()
 
     @JavascriptInterface
     fun saveBackupFile(filename: String, content: String): String {
@@ -199,16 +201,31 @@ class KineticWebBridge(
 
     @JavascriptInterface
     fun executeDiagnosticCommand(command: String): String {
-        if (!session.canSendDiagnosticCommands) return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
+        val attemptToken = attemptGate.currentToken()
+        val commandEngine = engine
+        if (!session.canSendDiagnosticCommands || commandEngine == null) {
+            return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
+        }
         if (command.trim().equals("04", ignoreCase = true) && !confirmClearCodesOnUiThread()) {
             return errorJson("CLEAR_CODES_NOT_CONFIRMED")
         }
-        return try {
-            val reply = engine?.execute(command) ?: return errorJson("DIAGNOSTIC_ENGINE_UNAVAILABLE")
-            JSONObject().put("ok", true).put("command", reply.command)
-                .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
-        } catch (error: Exception) {
-            errorJson(error.message ?: "DIAGNOSTIC_COMMAND_FAILED")
+
+        // The user may disconnect or reconnect while the native confirmation is open.
+        // Revalidate the exact session and engine immediately before writing to the adapter.
+        return synchronized(commandExecutionLock) {
+            if (!attemptGate.isCurrent(attemptToken) ||
+                !session.canSendDiagnosticCommands ||
+                engine !== commandEngine
+            ) {
+                return@synchronized errorJson("DIAGNOSTIC_SESSION_CHANGED")
+            }
+            try {
+                val reply = commandEngine.execute(command)
+                JSONObject().put("ok", true).put("command", reply.command)
+                    .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
+            } catch (error: Exception) {
+                errorJson(error.message ?: "DIAGNOSTIC_COMMAND_FAILED")
+            }
         }
     }
 
@@ -268,14 +285,16 @@ class KineticWebBridge(
     }
 
     private fun disconnectInternal() {
-        attemptGate.invalidate()
-        try { engine?.close() } catch (_: Exception) { }
-        engine = null
-        manager?.close()
-        manager = null
-        try { activeTransport?.close() } catch (_: Exception) { }
-        activeTransport = null
-        session.reset()
+        synchronized(commandExecutionLock) {
+            attemptGate.invalidate()
+            try { engine?.close() } catch (_: Exception) { }
+            engine = null
+            manager?.close()
+            manager = null
+            try { activeTransport?.close() } catch (_: Exception) { }
+            activeTransport = null
+            session.reset()
+        }
     }
 
     private fun requireConnectPermission() {
