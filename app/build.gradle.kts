@@ -6,11 +6,11 @@ android {
     namespace = "com.kineticcar.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.kineticcar.app.preview574"
+        applicationId = "com.kineticcar.app.preview574.test164"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "5.7.4-android-preview"
+        versionCode = 5
+        versionName = "5.7.4-android-preview-test164"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
