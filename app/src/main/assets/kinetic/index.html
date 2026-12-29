@@ -1753,6 +1753,15 @@ const KCSupabase = (() => {
         body: { token: fcmToken }
       });
     },
+    sendTestNotification: async () => {
+      const s = await validSession();
+      if (!s) throw new Error('يلزم تسجيل الدخول إلى الحساب السحابي أولاً.');
+      return request('/functions/v1/kinetic-fcm-test', {
+        method: 'POST',
+        token: s.access_token,
+        body: {}
+      });
+    },
     loadGarage: async () => {
       const s = await validSession();
       if (!s) throw new Error('يلزم تسجيل الدخول أولاً');
@@ -3882,7 +3891,41 @@ function notices() {
   const retryFcm = el('button', L('إعادة فحص وربط الجهاز', 'Retry device check and link'), controls, 'btn sm ghost');
   retryFcm.type = 'button';
   let fcmRegistrationBusy = false;
+  let fcmDeviceRegistered = false;
   let currentFcmToken = '';
+  const testFcmStatus = el('span', L('اختبار الإشعار: متاح بعد ربط الجهاز.', 'Notification test: available after device registration.'), controls, 'note-text');
+  const testFcmButton = el('button', L('إرسال إشعار تجريبي', 'Send test notification'), controls, 'btn sm primary');
+  testFcmButton.type = 'button';
+  testFcmButton.disabled = true;
+  testFcmButton.onclick = async () => {
+    if (!fcmDeviceRegistered || testFcmButton.disabled) return;
+    testFcmButton.disabled = true;
+    testFcmStatus.textContent = L('جارٍ إرسال الإشعار التجريبي…', 'Sending test notification…');
+    try {
+      const permission = window.KineticNative?.getNotificationPermissionStatus
+        ? JSON.parse(window.KineticNative.getNotificationPermissionStatus()) : { supported: false, granted: false };
+      if (!permission.granted) {
+        testFcmStatus.textContent = L('فعّل إذن إشعارات الهاتف أولاً، ثم أعد الاختبار.', 'Enable phone notification permission first, then retry.');
+        return;
+      }
+      const result = await KCSupabase.sendTestNotification();
+      if (result?.sent > 0) {
+        testFcmStatus.textContent = L('أُرسل الإشعار إلى خادم Firebase بنجاح. تحقق من ظهوره على الهاتف.', 'Firebase accepted the test notification. Check your phone.');
+      } else if (result?.reason === 'no_registered_devices') {
+        fcmDeviceRegistered = false;
+        testFcmStatus.textContent = L('لم يجد الخادم جهازاً مسجلاً. أعد فحص وربط الجهاز.', 'No registered device was found. Retry device registration.');
+      } else {
+        testFcmStatus.textContent = L('لم يتم إرسال الإشعار. أعد المحاولة لاحقاً.', 'The notification was not sent. Try again later.');
+      }
+    } catch (error) {
+      const message = String(error?.message || error);
+      testFcmStatus.textContent = message.includes('rate_limited')
+        ? L('انتظر قليلاً قبل إرسال اختبار آخر.', 'Wait briefly before sending another test.')
+        : L('تعذر إرسال الإشعار: ', 'Could not send notification: ') + message.slice(0, 140);
+    } finally {
+      testFcmButton.disabled = !fcmDeviceRegistered;
+    }
+  };
 
   copyFcm.onclick = async () => {
     if (!currentFcmToken) return;
@@ -3922,6 +3965,8 @@ function notices() {
   async function checkAndRegisterFcmDevice() {
     if (fcmRegistrationBusy) return;
     fcmRegistrationBusy = true;
+    fcmDeviceRegistered = false;
+    testFcmButton.disabled = true;
     retryFcm.disabled = true;
     fcmRegistrationStatus.textContent = L('جارٍ طلب رمز FCM من Android…', 'Requesting FCM token from Android…');
     try {
@@ -3956,6 +4001,8 @@ function notices() {
 
       fcmRegistrationStatus.textContent = L('الرمز جاهز؛ جارٍ ربط الجهاز بحسابك…', 'Token ready; linking device to your account…');
       const result = await KCSupabase.registerFcmToken(fcm.token);
+      fcmDeviceRegistered = !!result?.registered;
+      testFcmButton.disabled = !fcmDeviceRegistered;
       fcmRegistrationStatus.textContent = result?.registered
         ? L('تم ربط هذا الجهاز بحسابك لاستقبال الإشعارات.', 'This device is linked to your account for notifications.')
         : result?.reason === 'signed_out'
