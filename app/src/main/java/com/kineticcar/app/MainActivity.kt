@@ -47,6 +47,24 @@ class MainActivity : FragmentActivity() {
         openKineticUi()
     }
 
+    @Deprecated("Android runtime permission result callback")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == KineticWebBridge.REQUEST_NOTIFICATION_PERMISSION) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            webView?.post {
+                webView?.evaluateJavascript(
+                    "window.onNativeNotificationPermissionChanged && window.onNativeNotificationPermissionChanged($granted)",
+                    null
+                )
+            }
+        }
+    }
+
     private fun ensureNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(android.app.NotificationManager::class.java)
