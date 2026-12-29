@@ -23,19 +23,27 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         val title = message.notification?.title ?: message.data["title"] ?: "Kinetic Car"
         val body = message.notification?.body ?: message.data["body"] ?: return
-        showNotification(title.take(100), body.take(500))
+        val safeTitle = title.take(100)
+        val safeBody = body.take(500)
+        val route = message.data["route"]?.takeIf { it == "home" || it == "notifications" } ?: "notifications"
+        val stored = KineticNotificationStore.add(applicationContext, safeTitle, safeBody, message.data["type"] ?: "general", route)
+        sendBroadcast(Intent(KineticNotificationStore.ACTION).setPackage(packageName))
+        showNotification(safeTitle, safeBody, stored.optString("id"), route)
     }
 
-    private fun showNotification(title: String, body: String) {
+    private fun showNotification(title: String, body: String, notificationId: String, route: String) {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(NotificationChannel(
                 CHANNEL_ID, "Kinetic Car", NotificationManager.IMPORTANCE_DEFAULT
             ).apply { description = "Kinetic Car remote notifications" })
         }
-        val launch = packageManager.getLaunchIntentForPackage(packageName)
+        val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            putExtra("kinetic_notification_route", route)
+            putExtra("kinetic_notification_id", notificationId)
+        }
         val pending = launch?.let {
-            PendingIntent.getActivity(this, 0, it,
+            PendingIntent.getActivity(this, notificationId.hashCode(), it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
