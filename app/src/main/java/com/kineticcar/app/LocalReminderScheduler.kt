@@ -79,7 +79,7 @@ internal object LocalReminderScheduler {
         val pending = schedules.filterNot { it.fingerprint in sentFingerprints }
         val newFingerprints = pending.map { it.fingerprint }.toSet()
         (oldFingerprints - newFingerprints).forEach { manager.cancelUniqueWork(WORK_PREFIX + it) }
-        pending.forEach { spec ->
+        val enqueueOperations = pending.map { spec ->
             val delay = (spec.triggerAt - System.currentTimeMillis()).coerceAtLeast(5_000L)
             val data = Data.Builder()
                 .putString("reminder_id", spec.id)
@@ -94,6 +94,8 @@ internal object LocalReminderScheduler {
                 .build()
             manager.enqueueUniqueWork(WORK_PREFIX + spec.fingerprint, ExistingWorkPolicy.KEEP, request)
         }
+        // Do not report a successful sync until WorkManager has persisted each enqueue operation.
+        enqueueOperations.forEach { it.result.get(15, TimeUnit.SECONDS) }
         prefs.edit().putStringSet(KEY_IDS, newFingerprints).apply()
         return JSONObject().put("ok", true).put("status", "scheduled")
             .put("scheduled", pending.size).toString()
