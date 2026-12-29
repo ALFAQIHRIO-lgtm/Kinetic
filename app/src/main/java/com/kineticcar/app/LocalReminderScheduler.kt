@@ -45,7 +45,7 @@ internal object LocalReminderScheduler {
             val key = item.optString("key")
             val category = item.optString("category")
             val triggerAt = item.optLong("at", 0L)
-            require(id.matches(Regex("lrk-[a-f0-9]{64}"))) { "invalid_key" }
+            require(key.matches(Regex("lrk-[a-f0-9]{64}"))) { "invalid_key" }
             require(category in categories) { "invalid_category" }
             require(triggerAt >= now - TimeUnit.DAYS.toMillis(1) &&
                 triggerAt <= now + TimeUnit.DAYS.toMillis(365 * 5L)) { "invalid_trigger" }
@@ -106,7 +106,7 @@ internal object LocalReminderScheduler {
 internal class LocalReminderWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     override fun doWork(): Result {
         val id = inputData.getString("reminder_id") ?: return Result.failure()
-        if (!id.matches(Regex("lr-[a-f0-9]{24}"))) return Result.failure()
+        if (!id.matches(Regex("lr-[a-f0-9]{32}"))) return Result.failure()
         val category = inputData.getString("category") ?: return Result.failure()
         val arabic = inputData.getBoolean("arabic", true)
         val (title, body) = when (category) {
