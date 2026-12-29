@@ -2312,17 +2312,32 @@ function syncNotificationCenter() {
     created.push(item);
   });
   writeNotificationHistory(items);
-  // Phone notifications are posted only after the user grants Android notification permission.
-  if (window.KineticNative && typeof window.KineticNative.getNotificationPermissionStatus === 'function') {
-    try {
-      const permission = JSON.parse(window.KineticNative.getNotificationPermissionStatus());
-      if (permission.granted && typeof window.KineticNative.showNotification === 'function') {
-        created.forEach(item => window.KineticNative.showNotification(item.title, item.body, item.id));
-      }
-    } catch (_) {}
-  }
+  dispatchPendingNativeNotifications(created);
   return items.sort((a, b) => b.createdAt - a.createdAt);
 }
+function dispatchPendingNativeNotifications(items) {
+  if (!window.KineticNative || typeof window.KineticNative.getNotificationPermissionStatus !== 'function' ||
+      typeof window.KineticNative.showNotification !== 'function') return;
+  try {
+    const permission = JSON.parse(window.KineticNative.getNotificationPermissionStatus());
+    if (!permission.granted) return;
+    const pending = items.filter(x => !x.readAt && !x.nativeNotifiedAt).slice(0, 5);
+    let changed = false;
+    pending.forEach(item => {
+      if (window.KineticNative.showNotification(item.title, item.body, item.id) === 'shown') {
+        item.nativeNotifiedAt = Date.now();
+        changed = true;
+      }
+    });
+    if (changed) writeNotificationHistory(readNotificationHistory().map(saved => {
+      const update = pending.find(x => x.id === saved.id);
+      return update ? { ...saved, nativeNotifiedAt: update.nativeNotifiedAt } : saved;
+    }));
+  } catch (_) {}
+}
+window.onNativeNotificationPermissionChanged = granted => {
+  if (granted) dispatchPendingNativeNotifications(readNotificationHistory().filter(x => x.active));
+};
 function unreadNotificationCount() {
   return syncNotificationCenter().filter(x => !x.readAt).length;
 }
