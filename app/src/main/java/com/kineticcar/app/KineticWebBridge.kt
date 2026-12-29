@@ -27,6 +27,7 @@ class KineticWebBridge(
     @Volatile private var manager: DiagnosticConnectionManager? = null
     @Volatile private var activeTransport: AndroidBluetoothClassicTransport? = null
     @Volatile private var engine: Elm327ProtocolEngine? = null
+    private val attemptGate = DiagnosticAttemptGate()
 
     @JavascriptInterface
     fun saveBackupFile(filename: String, content: String): String {
@@ -116,6 +117,7 @@ class KineticWebBridge(
             val device = adapter.bondedDevices.firstOrNull { it.address.equals(deviceAddress, true) }
                 ?: return errorJson("DEVICE_NOT_PAIRED")
             disconnectInternal()
+            val attemptToken = attemptGate.begin()
             session.reset()
             session.moveTo(DiagnosticSessionState.PERMISSION_GRANTED)
             session.moveTo(DiagnosticSessionState.DEVICE_PAIRED)
@@ -131,37 +133,55 @@ class KineticWebBridge(
                 override fun onConnecting() = Unit
 
                 override fun onConnected() {
+                    if (!attemptGate.isCurrent(attemptToken)) return
                     if (!session.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTED)) {
                         disconnectInternal()
                         return
                     }
                     session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED)
                     protocolWorker.execute {
+                        var protocol: Elm327ProtocolEngine? = null
                         try {
-                            val protocol = Elm327ProtocolEngine(DiagnosticTransportElmChannel(transport))
+                            protocol = Elm327ProtocolEngine(DiagnosticTransportElmChannel(transport))
+                            if (!attemptGate.isCurrent(attemptToken)) {
+                                protocol.close()
+                                return@execute
+                            }
                             engine = protocol
                             protocol.verifyAdapter()
+                            if (!attemptGate.isCurrent(attemptToken)) {
+                                if (engine === protocol) engine = null
+                                protocol.close()
+                                return@execute
+                            }
                             if (session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFIED)) {
                                 session.moveTo(DiagnosticSessionState.SESSION_READY)
                             } else {
+                                if (engine === protocol) engine = null
                                 protocol.close()
-                                session.fail("تعذر تثبيت حالة جلسة التشخيص.")
+                                if (attemptGate.isCurrent(attemptToken)) {
+                                    session.fail("تعذر تثبيت حالة جلسة التشخيص.")
+                                }
                             }
                         } catch (error: Exception) {
-                            engine?.close()
-                            engine = null
-                            session.fail(error.message ?: "فشل التحقق من بروتوكول OBD-II.")
+                            if (engine === protocol) engine = null
+                            try { protocol?.close() } catch (_: Exception) { }
+                            if (attemptGate.isCurrent(attemptToken)) {
+                                session.fail(error.message ?: "فشل التحقق من بروتوكول OBD-II.")
+                            }
                         }
                     }
                 }
 
                 override fun onFailure(message: String) {
-                    session.fail(message)
+                    if (attemptGate.isCurrent(attemptToken)) session.fail(message)
                 }
 
                 override fun onDisconnected() {
-                    engine = null
-                    session.reset()
+                    if (attemptGate.isCurrent(attemptToken)) {
+                        engine = null
+                        session.reset()
+                    }
                 }
             })
             JSONObject().put("accepted", true).put("state", session.state.name).toString()
@@ -196,6 +216,7 @@ class KineticWebBridge(
     }
 
     private fun disconnectInternal() {
+        attemptGate.invalidate()
         try { engine?.close() } catch (_: Exception) { }
         engine = null
         manager?.close()
