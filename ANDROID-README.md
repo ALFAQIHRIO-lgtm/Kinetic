@@ -40,6 +40,8 @@ A Bluetooth transport connection alone must not be described as a validated vehi
 
 The packaged UI uses Supabase phone OTP (`/auth/v1/otp` and `/auth/v1/verify`) through the configured HTTPS API origin. The SMS Hook forwards Supabase-generated OTP values to Resala; the current Resala Sandbox mode accepts test requests but does not deliver real SMS. Do not switch to live delivery until the provider response, Libyana/Almadar delivery and actual fees have been verified. Phone account sessions are separate from the encrypted local garage vault: signing in does not upload vehicle data or replace the local-vault access gate. The WebView continues to block untrusted top-level navigation; no redirect allowlist relaxation is required.
 
+In the app, open **Settings → Phone account** to register or sign in. The account flow is optional and separate from the first-run encrypted-vault password/recovery-key flow; users can continue in local-only mode.
+
 ## Build and automated verification
 
 GitHub Actions runs JVM unit tests, assembles the debug APK and uploads the artifact.
