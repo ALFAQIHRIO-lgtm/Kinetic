@@ -4352,7 +4352,7 @@ window.onNativeBiometricEnrolled = (success, value) => {
   else toast(L('تعذر تفعيل البصمة. لم تتغير كلمة مرورك أو بيانات الخزنة.','Could not enable biometrics. Your password and vault data were not changed.'));
 };
 window.onNativeBiometricUnlocked = async (success, value) => {
-  if (!success) { toast(L('تعذر التحقق بالبصمة. استخدم كلمة المرور.','Biometric verification failed. Use your password.')); return; }
+  if (!success) { toast(L('تعذر التحقق بالبصمة. استخدم كلمة المرور.','Biometric verification failed. Use your password.')); kcVaultGate(); return; }
   try {
     cars=validateBackupPayload(await kcVault.unlock(value,'password'));
     kcVaultSecret=value; kcVaultMethod='password'; kcVaultReady=true; localDataInvalid=false; logged=true;
@@ -4365,7 +4365,7 @@ window.onNativeBiometricDisabled = (success) => {
   if (success) { toast(L('تم تعطيل الدخول بالبصمة.','Biometric unlock disabled.')); kcVaultGate(); }
 };
 window.onNativeBiometricResult = (success, value) => {
-  if (!success && value !== '10') toast(L('تم إلغاء التحقق أو تعذر إكماله. يمكنك استخدام كلمة المرور.','Authentication was cancelled or could not complete. You can use your password.'));
+  if (!success) { if (value !== '10') toast(L('تم إلغاء التحقق أو تعذر إكماله. يمكنك استخدام كلمة المرور.','Authentication was cancelled or could not complete. You can use your password.')); kcVaultGate(); }
 };
 
 // Sprint 12.2 — simplified, explicit vault access flow.
