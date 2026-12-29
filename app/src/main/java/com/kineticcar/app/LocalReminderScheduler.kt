@@ -25,7 +25,8 @@ internal data class LocalReminderSpec(
     val key: String,
     val category: String,
     val triggerAt: Long,
-    val arabic: Boolean
+    val arabic: Boolean,
+    val workId: String? = null
 )
 
 /** Persists only opaque schedule metadata; no vehicle or vault fields are accepted. */
@@ -83,16 +84,16 @@ internal object LocalReminderScheduler {
             val id = if (previous.matches(Regex("lr-[a-f0-9]{32}"))) previous
                 else "lr-" + UUID.randomUUID().toString().replace("-", "")
             activeMap.put(spec.key, id)
-            spec.copy(key = id)
+            spec.copy(workId = id)
         }
-        val newIds = resolved.map { it.key }.toSet()
+        val newIds = resolved.mapNotNull { it.workId }.toSet()
         (oldIds - newIds).forEach { manager.cancelUniqueWork(WORK_PREFIX + it) }
         resolved.forEach { spec ->
-            val id = spec.key
+            val id = spec.workId ?: return@forEach
             val delay = (spec.triggerAt - System.currentTimeMillis()).coerceAtLeast(5_000L)
             val data = Data.Builder()
                 .putString("reminder_id", id)
-                .putString("schedule_key", schedules.first { it.key == activeMap.keys().asSequence().firstOrNull { key -> activeMap.optString(key) == id } }.key)
+                .putString("schedule_key", spec.key)
                 .putString("category", spec.category)
                 .putBoolean("arabic", spec.arabic)
                 .build()
@@ -111,6 +112,17 @@ internal object LocalReminderScheduler {
         return JSONObject().put("ok", true).put("status", "scheduled")
             .put("scheduled", schedules.size).toString()
     }
+
+    fun markDelivered(context: Context, key: String) {
+        if (!key.matches(Regex("lrk-[a-f0-9]{64}"))) return
+        synchronized(this) {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val delivered = prefs.getStringSet(KEY_DELIVERED, emptySet())?.toMutableSet() ?: mutableSetOf()
+            delivered.add(key)
+            prefs.edit().putStringSet(KEY_DELIVERED, delivered).apply()
+        }
+    }
+
 }
 
 /** Shows generic text so Android's notification history never stores vehicle details. */
@@ -118,6 +130,8 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
     override fun doWork(): Result {
         val id = inputData.getString("reminder_id") ?: return Result.failure()
         if (!id.matches(Regex("lr-[a-f0-9]{32}"))) return Result.failure()
+        val scheduleKey = inputData.getString("schedule_key") ?: return Result.failure()
+        if (!scheduleKey.matches(Regex("lrk-[a-f0-9]{64}"))) return Result.failure()
         val category = inputData.getString("category") ?: return Result.failure()
         val arabic = inputData.getBoolean("arabic", true)
         val (title, body) = when (category) {
@@ -161,6 +175,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
             .apply { if (pending != null) setContentIntent(pending) }
             .build()
         manager.notify(notificationId, notification)
+        LocalReminderScheduler.markDelivered(applicationContext, scheduleKey)
         return Result.success()
     }
 
