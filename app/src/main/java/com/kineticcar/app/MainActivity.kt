@@ -1,6 +1,6 @@
 package com.kineticcar.app
 
-import android.app.Activity
+import androidx.fragment.app.FragmentActivity
 import android.graphics.Color
 import android.content.Intent
 import android.net.Uri
@@ -19,7 +19,7 @@ import org.json.JSONObject
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
 
-class MainActivity : Activity() {
+class MainActivity : FragmentActivity() {
     private val session = DiagnosticSessionController()
     private var webView: WebView? = null
     private var nativeBridge: KineticWebBridge? = null
