@@ -4136,7 +4136,7 @@ function renderBackupScreen(from) {
       .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
       .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
       .normalize('NFKC');
-    const secret = /^\\d{6}$/.test(normalizedDigits) ? normalizedDigits : enteredSecret;
+    const secret = /^\d{6}$/.test(normalizedDigits) ? normalizedDigits : enteredSecret;
     let backupObj;
     try {
       if (!rawText.trim()) throw new Error('empty');
