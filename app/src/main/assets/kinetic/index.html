@@ -1898,6 +1898,8 @@ const kcVault = new KCEncryptedLocalVault.EncryptedLocalVault(localStorage, KCEn
 let kcVaultSecret = null;
 let kcVaultMethod = 'password';
 let kcVaultReady = false;
+let kcVaultManageAfterUnlock = false;
+let kcVaultManagementScreenActive = false;
 try {
   // Never read legacy plaintext once an encrypted vault has been initialized.
   if (!kcVault.status().initialized) {
@@ -4125,6 +4127,7 @@ function vaultScreen() {
   action.type = 'button';
   action.style.width = '100%';
   action.onclick = () => {
+    kcVaultManageAfterUnlock = true;
     if (kcVault.unlocked) kcVault.lock();
     kcVaultReady = false;
     kcVaultSecret = null;
@@ -4137,7 +4140,54 @@ function vaultScreen() {
   el('p', L('لن تُحذف بياناتك عند قفل الخزنة. ستبقى مشفّرة على الجهاز، ولن تظهر داخل التطبيق إلا بعد نجاح التحقق.', 'Locking the vault does not delete your data. It remains encrypted on this device and is unavailable in the app until authentication succeeds.'), card, 'note-text');
 }
 
+function vaultManagementScreen() {
+  kcVaultManagementScreenActive = true;
+  app.textContent = '';
+  scrollTo(0, 0);
+  renderTopBar(L('إدارة البصمة', 'Biometric management'), settings);
+  const card = el('section', null, app, 'card settings-compact-card');
+  el('h3', L('الدخول بالبصمة', 'Biometric unlock'), card, 'card-title');
+  let status = {available:false,enabled:false,canAuthenticate:-1,keyAvailable:false,credentialStored:false};
+  if (window.KineticBiometric) { try { status = JSON.parse(window.KineticBiometric.getStatus()); } catch (_) {} }
+  let message;
+  if (status.enabled) message = L('البصمة مفعّلة ومفتاح الحماية موجود على هذا الجهاز.', 'Biometrics are enabled and the protected key is present on this device.');
+  else if (status.credentialStored && !status.keyAvailable) message = L('بيانات البصمة غير مكتملة. أعد تفعيلها بعد التحقق من كلمة المرور.', 'Biometric data is incomplete. Re-enable it after password verification.');
+  else if (status.available) message = L('البصمة غير مفعّلة. يمكنك تفعيلها الآن.', 'Biometric unlock is disabled. You can enable it now.');
+  else if (status.canAuthenticate === 7 || status.canAuthenticate === 9) message = L('مستشعر البصمة مقفل بسبب كثرة المحاولات. استخدم كلمة المرور وحاول لاحقاً.', 'The biometric sensor is locked after too many attempts. Use your password and try again later.');
+  else if (status.canAuthenticate === 11) message = L('لا توجد بصمة مسجلة في الهاتف. سجّل بصمة من إعدادات Android أولاً.', 'No fingerprint is enrolled on this phone. Add one in Android Settings first.');
+  else if (status.canAuthenticate === 12) message = L('هذا الجهاز لا يحتوي على مستشعر بصمة متوافق.', 'This device has no compatible biometric sensor.');
+  else message = L('البصمة غير متاحة حالياً. يمكنك دائماً استخدام كلمة مرور الخزنة.', 'Biometrics are currently unavailable. You can always use the vault password.');
+  el('p', message, card, 'note-text');
+  if (!window.KineticBiometric) {
+    el('p', L('واجهة Android للبصمة غير متاحة في هذه الجلسة.', 'The Android biometric bridge is unavailable in this session.'), card, 'form-error');
+  } else if (status.enabled) {
+    const disable = el('button', L('تعطيل الدخول بالبصمة', 'Disable biometric unlock'), card, 'btn ghost');
+    disable.type = 'button'; disable.style.width = '100%';
+    disable.onclick = () => {
+      disable.disabled = true;
+      window.KineticBiometric.disable();
+    };
+  } else {
+    const enable = el('button', L('تفعيل الدخول بالبصمة', 'Enable biometric unlock'), card, 'btn primary');
+    enable.type = 'button'; enable.style.width = '100%';
+    enable.disabled = !status.available || !kcVaultSecret || !kcVaultReady || !kcVault.unlocked;
+    enable.onclick = () => {
+      if (!kcVaultSecret || !kcVaultReady || !kcVault.unlocked) {
+        toast(L('أعد التحقق من كلمة مرور الخزنة أولاً.', 'Re-authenticate with your vault password first.'));
+        return;
+      }
+      enable.disabled = true;
+      window.KineticBiometric.enroll(kcVaultSecret);
+    };
+  }
+  el('p', L('كلمة مرور الخزنة تظل متاحة دائماً كطريقة بديلة. تغيير البصمة أو حذفها من الهاتف لا يحذف بيانات مركباتك.', 'Your vault password always remains available as a fallback. Changing or removing fingerprints on the phone does not delete vehicle data.'), card, 'note-text');
+  const back = el('button', L('العودة إلى الإعدادات', 'Back to settings'), card, 'btn ghost');
+  back.type = 'button'; back.style.width = '100%'; back.style.marginTop = '10px';
+  back.onclick = () => { kcVaultManagementScreenActive = false; settings(); };
+}
 function settings() {
+  kcVaultManagementScreenActive = false;
+  kcVaultManageAfterUnlock = false;
   app.textContent = '';
   scrollTo(0, 0);
   renderTopBar(L('الإعدادات', 'Settings'), home);
@@ -4173,7 +4223,9 @@ function settings() {
     ? L('الخزنة المشفّرة: مفعّلة على هذا الجهاز.', 'Encrypted vault: active on this device.')
     : L('الخزنة المشفّرة: لم تُنشأ بعد.', 'Encrypted vault: not created yet.'), vaultSettings, 'note-text');
   el('p', !biometricStatus.available
-    ? L('البصمة غير متاحة حالياً على هذا الجهاز أو في هذه البيئة.', 'Biometrics are not currently available on this device or runtime.')
+    ? (biometricStatus.enabled
+      ? L('الدخول بالبصمة محفوظ، لكنه غير متاح حالياً. يمكنك استخدام كلمة المرور.', 'Biometric unlock is configured but temporarily unavailable. You can use your password.')
+      : L('البصمة غير متاحة حالياً على هذا الجهاز أو في هذه البيئة.', 'Biometrics are not currently available on this device or runtime.'))
     : biometricStatus.enabled
       ? L('الدخول بالبصمة: مفعّل. لإدارته، أعد التحقق من هويتك.', 'Biometric unlock: enabled. Re-authenticate to manage it.')
       : L('الدخول بالبصمة: غير مفعّل. يمكنك تفعيله بعد التحقق من كلمة مرور الخزنة.', 'Biometric unlock: disabled. You can enable it after verifying your vault password.'), vaultSettings, 'note-text');
@@ -4181,6 +4233,7 @@ function settings() {
   manageVault.type = 'button';
   manageVault.style.width = '100%';
   manageVault.onclick = () => {
+    kcVaultManageAfterUnlock = true;
     if (kcVault.unlocked) kcVault.lock();
     kcVaultReady = false; kcVaultSecret = null; kcVaultMethod = 'password';
     cars = []; logged = false;
@@ -4446,21 +4499,30 @@ function voice(v, from) {
 
 
 window.onNativeBiometricEnrolled = (success, value) => {
-  if (success) { toast(L('تم تفعيل الدخول بالبصمة بنجاح.','Biometric unlock enabled.')); kcVaultGate(); }
-  else toast(L('تعذر تفعيل البصمة. لم تتغير كلمة مرورك أو بيانات الخزنة.','Could not enable biometrics. Your password and vault data were not changed.'));
+  if (success) toast(L('تم تفعيل الدخول بالبصمة بنجاح.','Biometric unlock enabled.'));
+  else if (value === '10' || value === '13') toast(L('تم إلغاء إعداد البصمة. لم تتغير بيانات الخزنة.','Biometric setup was cancelled. Vault data was not changed.'));
+  else toast(L('تعذر تفعيل البصمة. تحقق من إعدادات بصمة الهاتف وحاول مجدداً.','Could not enable biometrics. Check phone biometric settings and try again.'));
+  if (kcVaultManagementScreenActive) vaultManagementScreen(); else kcVaultGate();
 };
 window.onNativeBiometricUnlocked = async (success, value) => {
-  if (!success) { toast(L('تعذر التحقق بالبصمة. استخدم كلمة المرور.','Biometric verification failed. Use your password.')); kcVaultGate(); return; }
+  if (!success) {
+    const cancelled = value === '10' || value === '13';
+    toast(cancelled ? L('تم إلغاء الدخول بالبصمة. يمكنك استخدام كلمة المرور.','Biometric sign-in was cancelled. You can use your password.') : L('تعذر التحقق بالبصمة. استخدم كلمة المرور لفتح الخزنة.','Biometric verification failed. Use your password to unlock the vault.'));
+    kcVaultGate(); return;
+  }
   try {
     cars=validateBackupPayload(await kcVault.unlock(value,'password'));
     kcVaultSecret=value; kcVaultMethod='password'; kcVaultReady=true; localDataInvalid=false; logged=true;
-    kcVaultGateFinish();
+    if (kcVaultManageAfterUnlock) { kcVaultManageAfterUnlock = false; vaultManagementScreen(); }
+    else kcVaultGateFinish();
   } catch (_) {
     toast(L('تعذر فتح الخزنة. استخدم كلمة المرور.','Could not unlock the vault. Use your password.'));
+    kcVaultGate();
   }
 };
 window.onNativeBiometricDisabled = (success) => {
-  if (success) { toast(L('تم تعطيل الدخول بالبصمة.','Biometric unlock disabled.')); kcVaultGate(); }
+  if (success) toast(L('تم تعطيل الدخول بالبصمة. الخزنة وبياناتك لم تتغير.','Biometric unlock disabled. Your vault and data are unchanged.'));
+  if (kcVaultManagementScreenActive) vaultManagementScreen();
 };
 window.onNativeBiometricResult = (success, value) => {
   if (!success) { if (value !== '10') toast(L('تم إلغاء التحقق أو تعذر إكماله. يمكنك استخدام كلمة المرور.','Authentication was cancelled or could not complete. You can use your password.')); kcVaultGate(); }
@@ -4519,35 +4581,13 @@ function kcVaultGate() {
   const biometricHost = !!window.KineticBiometric;
   let biometricStatus = {available:false,enabled:false};
   if (biometricHost) { try { biometricStatus = JSON.parse(window.KineticBiometric.getStatus()); } catch (_) {} }
-  if (!isCreate && biometricHost && biometricStatus.available) {
-    if (biometricStatus.enabled) {
-      const bioLogin = el('button', L('الدخول بالبصمة','Unlock with biometrics'), card, 'btn ghost');
-      bioLogin.style.width='100%'; bioLogin.style.marginTop='10px';
-      bioLogin.onclick = () => { bioLogin.disabled=true; window.KineticBiometric.authenticate(); };
-      const bioOff = el('button', L('تعطيل الدخول بالبصمة','Disable biometric unlock'), card, 'btn ghost');
-      bioOff.style.width='100%'; bioOff.style.marginTop='8px';
-      bioOff.onclick = () => window.KineticBiometric.disable();
-    } else {
-      const bioEnable = el('button', L('تفعيل الدخول بالبصمة','Enable biometric unlock'), card, 'btn ghost');
-      bioEnable.style.width='100%'; bioEnable.style.marginTop='10px';
-      bioEnable.onclick = async () => {
-        const secret = secretInput.value.trim();
-        if (!secret || accessMode !== 'password') {
-          err.textContent=L('أدخل كلمة مرور الخزنة أولاً لتفعيل البصمة.','Enter the vault password first to enable biometrics.');
-          err.hidden=false; secretInput.focus(); return;
-        }
-        bioEnable.disabled=true; err.hidden=true;
-        try {
-          validateBackupPayload(await kcVault.unlock(secret, 'password'));
-          window.KineticBiometric.enroll(secret);
-        } catch (_) {
-          err.textContent=L('كلمة المرور غير صحيحة. لم يتم تفعيل البصمة.','Incorrect password. Biometrics were not enabled.');
-          err.hidden=false; bioEnable.disabled=false;
-        }
-      };
-    }
+  if (!isCreate && biometricHost && biometricStatus.enabled) {
+    const bioLogin = el('button', L('الدخول بالبصمة','Unlock with biometrics'), card, 'btn ghost');
+    bioLogin.style.width='100%'; bioLogin.style.marginTop='10px';
+    bioLogin.disabled = !biometricStatus.available;
+    bioLogin.onclick = () => { bioLogin.disabled=true; window.KineticBiometric.authenticate(); };
+    if (!biometricStatus.available) el('p', L('البصمة غير متاحة مؤقتاً. استخدم كلمة المرور للمتابعة.','Biometrics are temporarily unavailable. Use your password to continue.'), card, 'note-text');
   }
-
 
   function setMode(mode){
     accessMode=mode;
@@ -4584,6 +4624,7 @@ function kcVaultGate() {
         if (window.KineticBiometric) window.KineticBiometric.disable();
         cars = validateBackupPayload(recovered);
         kcVaultMethod = 'password'; kcVaultSecret = newPassword;
+        kcVaultManageAfterUnlock = false;
         kcVaultReady = true; localDataInvalid = false; logged = true;
         toast(L('تم استرداد الخزنة وتعيين رقم سري جديد. أعد تفعيل البصمة من الإعدادات.','Vault recovered and a new password was set. Re-enable biometrics in Settings.'));
         kcVaultGateFinish();
@@ -4591,7 +4632,8 @@ function kcVaultGate() {
         kcVaultMethod=accessMode;
         cars=validateBackupPayload(await kcVault.unlock(secret,kcVaultMethod));
         kcVaultSecret=secret; kcVaultReady=true; localDataInvalid=false; logged=true;
-        kcVaultGateFinish();
+        if (kcVaultManageAfterUnlock) { kcVaultManageAfterUnlock = false; vaultManagementScreen(); }
+        else kcVaultGateFinish();
       } else {
         let payload=buildDataPayload([],Date.now());
         const legacyRaw=localStorage.getItem(KEY);
