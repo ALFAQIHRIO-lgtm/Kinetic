@@ -1671,7 +1671,10 @@ const KCSupabase = (() => {
         method: 'POST',
         body: { email: String(email).trim(), password: String(password), options: { emailRedirectTo: cfg.siteUrl } }
       });
-      if (data?.access_token && data?.refresh_token) writeSession(data);
+      if (data?.access_token && data?.refresh_token) {
+        writeSession(data);
+        try { await registerFcmToken(); } catch (e) { console.warn('FCM token registration deferred', e); }
+      }
       return data;
     },
     signIn: async (email, password) => {
@@ -1730,6 +1733,7 @@ const KCSupabase = (() => {
     clearLocalSession: clearSession
   });
 })();
+window.KCSupabase = KCSupabase;
 
 
 const APP_VERSION = '5.7.1 beta — Android OBD2 Sprint 2';
