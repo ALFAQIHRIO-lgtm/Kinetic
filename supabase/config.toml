@@ -1,0 +1,7 @@
+project_id = "mqueluipemntapgerbpg"
+
+[functions.kinetic-fcm-register]
+verify_jwt = true
+
+[functions.kinetic-fcm-send]
+verify_jwt = false
