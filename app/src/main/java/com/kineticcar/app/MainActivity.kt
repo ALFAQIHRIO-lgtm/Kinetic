@@ -36,6 +36,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ensureNotificationChannel()
         if (Build.VERSION.SDK_INT >= 33) {
             systemBackCallback = OnBackInvokedCallback { dispatchSystemBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -44,6 +45,20 @@ class MainActivity : FragmentActivity() {
             )
         }
         openKineticUi()
+    }
+
+    private fun ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            val channel = android.app.NotificationChannel(
+                KineticWebBridge.NOTIFICATION_CHANNEL_ID,
+                "Kinetic Car",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "تنبيهات الصيانة والحساب من Kinetic Car"
+            }
+            manager.createNotificationChannel(channel)
+        }
     }
 
     private fun openKineticUi() {
