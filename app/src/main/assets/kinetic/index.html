@@ -1390,7 +1390,17 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
       return next;
     } finally { rawDek.fill(0); }
   }
-  root.KCEncryption = {VERSION, ITERATIONS, MAX_PAYLOAD_BYTES, MAX_ATTACHMENT_BYTES, createEnvelope, openEnvelope, updateEnvelopePayload, encryptAttachment, decryptAttachment, changePassword, rotateRecoveryKey, validateEnvelope};
+  async function resetPasswordWithRecovery(envelope, recoveryKey, newPassword) {
+    validateEnvelope(envelope);
+    if (typeof newPassword !== 'string' || !/^\d{6}$/.test(newPassword)) throw new Error('New vault password must contain exactly 6 digits.');
+    const rawDek = await unwrapDek(recoveryKey, 'recovery', envelope.recoveryWrap);
+    try {
+      const next = structuredClone(envelope);
+      next.passwordWrap = await wrapDek(newPassword, 'password', rawDek);
+      return next;
+    } finally { rawDek.fill(0); }
+  }
+  root.KCEncryption = {VERSION, ITERATIONS, MAX_PAYLOAD_BYTES, MAX_ATTACHMENT_BYTES, createEnvelope, openEnvelope, updateEnvelopePayload, encryptAttachment, decryptAttachment, changePassword, resetPasswordWithRecovery, rotateRecoveryKey, validateEnvelope};
   if (typeof module !== 'undefined' && module.exports) module.exports = root.KCEncryption;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -1506,6 +1516,31 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
       if (!payload || !Array.isArray(payload.vehicles)) throw new Error('Decrypted garage payload is invalid.');
       this.envelope = envelope;
       this.lastPayload = payload;
+      this.unlocked = true;
+      this.revision++;
+      return structuredClone(payload);
+    }
+    async resetPasswordWithRecovery(recoveryKey, newPassword) {
+      const envelope = this._readEnvelope();
+      if (!envelope) throw new Error('Encrypted vault is not initialized.');
+      const epoch = this.lockEpoch;
+      const next = await this.crypto.resetPasswordWithRecovery(envelope, recoveryKey, newPassword);
+      const payload = await this.crypto.openEnvelope(next, newPassword, 'password');
+      const recoveryCheck = await this.crypto.openEnvelope(next, recoveryKey, 'recovery');
+      if (!payload || !Array.isArray(payload.vehicles) || !recoveryCheck || !Array.isArray(recoveryCheck.vehicles) ||
+          JSON.stringify(payload) !== JSON.stringify(recoveryCheck)) {
+        throw new Error('Password reset verification failed; the existing vault was preserved.');
+      }
+      if (epoch !== this.lockEpoch) throw new Error('Vault session changed during password reset; no data was committed.');
+      const raw = JSON.stringify(next);
+      const previousRaw = this.storage.getItem(ENVELOPE_KEY);
+      this.storage.setItem(ENVELOPE_KEY, raw);
+      if (this.storage.getItem(ENVELOPE_KEY) !== raw) {
+        if (previousRaw === null) this.storage.removeItem(ENVELOPE_KEY); else this.storage.setItem(ENVELOPE_KEY, previousRaw);
+        throw new Error('Password reset write verification failed; the previous vault was restored.');
+      }
+      this.envelope = next;
+      this.lastPayload = structuredClone(payload);
       this.unlocked = true;
       this.revision++;
       return structuredClone(payload);
@@ -4464,6 +4499,22 @@ function kcVaultGate() {
   const help = el('p', L(isCreate?'استخدم كلمة مرور تحفظها جيداً. لا يمكن استرجاعها من طرفنا.':'أدخل كلمة المرور التي أنشأت بها الخزنة.', isCreate?'Choose a password you can remember. It cannot be recovered for you.':'Enter the password used when creating the vault.'), card, 'note-text');
   const err = el('div', null, card, 'form-error'); err.hidden=true;
   const btn = el('button', isCreate ? L('إنشاء الخزنة والمتابعة', 'Create vault & continue') : L('فتح الخزنة', 'Unlock vault'), card, 'btn primary'); btn.style.width='100%'; btn.style.marginTop='14px';
+  let recoveryResetMode = false;
+  const resetWrap = el('div', null, card); resetWrap.hidden = true;
+  el('label', L('الرقم السري الجديد (6 أرقام)', 'New password (6 digits)'), resetWrap, 'field-label');
+  const resetInput = el('input', null, resetWrap, 'field-input'); resetInput.type='password'; resetInput.inputMode='numeric'; resetInput.maxLength=6; resetInput.pattern='[0-9]{6}'; resetInput.autocomplete='new-password'; resetInput.placeholder=L('أدخل رقماً سرياً جديداً من 6 أرقام','Enter a new 6-digit password'); resetInput.style.marginTop='6px';
+  const resetConfirmLabel = el('label', L('تأكيد الرقم السري الجديد', 'Confirm new password'), resetWrap, 'field-label'); resetConfirmLabel.style.marginTop='10px';
+  const resetConfirm = el('input', null, resetWrap, 'field-input'); resetConfirm.type='password'; resetConfirm.inputMode='numeric'; resetConfirm.maxLength=6; resetConfirm.pattern='[0-9]{6}'; resetConfirm.autocomplete='new-password'; resetConfirm.placeholder=L('أعد إدخال الرقم السري الجديد','Re-enter the new password'); resetConfirm.style.marginTop='6px';
+  const forgotPassword = el('button', L('نسيت الرقم السري؟ استعده بمفتاح الاسترداد','Forgot password? Use your recovery key'), card, 'btn ghost');
+  forgotPassword.type='button'; forgotPassword.style.width='100%'; forgotPassword.style.marginTop='10px'; forgotPassword.hidden=isCreate;
+  forgotPassword.onclick = () => {
+    setMode('recovery');
+    recoveryResetMode = true;
+    resetWrap.hidden = false;
+    help.textContent = L('أدخل مفتاح الاسترداد الذي حفظته عند إنشاء الخزنة. بعد التحقق منه ستتمكن من تعيين رقم سري جديد.','Enter the recovery key saved when you created the vault. After it is verified, you can set a new password.');
+    btn.textContent = L('استعادة الخزنة وتعيين رقم جديد','Recover vault & set new password');
+    resetInput.value=''; resetConfirm.value=''; resetInput.focus();
+  };
 
   const biometricHost = !!window.KineticBiometric;
   let biometricStatus = {available:false,enabled:false};
@@ -4487,7 +4538,7 @@ function kcVaultGate() {
         }
         bioEnable.disabled=true; err.hidden=true;
         try {
-          validateBackupPayload(await KCEncryption.openEnvelope(kcVault.envelope, secret, 'password'));
+          validateBackupPayload(await kcVault.unlock(secret, 'password'));
           window.KineticBiometric.enroll(secret);
         } catch (_) {
           err.textContent=L('كلمة المرور غير صحيحة. لم يتم تفعيل البصمة.','Incorrect password. Biometrics were not enabled.');
@@ -4500,6 +4551,8 @@ function kcVaultGate() {
 
   function setMode(mode){
     accessMode=mode;
+    recoveryResetMode = false;
+    resetWrap.hidden = true;
     const recovery=mode==='recovery';
     passwordModeBtn.className=recovery?'btn ghost':'btn primary';
     recoveryModeBtn.className=recovery?'btn primary':'btn ghost';
@@ -4519,9 +4572,22 @@ function kcVaultGate() {
     if (!secret) { err.textContent=L('أدخل بيانات الدخول أولاً.','Enter your access key first.'); err.hidden=false; return; }
     if (isCreate && !/^\d{6}$/.test(secret)) { err.textContent=L('كلمة المرور يجب أن تتكون من 6 أرقام بالضبط.','Password must contain exactly 6 digits.'); err.hidden=false; return; }
     if (isCreate && secret!==confirmInput.value) { err.textContent=L('كلمتا المرور غير متطابقتين.','The passwords do not match.'); err.hidden=false; confirmInput.focus(); return; }
+    if (recoveryResetMode) {
+      if (!/^\d{6}$/.test(resetInput.value)) { err.textContent=L('الرقم السري الجديد يجب أن يتكون من 6 أرقام.','The new password must contain exactly 6 digits.'); err.hidden=false; resetInput.focus(); return; }
+      if (resetInput.value !== resetConfirm.value) { err.textContent=L('الرقمان السريان غير متطابقين.','The new passwords do not match.'); err.hidden=false; resetConfirm.focus(); return; }
+    }
     btn.disabled=true; err.hidden=true;
     try {
-      if (status.initialized) {
+      if (status.initialized && recoveryResetMode) {
+        const newPassword = resetInput.value;
+        const recovered = await kcVault.resetPasswordWithRecovery(secret, newPassword);
+        if (window.KineticBiometric) window.KineticBiometric.disable();
+        cars = validateBackupPayload(recovered);
+        kcVaultMethod = 'password'; kcVaultSecret = newPassword;
+        kcVaultReady = true; localDataInvalid = false; logged = true;
+        toast(L('تم استرداد الخزنة وتعيين رقم سري جديد. أعد تفعيل البصمة من الإعدادات.','Vault recovered and a new password was set. Re-enable biometrics in Settings.'));
+        kcVaultGateFinish();
+      } else if (status.initialized) {
         kcVaultMethod=accessMode;
         cars=validateBackupPayload(await kcVault.unlock(secret,kcVaultMethod));
         kcVaultSecret=secret; kcVaultReady=true; localDataInvalid=false; logged=true;
