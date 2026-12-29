@@ -3,6 +3,7 @@ package com.kineticcar.app
 import androidx.fragment.app.FragmentActivity
 import android.graphics.Color
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
