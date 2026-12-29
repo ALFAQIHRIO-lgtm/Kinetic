@@ -113,6 +113,41 @@ Deno.serve(async (req: Request) => {
 
     const { createClient } = await import("npm:@supabase/supabase-js@2.89.0");
     const admin = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const notificationType = typeof input.data?.type === "string"
+      ? input.data.type.trim().toLowerCase()
+      : typeof input.data?.category === "string" ? input.data.category.trim().toLowerCase() : "general";
+    const categoryPreference: Record<string, string> = {
+      maintenance: "maintenance_enabled",
+      maintenance_reminder: "maintenance_enabled",
+      service_due: "maintenance_enabled",
+      oil: "oil_enabled",
+      oil_change: "oil_enabled",
+      oil_reminder: "oil_enabled",
+      document: "documents_enabled",
+      documents: "documents_enabled",
+      document_expiry: "documents_enabled",
+      account: "account_enabled",
+      general: "account_enabled",
+    };
+    // Diagnostic test pushes deliberately bypass user preferences so the delivery
+    // channel can still be tested when ordinary notifications are disabled.
+    if (notificationType !== "fcm_test") {
+      const { data: preferences, error: preferencesError } = await admin
+        .from("user_push_preferences")
+        .select("push_enabled,maintenance_enabled,oil_enabled,documents_enabled,account_enabled")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (preferencesError) throw preferencesError;
+      const preferenceKey = categoryPreference[notificationType] ?? "account_enabled";
+      if (preferences && (preferences.push_enabled === false || preferences[preferenceKey] === false)) {
+        return json({
+          sent: 0,
+          failed: 0,
+          reason: preferences.push_enabled === false ? "notifications_disabled" : "category_disabled",
+        });
+      }
+    }
+
     const { data: rows, error } = await admin.from("user_fcm_tokens")
       .select("token").eq("user_id", userId).limit(100);
     if (error) throw error;
