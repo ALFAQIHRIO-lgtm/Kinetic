@@ -13,5 +13,7 @@ class DiagnosticAttemptGate {
 
     fun invalidate(): Long = generation.incrementAndGet()
 
+    fun currentToken(): Long = generation.get()
+
     fun isCurrent(token: Long): Boolean = generation.get() == token
 }
