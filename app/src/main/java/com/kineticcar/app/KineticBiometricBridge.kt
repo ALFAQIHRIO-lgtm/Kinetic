@@ -48,6 +48,10 @@ class KineticBiometricBridge(
 
     @JavascriptInterface
     fun enroll(secret: String) {
+        activity.runOnUiThread { enrollOnMain(secret) }
+    }
+
+    private fun enrollOnMain(secret: String) {
         if (secret.isBlank() || secret.length > 256) {
             callback("onNativeBiometricEnrolled", false, "invalid-secret")
             return
@@ -79,6 +83,10 @@ class KineticBiometricBridge(
 
     @JavascriptInterface
     fun authenticate() {
+        activity.runOnUiThread { authenticateOnMain() }
+    }
+
+    private fun authenticateOnMain() {
         if (!prefs.contains("iv") || !prefs.contains("ciphertext")) {
             callback("onNativeBiometricUnlocked", false, "not-enrolled")
             return
