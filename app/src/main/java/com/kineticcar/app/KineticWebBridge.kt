@@ -139,55 +139,86 @@ class KineticWebBridge(
                 override fun onConnecting() = Unit
 
                 override fun onConnected() {
-                    if (!attemptGate.isCurrent(attemptToken)) return
-                    if (!session.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTED)) {
-                        disconnectInternal()
+                    val shouldVerify = synchronized(commandExecutionLock) {
+                        if (!attemptGate.isCurrent(attemptToken)) {
+                            false
+                        } else if (!session.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTED)) {
+                            false
+                        } else {
+                            session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED)
+                        }
+                    }
+                    if (!shouldVerify) {
+                        if (attemptGate.isCurrent(attemptToken)) disconnectInternal()
                         return
                     }
-                    session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED)
                     protocolWorker.execute {
                         var protocol: Elm327ProtocolEngine? = null
                         try {
                             val currentProtocol = Elm327ProtocolEngine(DiagnosticTransportElmChannel(transport))
                             protocol = currentProtocol
-                            if (!attemptGate.isCurrent(attemptToken)) {
+                            val installed = synchronized(commandExecutionLock) {
+                                if (attemptGate.isCurrent(attemptToken) &&
+                                    session.state == DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED &&
+                                    activeTransport === transport
+                                ) {
+                                    engine = currentProtocol
+                                    true
+                                } else false
+                            }
+                            if (!installed) {
                                 currentProtocol.close()
                                 return@execute
                             }
-                            engine = currentProtocol
+
                             currentProtocol.verifyAdapter()
-                            if (!attemptGate.isCurrent(attemptToken)) {
-                                if (engine === currentProtocol) engine = null
-                                currentProtocol.close()
-                                return@execute
+
+                            val becameReady = synchronized(commandExecutionLock) {
+                                if (attemptGate.isCurrent(attemptToken) &&
+                                    engine === currentProtocol &&
+                                    session.state == DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED
+                                ) {
+                                    session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFIED) &&
+                                        session.moveTo(DiagnosticSessionState.SESSION_READY)
+                                } else false
                             }
-                            if (session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFIED)) {
-                                session.moveTo(DiagnosticSessionState.SESSION_READY)
-                            } else {
-                                if (engine === currentProtocol) engine = null
-                                currentProtocol.close()
-                                if (attemptGate.isCurrent(attemptToken)) {
-                                    session.fail("تعذر تثبيت حالة جلسة التشخيص.")
+                            if (!becameReady) {
+                                synchronized(commandExecutionLock) {
+                                    if (engine === currentProtocol && attemptGate.isCurrent(attemptToken)) {
+                                        engine = null
+                                    }
                                 }
+                                currentProtocol.close()
                             }
                         } catch (error: Exception) {
-                            if (engine === protocol) engine = null
-                            try { protocol?.close() } catch (_: Exception) { }
-                            if (attemptGate.isCurrent(attemptToken)) {
-                                session.fail(error.message ?: "فشل التحقق من بروتوكول OBD-II.")
+                            synchronized(commandExecutionLock) {
+                                if (engine === protocol && attemptGate.isCurrent(attemptToken)) {
+                                    engine = null
+                                }
+                                if (attemptGate.isCurrent(attemptToken) &&
+                                    session.state == DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED
+                                ) {
+                                    session.fail(error.message ?: "فشل التحقق من بروتوكول OBD-II.")
+                                }
                             }
+                            try { protocol?.close() } catch (_: Exception) { }
                         }
                     }
                 }
 
                 override fun onFailure(message: String) {
-                    if (attemptGate.isCurrent(attemptToken)) session.fail(message)
+                    synchronized(commandExecutionLock) {
+                        if (attemptGate.isCurrent(attemptToken)) session.fail(message)
+                    }
                 }
 
                 override fun onDisconnected() {
-                    if (attemptGate.isCurrent(attemptToken)) {
-                        engine = null
-                        session.reset()
+                    synchronized(commandExecutionLock) {
+                        if (attemptGate.isCurrent(attemptToken)) {
+                            try { engine?.close() } catch (_: Exception) { }
+                            engine = null
+                            session.reset()
+                        }
                     }
                 }
             })
