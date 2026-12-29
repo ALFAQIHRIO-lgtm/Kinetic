@@ -8,6 +8,10 @@ const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 const lastTestByUser = new Map<string, number>();
 const COOLDOWN_MS = 60_000;
+async function secretFingerprint(value: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
 
 Deno.serve(async (req: Request) => {
   // A 204 response must not contain a body; null avoids a Deno runtime exception.
@@ -48,7 +52,7 @@ Deno.serve(async (req: Request) => {
     // Fixed test content; the client cannot choose a recipient or message.
     const dispatchResponse = await fetch(supabaseUrl + "/functions/v1/kinetic-fcm-send", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-fcm-dispatch-secret": dispatchSecret },
+      headers: { "Content-Type": "application/json", "x-fcm-dispatch-secret": await secretFingerprint(dispatchSecret) },
       body: JSON.stringify({
         user_id: userId,
         title: "Kinetic Car",
