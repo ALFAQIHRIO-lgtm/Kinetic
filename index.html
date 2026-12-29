@@ -2324,6 +2324,11 @@ function renderTopBar(titleText, back, { isHome = false } = {}) {
       setDir();
       home();
     };
+    const settingsBtn = el('button', '⚙️', actions, 'icon-btn');
+    settingsBtn.type = 'button';
+    settingsBtn.title = L('الإعدادات', 'Settings');
+    settingsBtn.setAttribute('aria-label', L('الإعدادات', 'Settings'));
+    settingsBtn.onclick = settings;
     const bellBtn = el('button', '🔔', actions, 'icon-btn');
     bellBtn.title = L('الإشعارات', 'Notifications');
     bellBtn.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
@@ -4121,6 +4126,32 @@ function settings() {
       settings();
     }
   });
+  // Vault access and biometric controls are managed from Settings after the first unlock.
+  const vaultSettings = el('div', null, app, 'card settings-compact-card vault-settings-card');
+  el('h3', L('الخزنة والبصمة', 'Vault & biometrics'), vaultSettings, 'card-title');
+  const vaultStatus = kcVault.status();
+  const biometricStatus = (() => {
+    if (!window.KineticBiometric) return { available: false, enabled: false };
+    try { return JSON.parse(window.KineticBiometric.getStatus()); } catch (_) { return { available: false, enabled: false }; }
+  })();
+  el('p', vaultStatus.initialized
+    ? L('الخزنة المشفّرة: مفعّلة على هذا الجهاز.', 'Encrypted vault: active on this device.')
+    : L('الخزنة المشفّرة: لم تُنشأ بعد.', 'Encrypted vault: not created yet.'), vaultSettings, 'note-text');
+  el('p', !biometricStatus.available
+    ? L('البصمة غير متاحة حالياً على هذا الجهاز أو في هذه البيئة.', 'Biometrics are not currently available on this device or runtime.')
+    : biometricStatus.enabled
+      ? L('الدخول بالبصمة: مفعّل. لإدارته، أعد التحقق من هويتك.', 'Biometric unlock: enabled. Re-authenticate to manage it.')
+      : L('الدخول بالبصمة: غير مفعّل. يمكنك تفعيله بعد التحقق من كلمة مرور الخزنة.', 'Biometric unlock: disabled. You can enable it after verifying your vault password.'), vaultSettings, 'note-text');
+  const manageVault = el('button', L('إدارة الخزنة والبصمة', 'Manage vault & biometrics'), vaultSettings, 'btn primary');
+  manageVault.type = 'button';
+  manageVault.style.width = '100%';
+  manageVault.onclick = () => {
+    if (kcVault.unlocked) kcVault.lock();
+    kcVaultReady = false; kcVaultSecret = null; kcVaultMethod = 'password';
+    cars = []; logged = false;
+    kcVaultGate();
+  };
+
   // Phone account is separate from the encrypted local vault; no garage data is uploaded.
   const accountCard = el('div', null, app, 'card settings-compact-card account-settings-card');
   el('h3', L('حساب الهاتف', 'Phone account'), accountCard, 'card-title');
