@@ -21,7 +21,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 internal data class LocalReminderSpec(
-    val id: String,
+    val key: String,
     val category: String,
     val triggerAt: Long,
     val arabic: Boolean
@@ -31,6 +31,7 @@ internal data class LocalReminderSpec(
 internal object LocalReminderScheduler {
     private const val PREFS = "kinetic_local_reminder_schedule"
     private const val KEY_IDS = "scheduled_ids"
+    private const val KEY_MAP = "schedule_key_map"
     private const val WORK_PREFIX = "kinetic-local-reminder-"
     private val categories = setOf("maintenance", "oil", "documents")
 
@@ -41,14 +42,14 @@ internal object LocalReminderScheduler {
         val unique = LinkedHashMap<String, LocalReminderSpec>()
         for (index in 0 until array.length()) {
             val item = array.optJSONObject(index) ?: throw IllegalArgumentException("invalid_schedule")
-            val id = item.optString("id")
+            val key = item.optString("key")
             val category = item.optString("category")
             val triggerAt = item.optLong("at", 0L)
-            require(id.matches(Regex("lr-[a-f0-9]{32}"))) { "invalid_id" }
+            require(id.matches(Regex("lrk-[a-f0-9]{64}"))) { "invalid_key" }
             require(category in categories) { "invalid_category" }
             require(triggerAt >= now - TimeUnit.DAYS.toMillis(1) &&
                 triggerAt <= now + TimeUnit.DAYS.toMillis(365 * 5L)) { "invalid_trigger" }
-            unique[id] = LocalReminderSpec(id, category, triggerAt, item.optBoolean("arabic", true))
+            unique[key] = LocalReminderSpec(key, category, triggerAt, item.optBoolean("arabic", true))
         }
         return unique.values.toList()
     }
@@ -59,6 +60,7 @@ internal object LocalReminderScheduler {
         val schedules = parseSchedules(payload)
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val oldIds = prefs.getStringSet(KEY_IDS, emptySet())?.toSet() ?: emptySet()
+        val oldMap = try { JSONObject(prefs.getString(KEY_MAP, "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
         val manager = WorkManager.getInstance(app)
 
         val permissionGranted = Build.VERSION.SDK_INT < 33 ||
@@ -69,12 +71,21 @@ internal object LocalReminderScheduler {
             return JSONObject().put("ok", false).put("status", "permission_required").put("scheduled", 0).toString()
         }
 
-        val newIds = schedules.map { it.id }.toSet()
+        val activeMap = JSONObject()
+        val resolved = schedules.map { spec ->
+            val previous = oldMap.optString(spec.key)
+            val id = if (previous.matches(Regex("lr-[a-f0-9]{32}"))) previous
+                else "lr-" + UUID.randomUUID().toString().replace("-", "")
+            activeMap.put(spec.key, id)
+            spec.copy(key = id)
+        }
+        val newIds = resolved.map { it.key }.toSet()
         (oldIds - newIds).forEach { manager.cancelUniqueWork(WORK_PREFIX + it) }
-        schedules.forEach { spec ->
+        resolved.forEach { spec ->
+            val id = spec.key
             val delay = (spec.triggerAt - System.currentTimeMillis()).coerceAtLeast(5_000L)
             val data = Data.Builder()
-                .putString("reminder_id", spec.id)
+                .putString("reminder_id", id)
                 .putString("category", spec.category)
                 .putBoolean("arabic", spec.arabic)
                 .build()
@@ -83,9 +94,9 @@ internal object LocalReminderScheduler {
                 .setInputData(data)
                 .addTag("kinetic-local-reminders")
                 .build()
-            manager.enqueueUniqueWork(WORK_PREFIX + spec.id, ExistingWorkPolicy.KEEP, request)
+            manager.enqueueUniqueWork(WORK_PREFIX + id, ExistingWorkPolicy.KEEP, request)
         }
-        prefs.edit().putStringSet(KEY_IDS, newIds).apply()
+        prefs.edit().putStringSet(KEY_IDS, newIds).putString(KEY_MAP, activeMap.toString()).apply()
         return JSONObject().put("ok", true).put("status", "scheduled")
             .put("scheduled", schedules.size).toString()
     }
