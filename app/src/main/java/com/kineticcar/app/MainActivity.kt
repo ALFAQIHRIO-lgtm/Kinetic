@@ -53,6 +53,12 @@ class MainActivity : Activity() {
         FirebaseMessaging.getInstance().token
             .addOnSuccessListener { token ->
                 KineticFirebaseMessagingService.persistToken(this, token)
+                webView?.post {
+                    webView?.evaluateJavascript(
+                        "window.KCSupabase?.registerFcmToken?.()",
+                        null
+                    )
+                }
             }
             .addOnFailureListener { error ->
                 // FCM token retrieval can be retried by Firebase; never block app startup.
