@@ -18,11 +18,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_FCM_TOKEN, token)
-            .putLong(KEY_TOKEN_UPDATED_AT, System.currentTimeMillis())
-            .apply()
+        persistToken(this, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
@@ -79,5 +75,14 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         private const val PREFERENCES_NAME = "kinetic_fcm"
         private const val KEY_FCM_TOKEN = "fcm_token"
         private const val KEY_TOKEN_UPDATED_AT = "fcm_token_updated_at"
+
+        fun persistToken(context: Context, token: String) {
+            if (token.isBlank()) return
+            context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_FCM_TOKEN, token)
+                .putLong(KEY_TOKEN_UPDATED_AT, System.currentTimeMillis())
+                .apply()
+        }
     }
 }
