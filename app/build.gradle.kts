@@ -6,7 +6,7 @@ android {
     namespace = "com.kineticcar.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.kineticcar.app"
+        applicationId = "com.kineticcar.app.preview574"
         minSdk = 26
         targetSdk = 35
         versionCode = 4
