@@ -122,6 +122,16 @@ class MainActivity : Activity() {
                 request: WebResourceRequest
             ): Boolean = !KineticWebViewPolicy.isAllowedNavigation(request.url.toString())
 
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                if (url.startsWith(trustedPrefix)) {
+                    view.evaluateJavascript(
+                        "window.KCSupabase?.registerFcmToken?.()",
+                        null
+                    )
+                }
+            }
+
             override fun onReceivedError(
                 view: WebView,
                 request: WebResourceRequest,
