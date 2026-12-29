@@ -1,5 +1,5 @@
-const corsHeaders = { "Content-Type": "application/json" };
 import { classifyPushNotification, PUSH_CATEGORY_PREFERENCE } from "./notification_types.ts";
+const corsHeaders = { "Content-Type": "application/json" };
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
