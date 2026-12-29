@@ -42,6 +42,62 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
+    fun getNotificationPermissionStatus(): String {
+        val granted = Build.VERSION.SDK_INT < 33 ||
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        return JSONObject().put("supported", true).put("granted", granted).toString()
+    }
+
+    @JavascriptInterface
+    fun requestNotificationPermission(): String {
+        if (Build.VERSION.SDK_INT < 33) return "granted"
+        if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return "granted"
+        activity.runOnUiThread {
+            activity.requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_NOTIFICATION_PERMISSION
+            )
+        }
+        return "requested"
+    }
+
+    @JavascriptInterface
+    fun showNotification(title: String, body: String, notificationId: String): String {
+        if (title.isBlank() || body.isBlank() || title.length > 100 || body.length > 500) return "rejected"
+        if (Build.VERSION.SDK_INT >= 33 &&
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return "permission_required"
+        }
+        return try {
+            val manager = activity.getSystemService(android.app.NotificationManager::class.java)
+            val launchIntent = activity.packageManager.getLaunchIntentForPackage(activity.packageName)
+            val pendingIntent = launchIntent?.let {
+                android.app.PendingIntent.getActivity(
+                    activity,
+                    notificationId.hashCode(),
+                    it,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                        if (Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_IMMUTABLE else 0
+                )
+            }
+            val notification = android.app.Notification.Builder(activity, NOTIFICATION_CHANNEL_ID)
+                .setSmallIcon(com.kineticcar.app.R.mipmap.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(android.app.Notification.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .apply { if (pendingIntent != null) setContentIntent(pendingIntent) }
+                .build()
+            manager.notify(notificationId.hashCode(), notification)
+            "shown"
+        } catch (_: SecurityException) {
+            "permission_required"
+        } catch (_: Exception) {
+            "failed"
+        }
+    }
+
+    @JavascriptInterface
     fun getBridgeVersion(): String = BRIDGE_VERSION
 
     @JavascriptInterface
@@ -218,6 +274,8 @@ class KineticWebBridge(
         const val BRIDGE_NAME = "KineticNative"
         const val BRIDGE_VERSION = "3"
         const val REQUEST_BLUETOOTH_PERMISSIONS = 7301
+        const val REQUEST_NOTIFICATION_PERMISSION = 7405
+        const val NOTIFICATION_CHANNEL_ID = "kinetic_general_notifications"
         private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     }
 }

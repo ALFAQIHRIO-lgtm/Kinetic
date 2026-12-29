@@ -2266,6 +2266,94 @@ function fuelEconomy(v) {
   return d > 0 && q > 0 ? `${fmt((q / d) * 100)} ${L('لتر/100كم', 'L/100km')}` : '-';
 }
 
+
+// Persistent notification center. Vehicle data remains local to this device.
+const KC_NOTIFICATION_KEY = KEY + '-notification-center-v1';
+function readNotificationHistory() {
+  try {
+    const value = JSON.parse(localStorage.getItem(KC_NOTIFICATION_KEY) || '[]');
+    return Array.isArray(value) ? value.filter(x => x && typeof x.id === 'string') : [];
+  } catch (_) { return []; }
+}
+function writeNotificationHistory(items) {
+  try { localStorage.setItem(KC_NOTIFICATION_KEY, JSON.stringify(items.slice(-200))); return true; }
+  catch (_) { return false; }
+}
+function notificationFingerprint(alert) {
+  return [alert.group || 'general', alert.carId || '', alert.text || ''].join('|');
+}
+function syncNotificationCenter() {
+  const items = readNotificationHistory();
+  const active = new Map(items.filter(x => x.active).map(x => [x.fingerprint, x]));
+  items.forEach(x => { x.active = false; });
+  const created = [];
+  getAlerts().forEach((alert, index) => {
+    const fingerprint = notificationFingerprint(alert);
+    const existing = active.get(fingerprint);
+    if (existing) {
+      existing.active = true;
+      return;
+    }
+    const item = {
+      id: 'kc-' + Date.now().toString(36) + '-' + index + '-' + Math.random().toString(36).slice(2, 7),
+      fingerprint,
+      category: alert.group || 'general',
+      carId: alert.carId || '',
+      title: alert.group === 'oil' ? L('تنبيه تغيير الزيت', 'Oil change reminder')
+        : alert.group === 'docs' ? L('تنبيه وثائق المركبة', 'Vehicle document reminder')
+        : alert.group === 'maint' ? L('تذكير الصيانة', 'Maintenance reminder')
+        : L('إشعار Kinetic Car', 'Kinetic Car notification'),
+      body: alert.text || '',
+      createdAt: Date.now(),
+      readAt: null,
+      active: true
+    };
+    items.push(item);
+    created.push(item);
+  });
+  writeNotificationHistory(items);
+  dispatchPendingNativeNotifications(created);
+  return items.sort((a, b) => b.createdAt - a.createdAt);
+}
+function dispatchPendingNativeNotifications(items) {
+  if (!window.KineticNative || typeof window.KineticNative.getNotificationPermissionStatus !== 'function' ||
+      typeof window.KineticNative.showNotification !== 'function') return;
+  try {
+    const permission = JSON.parse(window.KineticNative.getNotificationPermissionStatus());
+    if (!permission.granted) return;
+    const pending = items.filter(x => !x.readAt && !x.nativeNotifiedAt).slice(0, 5);
+    let changed = false;
+    pending.forEach(item => {
+      if (window.KineticNative.showNotification(item.title, item.body, item.id) === 'shown') {
+        item.nativeNotifiedAt = Date.now();
+        changed = true;
+      }
+    });
+    if (changed) writeNotificationHistory(readNotificationHistory().map(saved => {
+      const update = pending.find(x => x.id === saved.id);
+      return update ? { ...saved, nativeNotifiedAt: update.nativeNotifiedAt } : saved;
+    }));
+  } catch (_) {}
+}
+window.onNativeNotificationPermissionChanged = granted => {
+  if (granted) dispatchPendingNativeNotifications(readNotificationHistory().filter(x => x.active));
+};
+function unreadNotificationCount() {
+  return syncNotificationCenter().filter(x => !x.readAt).length;
+}
+function markNotificationRead(id) {
+  const items = readNotificationHistory();
+  const item = items.find(x => x.id === id);
+  if (item && !item.readAt) item.readAt = Date.now();
+  writeNotificationHistory(items);
+}
+function markAllNotificationsRead() {
+  const now = Date.now();
+  const items = readNotificationHistory();
+  items.forEach(x => { if (!x.readAt) x.readAt = now; });
+  writeNotificationHistory(items);
+}
+
 // Alerts keyed by carId (fixes substring bug when one car name is a prefix of another!)
 function getAlerts() {
   const list = [];
@@ -2390,7 +2478,7 @@ function renderTopBar(titleText, back, { isHome = false } = {}) {
     const bellBtn = el('button', '🔔', actions, 'icon-btn');
     bellBtn.title = L('الإشعارات', 'Notifications');
     bellBtn.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
-    const count = getAlerts().length;
+    const count = unreadNotificationCount();
     if (count > 0) el('span', String(count), bellBtn, 'badge-count');
     bellBtn.onclick = notices;
   }
@@ -3748,48 +3836,102 @@ function fleet() {
   });
 }
 
-// Notifications Center
+// Notifications Center — persisted history with read/unread state.
 function notices() {
-  const list = getAlerts();
+  let list = syncNotificationCenter();
   app.textContent = '';
   scrollTo(0, 0);
   renderTopBar(L('الإشعارات', 'Notifications'), home);
 
-  if (!list.length) {
-    const empty = el('div', null, app, 'card empty-state');
-    el('span', '✅', empty, 'e-ico');
-    el('h3', L('كل شيء تمام!', 'All good!'), empty);
-    el('p', L('لا توجد مواعيد زيت أو وثائق أو صيانة قريبة.', 'No oil, document, or maintenance alerts due soon.'), empty);
-    return;
+  const controls = el('section', null, app, 'card');
+  const summary = el('div', null, controls, 'info-row');
+  el('b', L('مركز الإشعارات', 'Notification center'), summary);
+  const unread = list.filter(x => !x.readAt).length;
+  el('span', L(unread + ' غير مقروء', unread + ' unread'), summary, 'note-text');
+  const actions = el('div', null, controls, 'action-row');
+  const readAll = el('button', L('تحديد الكل كمقروء', 'Mark all as read'), actions, 'btn sm ghost');
+  readAll.type = 'button';
+  readAll.disabled = unread === 0;
+  readAll.onclick = () => { markAllNotificationsRead(); notices(); };
+
+  const permissionStatus = (() => {
+    try {
+      return window.KineticNative?.getNotificationPermissionStatus
+        ? JSON.parse(window.KineticNative.getNotificationPermissionStatus()) : { supported: false, granted: false };
+    } catch (_) { return { supported: false, granted: false }; }
+  })();
+  const pushRow = el('div', null, controls, 'info-row');
+  const pushText = el('span', permissionStatus.granted
+    ? L('إشعارات الهاتف مفعّلة', 'Phone notifications enabled')
+    : L('إشعارات الهاتف غير مفعّلة', 'Phone notifications are not enabled'), pushRow, 'note-text');
+  if (permissionStatus.supported && !permissionStatus.granted) {
+    const enable = el('button', L('تفعيل إشعارات الهاتف', 'Enable phone notifications'), pushRow, 'btn sm primary');
+    enable.type = 'button';
+    enable.onclick = () => {
+      const result = window.KineticNative.requestNotificationPermission();
+      pushText.textContent = result === 'requested'
+        ? L('يرجى اختيار السماح من نافذة Android.', 'Choose Allow in the Android permission prompt.')
+        : L('حالة الإذن: ' + result, 'Permission status: ' + result);
+    };
+  } else if (!permissionStatus.supported) {
+    pushText.textContent = L('إشعارات الهاتف متاحة في نسخة Android فقط.', 'Phone notifications are available in the Android app.');
   }
 
-  [
+  const filters = [
     ['all', L('الكل', 'All'), '📋'],
+    ['unread', L('غير المقروء', 'Unread'), '●'],
     ['oil', L('الزيت', 'Oil'), '🛢️'],
     ['docs', L('الوثائق', 'Documents'), '📄'],
     ['maint', L('الصيانة', 'Maintenance'), '🔧']
-  ].forEach(([g, label, ico], i) => {
-    const rows = list.filter(x => g === 'all' || x.group === g);
-    const d = el('details', null, app, 'group');
-    d.open = i === 0;
-    const s = el('summary', null, d);
-    el('span', ico, s);
-    el('b', label, s);
-    el('em', String(rows.length), s);
-    if (!rows.length) {
-      el('div', L('لا يوجد شيء', 'Nothing here'), d, 'group-item');
-    } else {
-      rows.forEach(x => {
-        const item = el('div', null, d, 'group-item');
-        el('span', x.text, item);
-        const car = cars.find(c => c.id === x.carId);
-        if (car) {
-          const go = el('button', L('فتح', 'Open'), item, 'btn sm ghost');
-          go.onclick = () => carScreen(car);
-        }
-      });
-    }
+  ];
+  const filterBar = el('div', null, app, 'action-row');
+  filters.forEach(([key, label]) => {
+    const button = el('button', label, filterBar, 'btn sm ghost');
+    button.type = 'button';
+    button.onclick = () => {
+      filterBar.querySelectorAll('button').forEach(x => x.classList.remove('primary'));
+      button.classList.add('primary');
+      renderNotificationItems(key);
+    };
   });
+  function renderNotificationItems(filter) {
+    const old = app.querySelector('.kc-notification-list');
+    if (old) old.remove();
+    const container = el('section', null, app, 'kc-notification-list');
+    const rows = list.filter(x => filter === 'all' || (filter === 'unread' ? !x.readAt : x.category === filter));
+    if (!rows.length) {
+      const empty = el('div', null, container, 'card empty-state');
+      el('span', '🔔', empty, 'e-ico');
+      el('h3', L('لا توجد إشعارات هنا', 'No notifications here'), empty);
+      el('p', L('ستظهر هنا تنبيهات الصيانة والمركبات عند توفرها.', 'Vehicle and maintenance alerts will appear here.'), empty, 'note-text');
+      return;
+    }
+    rows.forEach(item => {
+      const card = el('article', null, container, 'card');
+      card.style.marginBottom = '10px';
+      card.style.borderInlineStart = item.readAt ? '3px solid var(--border)' : '3px solid var(--accent, #269c83)';
+      const head = el('div', null, card, 'info-row');
+      el('b', item.title, head);
+      el('small', item.readAt ? L('مقروء', 'Read') : L('جديد', 'New'), head, 'note-text');
+      el('p', item.body, card, 'note-text');
+      const meta = el('small', new Date(item.createdAt).toLocaleString(AR ? 'ar-LY' : 'en-US'), card, 'note-text');
+      meta.style.display = 'block';
+      const row = el('div', null, card, 'action-row');
+      const mark = el('button', item.readAt ? L('مقروء', 'Read') : L('تحديد كمقروء', 'Mark as read'), row, 'btn sm ghost');
+      mark.type = 'button';
+      mark.disabled = !!item.readAt;
+      mark.onclick = () => { markNotificationRead(item.id); notices(); };
+      const car = cars.find(c => c.id === item.carId);
+      if (car) {
+        const open = el('button', L('فتح المركبة', 'Open vehicle'), row, 'btn sm ghost');
+        open.type = 'button';
+        open.onclick = () => carScreen(car);
+      }
+    });
+  }
+  const first = filterBar.querySelector('button');
+  if (first) first.classList.add('primary');
+  renderNotificationItems('all');
 }
 
 // Calendar (.ics) Reminders (NOW WORKS IN ALL BROWSERS!)
