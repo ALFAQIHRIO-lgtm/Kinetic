@@ -303,13 +303,22 @@ class KineticBiometricBridge(
     }
 
     private fun callback(name: String, success: Boolean, value: String) {
-        if (closed) return
+        // The bridge may be closed after this callback is queued but before the
+        // WebView processes it. Check lifecycle state again on the WebView thread.
+        if (closed || activity.isFinishing || activity.isDestroyed) return
         val payload = JSONObject.quote(value)
         webView.post {
-            webView.evaluateJavascript(
-                "window.$name && window.$name($success, $payload)",
-                null
-            )
+            if (closed || activity.isFinishing || activity.isDestroyed) {
+                return@post
+            }
+            try {
+                webView.evaluateJavascript(
+                    "window.$name && window.$name($success, $payload)",
+                    null
+                )
+            } catch (_: RuntimeException) {
+                // A teardown race must not crash the Activity.
+            }
         }
     }
 }
