@@ -2438,11 +2438,10 @@ function persistLocalReminderPreferences(preferences) {
   try { localStorage.setItem(KC_LOCAL_REMINDER_PREFS_KEY, JSON.stringify(safe)); } catch (_) {}
   syncLocalReminderSchedules();
 }
-async function localReminderOpaqueId(source) {
-  if (!window.crypto?.subtle) throw new Error('secure_digest_unavailable');
-  const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
-  return 'lr-' + Array.from(new Uint8Array(digest).slice(0, 12),
-    byte => byte.toString(16).padStart(2, '0')).join('');
+function localReminderOpaqueId() {
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  return 'lr-' + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 function localReminderAtNine(timestamp) {
   const date = new Date(timestamp);
@@ -2464,7 +2463,7 @@ async function buildLocalReminderSchedule() {
     if (!enabled[category] || !Number.isFinite(timestamp)) return;
     let at = localReminderAtNine(timestamp);
     if (at <= now) at = now + 60 * 1000;
-    schedules.push({ id: await localReminderOpaqueId(source), category, at, arabic: AR });
+    schedules.push({ id: localReminderOpaqueId(), category, at, arabic: AR });
   };
   const addMilestones = async (source, category, dueAt, offsets) => {
     if (!Number.isFinite(dueAt)) return;
