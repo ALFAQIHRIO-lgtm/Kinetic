@@ -4797,6 +4797,28 @@ function renderPushPreferencesCard() {
   let signedIn = false;
   let saving = false;
   const status = el('p', L('جارٍ تحميل تفضيلات الإشعارات…', 'Loading notification preferences…'), card, 'note-text');
+  const reminderDiagnostics = el('p', L('تشخيص التنبيهات المحلية لم يُشغّل بعد.', 'Local reminder diagnostics have not been checked yet.'), card, 'note-text');
+  const diagnosticsButton = el('button', L('فحص تنفيذ التنبيهات المحلية', 'Check local reminder execution'), card, 'btn secondary');
+  diagnosticsButton.type = 'button';
+  diagnosticsButton.onclick = () => {
+    try {
+      if (!window.KineticNative || typeof window.KineticNative.getLocalReminderDiagnostics !== 'function') {
+        reminderDiagnostics.textContent = L('يتطلب هذا الفحص إصدار Android Preview المحدّث.', 'This check requires the updated Android Preview build.');
+        return;
+      }
+      const d = JSON.parse(window.KineticNative.getLocalReminderDiagnostics());
+      const when = value => value ? new Date(value).toLocaleString() : L('لا يوجد', 'None');
+      const states = Object.entries(d.workStates || {}).map(([key, value]) => key + ': ' + value).join('، ') || L('لا توجد مهام مسجلة', 'No recorded work');
+      reminderDiagnostics.textContent = L(
+        'آخر مزامنة: ' + when(d.lastSyncAt) + '؛ الحالة: ' + d.lastSyncState + '؛ المهام: ' + d.scheduledCount +
+        '. آخر تنفيذ: ' + when(d.lastWorkerAt) + '؛ النتيجة: ' + d.lastWorkerState + '؛ الحالات: ' + states,
+        'Last sync: ' + when(d.lastSyncAt) + '; state: ' + d.lastSyncState + '; scheduled: ' + d.scheduledCount +
+        '. Last worker: ' + when(d.lastWorkerAt) + '; result: ' + d.lastWorkerState + '; work states: ' + states
+      );
+    } catch (error) {
+      reminderDiagnostics.textContent = L('تعذر قراءة تشخيص التنبيهات: ', 'Could not read reminder diagnostics: ') + String(error?.message || error).slice(0, 100);
+    }
+  };
   const controls = [];
 
   const addToggle = (key, label, master = false) => {
