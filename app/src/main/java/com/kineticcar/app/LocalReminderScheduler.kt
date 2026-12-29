@@ -21,17 +21,18 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 internal data class LocalReminderSpec(
-    val key: String,
+    val id: String,
+    val fingerprint: String,
     val category: String,
     val triggerAt: Long,
     val arabic: Boolean
 )
 
-/** Persists only opaque schedule metadata; no vehicle or vault fields are accepted. */
+/** Persists only random event IDs and one-way fingerprints; never accepts vehicle data. */
 internal object LocalReminderScheduler {
     private const val PREFS = "kinetic_local_reminder_schedule"
-    private const val KEY_IDS = "scheduled_ids"
-    private const val KEY_MAP = "schedule_key_map"
+    private const val KEY_IDS = "scheduled_fingerprints"
+    private const val KEY_SENT = "sent_fingerprints"
     private const val WORK_PREFIX = "kinetic-local-reminder-"
     private val categories = setOf("maintenance", "oil", "documents")
 
@@ -42,14 +43,18 @@ internal object LocalReminderScheduler {
         val unique = LinkedHashMap<String, LocalReminderSpec>()
         for (index in 0 until array.length()) {
             val item = array.optJSONObject(index) ?: throw IllegalArgumentException("invalid_schedule")
-            val key = item.optString("key")
+            val id = item.optString("id")
+            val fingerprint = item.optString("fingerprint")
             val category = item.optString("category")
             val triggerAt = item.optLong("at", 0L)
-            require(id.matches(Regex("lrk-[a-f0-9]{64}"))) { "invalid_key" }
+            require(id.matches(Regex("lr-[a-f0-9]{32}"))) { "invalid_id" }
+            require(fingerprint.matches(Regex("rf-[a-f0-9]{24}"))) { "invalid_fingerprint" }
             require(category in categories) { "invalid_category" }
             require(triggerAt >= now - TimeUnit.DAYS.toMillis(1) &&
                 triggerAt <= now + TimeUnit.DAYS.toMillis(365 * 5L)) { "invalid_trigger" }
-            unique[key] = LocalReminderSpec(key, category, triggerAt, item.optBoolean("arabic", true))
+            unique[fingerprint] = LocalReminderSpec(
+                id, fingerprint, category, triggerAt, item.optBoolean("arabic", true)
+            )
         }
         return unique.values.toList()
     }
@@ -59,33 +64,26 @@ internal object LocalReminderScheduler {
         val app = context.applicationContext
         val schedules = parseSchedules(payload)
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val oldIds = prefs.getStringSet(KEY_IDS, emptySet())?.toSet() ?: emptySet()
-        val oldMap = try { JSONObject(prefs.getString(KEY_MAP, "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        val oldFingerprints = prefs.getStringSet(KEY_IDS, emptySet())?.toSet() ?: emptySet()
+        val sentFingerprints = prefs.getStringSet(KEY_SENT, emptySet())?.toSet() ?: emptySet()
         val manager = WorkManager.getInstance(app)
 
         val permissionGranted = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (!permissionGranted) {
-            oldIds.forEach { manager.cancelUniqueWork(WORK_PREFIX + it) }
+            oldFingerprints.forEach { manager.cancelUniqueWork(WORK_PREFIX + it) }
             prefs.edit().putStringSet(KEY_IDS, emptySet()).apply()
             return JSONObject().put("ok", false).put("status", "permission_required").put("scheduled", 0).toString()
         }
 
-        val activeMap = JSONObject()
-        val resolved = schedules.map { spec ->
-            val previous = oldMap.optString(spec.key)
-            val id = if (previous.matches(Regex("lr-[a-f0-9]{32}"))) previous
-                else "lr-" + UUID.randomUUID().toString().replace("-", "")
-            activeMap.put(spec.key, id)
-            spec.copy(key = id)
-        }
-        val newIds = resolved.map { it.key }.toSet()
-        (oldIds - newIds).forEach { manager.cancelUniqueWork(WORK_PREFIX + it) }
-        resolved.forEach { spec ->
-            val id = spec.key
+        val pending = schedules.filterNot { it.fingerprint in sentFingerprints }
+        val newFingerprints = pending.map { it.fingerprint }.toSet()
+        (oldFingerprints - newFingerprints).forEach { manager.cancelUniqueWork(WORK_PREFIX + it) }
+        pending.forEach { spec ->
             val delay = (spec.triggerAt - System.currentTimeMillis()).coerceAtLeast(5_000L)
             val data = Data.Builder()
-                .putString("reminder_id", id)
+                .putString("reminder_id", spec.id)
+                .putString("reminder_fingerprint", spec.fingerprint)
                 .putString("category", spec.category)
                 .putBoolean("arabic", spec.arabic)
                 .build()
@@ -94,11 +92,11 @@ internal object LocalReminderScheduler {
                 .setInputData(data)
                 .addTag("kinetic-local-reminders")
                 .build()
-            manager.enqueueUniqueWork(WORK_PREFIX + id, ExistingWorkPolicy.KEEP, request)
+            manager.enqueueUniqueWork(WORK_PREFIX + spec.fingerprint, ExistingWorkPolicy.KEEP, request)
         }
-        prefs.edit().putStringSet(KEY_IDS, newIds).putString(KEY_MAP, activeMap.toString()).apply()
+        prefs.edit().putStringSet(KEY_IDS, newFingerprints).apply()
         return JSONObject().put("ok", true).put("status", "scheduled")
-            .put("scheduled", schedules.size).toString()
+            .put("scheduled", pending.size).toString()
     }
 }
 
@@ -106,7 +104,9 @@ internal object LocalReminderScheduler {
 internal class LocalReminderWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     override fun doWork(): Result {
         val id = inputData.getString("reminder_id") ?: return Result.failure()
-        if (!id.matches(Regex("lr-[a-f0-9]{24}"))) return Result.failure()
+        val fingerprint = inputData.getString("reminder_fingerprint") ?: return Result.failure()
+        if (!id.matches(Regex("lr-[a-f0-9]{32}")) ||
+            !fingerprint.matches(Regex("rf-[a-f0-9]{24}"))) return Result.failure()
         val category = inputData.getString("category") ?: return Result.failure()
         val arabic = inputData.getBoolean("arabic", true)
         val (title, body) = when (category) {
@@ -150,7 +150,20 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
             .apply { if (pending != null) setContentIntent(pending) }
             .build()
         manager.notify(notificationId, notification)
+        rememberSentFingerprint(fingerprint)
         return Result.success()
+    }
+
+    private fun rememberSentFingerprint(fingerprint: String) {
+        synchronized(LocalReminderWorker::class.java) {
+            val prefs = applicationContext.getSharedPreferences(
+                "kinetic_local_reminder_schedule", Context.MODE_PRIVATE
+            )
+            val sent = prefs.getStringSet("sent_fingerprints", emptySet())?.toMutableSet() ?: mutableSetOf()
+            sent.add(fingerprint)
+            while (sent.size > 1000) sent.remove(sent.first())
+            prefs.edit().putStringSet("sent_fingerprints", sent).apply()
+        }
     }
 
     companion object {
