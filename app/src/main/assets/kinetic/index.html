@@ -3860,6 +3860,38 @@ function notices() {
         ? JSON.parse(window.KineticNative.getNotificationPermissionStatus()) : { supported: false, granted: false };
     } catch (_) { return { supported: false, granted: false }; }
   })();
+  const fcmRow = el('div', null, controls, 'info-row');
+  const fcmInfo = el('span', L('حالة رمز FCM: جارٍ التحقق…', 'FCM token: checking…'), fcmRow, 'note-text');
+  const copyFcm = el('button', L('نسخ رمز FCM', 'Copy FCM token'), fcmRow, 'btn sm ghost');
+  copyFcm.type = 'button';
+  copyFcm.disabled = true;
+  try {
+    const fcm = JSON.parse(window.KineticNative?.getFcmTokenStatus?.() || '{}');
+    if (fcm.available && fcm.token) {
+      fcmInfo.textContent = L('رمز FCM جاهز على هذا الجهاز.', 'FCM token is available on this device.');
+      copyFcm.disabled = false;
+      copyFcm.onclick = async () => {
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(fcm.token);
+          else {
+            const field = document.createElement('textarea');
+            field.value = fcm.token;
+            field.style.position = 'fixed';
+            field.style.opacity = '0';
+            document.body.appendChild(field);
+            field.select();
+            if (!document.execCommand('copy')) throw new Error('copy_failed');
+            field.remove();
+          }
+          toast(L('تم نسخ رمز FCM. احتفظ به ولا تنشره.', 'FCM token copied. Keep it private.'));
+        } catch (_) { toast(L('تعذر نسخ الرمز من الهاتف.', 'Could not copy the token.')); }
+      };
+    } else {
+      fcmInfo.textContent = L('لم يصل رمز FCM إلى التطبيق بعد. أغلق التطبيق وافتحه مجدداً ثم تحقق.', 'FCM token is not available yet. Restart the app and check again.');
+    }
+  } catch (_) {
+    fcmInfo.textContent = L('تعذر قراءة حالة FCM.', 'Could not read FCM status.');
+  }
   const pushRow = el('div', null, controls, 'info-row');
   const pushText = el('span', permissionStatus.granted
     ? L('إشعارات الهاتف مفعّلة', 'Phone notifications enabled')
