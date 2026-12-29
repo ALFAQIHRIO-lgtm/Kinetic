@@ -1645,6 +1645,23 @@ const KCSupabase = (() => {
     if (Number(s.expires_at || 0) && s.expires_at * 1000 < Date.now() + 60000) return refreshSession();
     return s;
   }
+  async function registerFcmToken(action = 'register') {
+    const session = await validSession();
+    if (!session || !window.KineticNative || typeof window.KineticNative.getFcmToken !== 'function') return false;
+    const fcmToken = window.KineticNative.getFcmToken();
+    if (!fcmToken) return false;
+    let deviceId = localStorage.getItem('kinetic-fcm-device-id-v1');
+    if (!deviceId) {
+      deviceId = crypto.randomUUID();
+      localStorage.setItem('kinetic-fcm-device-id-v1', deviceId);
+    }
+    await request('/functions/v1/kinetic-fcm-register', {
+      method: 'POST',
+      token: session.access_token,
+      body: { action, token: fcmToken, device_id: deviceId }
+    });
+    return true;
+  }
   return Object.freeze({
     isConfigured: configured,
     testConnection: async () => request('/auth/v1/settings'),
@@ -1654,7 +1671,10 @@ const KCSupabase = (() => {
         method: 'POST',
         body: { email: String(email).trim(), password: String(password), options: { emailRedirectTo: cfg.siteUrl } }
       });
-      if (data?.access_token && data?.refresh_token) writeSession(data);
+      if (data?.access_token && data?.refresh_token) {
+        writeSession(data);
+        try { await registerFcmToken(); } catch (e) { console.warn('FCM token registration deferred', e); }
+      }
       return data;
     },
     signIn: async (email, password) => {
@@ -1662,13 +1682,16 @@ const KCSupabase = (() => {
         method: 'POST', body: { email: String(email).trim(), password: String(password) }
       });
       writeSession(data);
+      try { await registerFcmToken(); } catch (e) { console.warn('FCM token registration deferred', e); }
       return data;
     },
     signOut: async () => {
       const s = await validSession();
       if (s) {
-        try { await request('/auth/v1/logout', { method: 'POST', token: s.access_token }); }
-        finally { clearSession(); }
+        try {
+          try { await registerFcmToken('unregister'); } catch (e) { console.warn('FCM token unregistration deferred', e); }
+          await request('/auth/v1/logout', { method: 'POST', token: s.access_token });
+        } finally { clearSession(); }
       } else clearSession();
     },
     sendPasswordReset: email => request('/auth/v1/recover', {
@@ -1706,9 +1729,11 @@ const KCSupabase = (() => {
         }
       });
     },
+    registerFcmToken: () => registerFcmToken('register'),
     clearLocalSession: clearSession
   });
 })();
+window.KCSupabase = KCSupabase;
 
 
 const APP_VERSION = '5.7.1 beta — Android OBD2 Sprint 2';
