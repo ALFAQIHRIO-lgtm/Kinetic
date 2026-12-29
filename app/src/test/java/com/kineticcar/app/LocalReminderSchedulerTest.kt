@@ -1,0 +1,52 @@
+package com.kineticcar.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.json.JSONArray
+import org.json.JSONObject
+
+class LocalReminderSchedulerTest {
+    @Test
+    fun acceptsOnlyOpaqueIdsAndSupportedCategories() {
+        val payload = JSONArray().put(JSONObject()
+            .put("id", "lr-12abcdef")
+            .put("category", "oil")
+            .put("at", 2_000_000_000_000L)
+            .put("arabic", true)).toString()
+        val parsed = LocalReminderScheduler.parseSchedules(payload, 1_900_000_000_000L)
+        assertEquals(1, parsed.size)
+        assertEquals("oil", parsed.single().category)
+        assertEquals("lr-12abcdef", parsed.single().id)
+    }
+
+    @Test
+    fun rejectsVehicleIdentifiersAndUnknownCategories() {
+        val raw = JSONArray().put(JSONObject()
+            .put("id", "vehicle-123")
+            .put("category", "maintenance")
+            .put("at", 2_000_000_000_000L)).toString()
+        assertThrows(IllegalArgumentException::class.java) {
+            LocalReminderScheduler.parseSchedules(raw, 1_900_000_000_000L)
+        }
+        val unknown = JSONArray().put(JSONObject()
+            .put("id", "lr-12abcdef")
+            .put("category", "account")
+            .put("at", 2_000_000_000_000L)).toString()
+        assertThrows(IllegalArgumentException::class.java) {
+            LocalReminderScheduler.parseSchedules(unknown, 1_900_000_000_000L)
+        }
+    }
+
+    @Test
+    fun rejectsOversizedScheduleSets() {
+        val items = JSONArray()
+        repeat(501) { index ->
+            items.put(JSONObject().put("id", "lr-" + index.toString(16).padStart(8, '0'))
+                .put("category", "oil").put("at", 2_000_000_000_000L))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            LocalReminderScheduler.parseSchedules(items.toString(), 1_900_000_000_000L)
+        }
+    }
+}
