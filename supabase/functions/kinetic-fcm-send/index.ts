@@ -30,12 +30,11 @@ function parseFirebaseServiceAccount(raw: string): {
   try {
     return JSON.parse(raw);
   } catch {
-    // Supabase secret entry can preserve PEM line breaks literally. Escape
-    // only line breaks inside the private_key JSON string, then parse again.
+    // Escape literal PEM line breaks only when they occur inside private_key.
     const repaired = raw.replace(
-      /("private_key"\\s*:\\s*")([\\s\\S]*?)("\\s*[,}])/,
+      /("private_key"\s*:\s*")([\s\S]*?)("\s*[,}])/,
       (_match, prefix, value, suffix) =>
-        prefix + value.replace(/\\r\\n|\\n|\\r/g, "\\\\n") + suffix
+        prefix + value.replace(/\r\n|\n|\r/g, "\\n") + suffix
     );
     try {
       return JSON.parse(repaired);
