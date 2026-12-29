@@ -4227,7 +4227,9 @@ function settings() {
     ? L('الخزنة المشفّرة: مفعّلة على هذا الجهاز.', 'Encrypted vault: active on this device.')
     : L('الخزنة المشفّرة: لم تُنشأ بعد.', 'Encrypted vault: not created yet.'), vaultSettings, 'note-text');
   el('p', !biometricStatus.available
-    ? L('البصمة غير متاحة حالياً على هذا الجهاز أو في هذه البيئة.', 'Biometrics are not currently available on this device or runtime.')
+    ? (biometricStatus.enabled
+      ? L('الدخول بالبصمة محفوظ، لكنه غير متاح حالياً. يمكنك استخدام كلمة المرور.', 'Biometric unlock is configured but temporarily unavailable. You can use your password.')
+      : L('البصمة غير متاحة حالياً على هذا الجهاز أو في هذه البيئة.', 'Biometrics are not currently available on this device or runtime.'))
     : biometricStatus.enabled
       ? L('الدخول بالبصمة: مفعّل. لإدارته، أعد التحقق من هويتك.', 'Biometric unlock: enabled. Re-authenticate to manage it.')
       : L('الدخول بالبصمة: غير مفعّل. يمكنك تفعيله بعد التحقق من كلمة مرور الخزنة.', 'Biometric unlock: disabled. You can enable it after verifying your vault password.'), vaultSettings, 'note-text');
@@ -4524,7 +4526,7 @@ window.onNativeBiometricUnlocked = async (success, value) => {
 };
 window.onNativeBiometricDisabled = (success) => {
   if (success) toast(L('تم تعطيل الدخول بالبصمة. الخزنة وبياناتك لم تتغير.','Biometric unlock disabled. Your vault and data are unchanged.'));
-  if (kcVaultManagementScreenActive) vaultManagementScreen(); else kcVaultGate();
+  if (kcVaultManagementScreenActive) vaultManagementScreen();
 };
 window.onNativeBiometricResult = (success, value) => {
   if (!success) { if (value !== '10') toast(L('تم إلغاء التحقق أو تعذر إكماله. يمكنك استخدام كلمة المرور.','Authentication was cancelled or could not complete. You can use your password.')); kcVaultGate(); }
@@ -4626,6 +4628,7 @@ function kcVaultGate() {
         if (window.KineticBiometric) window.KineticBiometric.disable();
         cars = validateBackupPayload(recovered);
         kcVaultMethod = 'password'; kcVaultSecret = newPassword;
+        kcVaultManageAfterUnlock = false;
         kcVaultReady = true; localDataInvalid = false; logged = true;
         toast(L('تم استرداد الخزنة وتعيين رقم سري جديد. أعد تفعيل البصمة من الإعدادات.','Vault recovered and a new password was set. Re-enable biometrics in Settings.'));
         kcVaultGateFinish();
