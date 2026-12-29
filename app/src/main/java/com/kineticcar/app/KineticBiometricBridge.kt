@@ -40,6 +40,13 @@ class KineticBiometricBridge(
     private var pendingAction: PromptAction? = null
     private var pendingEnrollmentSecret: ByteArray? = null
     private var activePrompt: BiometricPrompt? = null
+    @Volatile private var closed = false
+
+    fun close() {
+        closed = true
+        try { activePrompt?.cancelAuthentication() } catch (_: Exception) { }
+        finishOperation()
+    }
 
     @JavascriptInterface
     fun getStatus(): String {
@@ -296,6 +303,7 @@ class KineticBiometricBridge(
     }
 
     private fun callback(name: String, success: Boolean, value: String) {
+        if (closed) return
         val payload = JSONObject.quote(value)
         webView.post {
             webView.evaluateJavascript(
