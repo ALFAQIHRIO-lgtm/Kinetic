@@ -4856,7 +4856,8 @@ function renderPushPreferencesCard() {
     }
     preferences = { ...defaults, ...(result.preferences || {}) };
     ready = true;
-    status.textContent = L('تُطبّق هذه الإعدادات على إشعارات الحساب المرسلة من الخادم. إشعارات الاختبار لا تتأثر بها.', 'These settings apply to account push notifications sent by the server. Test notifications are not affected.');
+    persistLocalReminderPreferences(preferences);
+    status.textContent = L('تُطبّق هذه الإعدادات على إشعارات الحساب والتنبيهات المحلية على Android. إشعارات الاختبار لا تتأثر بها.', 'These settings apply to account pushes and Android-local reminders. Test notifications are not affected.');
     syncControls();
   }).catch(error => {
     status.textContent = L('تعذر تحميل التفضيلات. تحقق من الاتصال ثم أعد فتح الإعدادات. ', 'Could not load preferences. Check the connection and reopen Settings. ') + String(error?.message || error).slice(0, 120);
