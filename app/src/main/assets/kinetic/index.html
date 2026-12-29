@@ -1673,6 +1673,27 @@ const KCSupabase = (() => {
       if (!writeSession(data)) throw new Error('لم تُنشأ جلسة دخول صالحة. أعد طلب رمز التحقق.');
       return data;
     },
+    requestPhoneChange: async phone => {
+      const s = await validSession();
+      if (!s) throw new Error('يلزم تسجيل الدخول إلى الحساب قبل إضافة رقم الهاتف أو تغييره.');
+      return request('/auth/v1/user', {
+        method: 'PUT',
+        token: s.access_token,
+        body: { phone: String(phone) }
+      });
+    },
+    verifyPhoneChangeOtp: async (phone, token) => {
+      const data = await request('/auth/v1/verify', {
+        method: 'POST',
+        body: { phone: String(phone), token: String(token), type: 'phone_change' }
+      });
+      // Auth may rotate the session during verification. Preserve the current session
+      // when the response does not include a new token pair.
+      if (data && typeof data.access_token === 'string' && typeof data.refresh_token === 'string') {
+        writeSession(data);
+      }
+      return data;
+    },
     signOut: async () => {
       const s = await validSession();
       if (s) {
@@ -3993,22 +4014,37 @@ function normalizeLibyanAuthPhone(value) {
   return phone;
 }
 
-function phoneAuthScreen(backToSettings = settings) {
+function phoneAuthScreen(backToSettings = settings, options = {}) {
+  const mode = options.mode || 'sign-in';
+  const authenticatedPhoneFlow = mode === 'add' || mode === 'change';
+  const isChange = mode === 'change';
+  const currentPhone = String(options.currentPhone || '');
   setDir(); app.textContent = ''; scrollTo(0, 0);
-  renderTopBar(L('الدخول برقم الهاتف', 'Phone sign-in'), backToSettings);
+  renderTopBar(
+    L(isChange ? 'تعديل رقم الهاتف' : 'إضافة رقم الهاتف', isChange ? 'Change phone number' : 'Add phone number'),
+    backToSettings
+  );
   const card = el('div', null, app, 'card empty-state');
   card.style.maxWidth = '520px'; card.style.margin = '24px auto'; card.style.textAlign = 'start';
   el('span', '📱', card, 'e-ico');
   el('h3', L('حساب Kinetic Car', 'Kinetic Car account'), card);
-  el('p', L('أدخل رقم ليبي. سنرسل رمز تحقق لمرة واحدة عبر خدمة الرسائل. الحساب يُنشأ تلقائياً إذا لم يكن موجوداً.', 'Enter a Libyan mobile number. We will send a one-time verification code by SMS. An account is created automatically if one does not exist.'), card, 'note-text');
+  const intro = isChange
+    ? L('أدخل رقم الهاتف الجديد. سنرسل رمز تحقق إلى الرقم الجديد، وسيبقى رقمك الحالي مرتبطاً بالحساب حتى نجاح التحقق.', 'Enter the new phone number. We will send a verification code to it, and your current number stays on the account until verification succeeds.')
+    : authenticatedPhoneFlow
+      ? L('أدخل رقم الهاتف الذي تريد ربطه بحسابك. لن يُعتمد إلا بعد إدخال رمز التحقق.', 'Enter the phone number to link to your account. It will not be applied until its verification code is confirmed.')
+      : L('أدخل رقم ليبي لإضافته إلى حسابك. سنرسل رمز تحقق لمرة واحدة، ويُنشأ الحساب تلقائياً إذا لم يكن موجوداً.', 'Enter a Libyan mobile number. We will send a one-time verification code, and create the account if it does not exist.');
+  el('p', intro, card, 'note-text');
 
   const phoneLabel = el('label', L('رقم الهاتف', 'Phone number'), card, 'field-label');
   const phoneInput = el('input', null, card, 'field-input');
   phoneInput.id = 'kc-phone-auth-number'; phoneInput.type = 'tel'; phoneInput.inputMode = 'tel'; phoneInput.autocomplete = 'tel';
   phoneInput.placeholder = '0912345678'; phoneInput.dir = 'ltr'; phoneInput.maxLength = 16;
+  if (isChange && currentPhone) phoneInput.value = currentPhone;
   phoneInput.setAttribute('aria-label', L('رقم الهاتف', 'Phone number'));
   phoneInput.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:13px 14px;margin:8px 0 16px;text-align:left;';
   phoneLabel.htmlFor = phoneInput.id; phoneLabel.style.cssText = 'display:block;font-weight:700;margin:12px 0 6px;';
+
+  el('p', L('تنبيه: فوترة رسائل OTP على مستوى كل مستخدم لم تُفعّل بعد. حالياً تُحتسب الرسائل على حساب خدمة الرسائل.', 'Notice: per-user OTP billing is not enabled yet. Messages are currently billed to the app messaging account.'), card, 'note-text');
 
   const codeWrap = el('div', null, card); codeWrap.hidden = true;
   const codeLabel = el('label', L('رمز التحقق المكوّن من 6 أرقام', '6-digit verification code'), codeWrap, 'field-label');
@@ -4018,26 +4054,54 @@ function phoneAuthScreen(backToSettings = settings) {
   codeInput.maxLength = 6; codeInput.placeholder = '••••••'; codeInput.dir = 'ltr';
   codeInput.setAttribute('aria-label', L('رمز التحقق', 'Verification code'));
   codeInput.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:13px 14px;text-align:center;letter-spacing:0.35em;';
+  const editPhoneBtn = el('button', L('تعديل الرقم المدخل', 'Change entered number'), codeWrap, 'btn ghost');
+  editPhoneBtn.type = 'button'; editPhoneBtn.style.width = '100%'; editPhoneBtn.style.marginTop = '8px';
+  editPhoneBtn.onclick = () => {
+    phoneInput.readOnly = false;
+    codeInput.value = '';
+    codeWrap.hidden = true;
+    sendBtn.textContent = L('إرسال رمز التحقق', 'Send verification code');
+    status.textContent = '';
+    phoneInput.focus();
+  };
 
   const status = el('p', '', card, 'note-text');
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   status.style.marginTop = '12px';
   const sendBtn = el('button', L('إرسال رمز التحقق', 'Send verification code'), card, 'btn primary');
   sendBtn.type = 'button'; sendBtn.style.width = '100%';
-  const verifyBtn = el('button', L('تأكيد الرمز والدخول', 'Verify code and sign in'), codeWrap, 'btn primary');
+  const verifyBtn = el('button', L(isChange ? 'تأكيد الرمز وتغيير الرقم' : 'تأكيد الرمز والمتابعة', isChange ? 'Verify code and change number' : 'Verify code and continue'), codeWrap, 'btn primary');
   verifyBtn.type = 'button'; verifyBtn.style.width = '100%'; verifyBtn.style.marginTop = '10px';
 
   sendBtn.onclick = async () => {
     let phone;
-    try { phone = normalizeLibyanAuthPhone(phoneInput.value); }
-    catch (e) { status.textContent = e.message; return; }
+    try {
+      phone = normalizeLibyanAuthPhone(phoneInput.value);
+      if (currentPhone && phone === normalizeLibyanAuthPhone(currentPhone)) {
+        throw new Error(L('هذا هو رقمك الحالي بالفعل. أدخل رقماً مختلفاً.', 'This is already your current number. Enter a different number.'));
+      }
+    } catch (e) { status.textContent = e.message; return; }
     sendBtn.disabled = true; status.textContent = L('جارٍ طلب رمز التحقق…', 'Requesting verification code…');
     try {
-      await KCSupabase.sendPhoneOtp(phone);
+      if (authenticatedPhoneFlow) {
+        const signedInUser = await KCSupabase.getUser();
+        if (!signedInUser) throw new Error('انتهت جلسة الحساب. سجّل الدخول مجدداً قبل تغيير رقم الهاتف.');
+        if (isChange && signedInUser.phone !== currentPhone) {
+          throw new Error('تغيرت بيانات الحساب منذ فتح الصفحة. ارجع إلى الإعدادات وحاول مجدداً.');
+        }
+        await KCSupabase.requestPhoneChange(phone);
+      } else {
+        await KCSupabase.sendPhoneOtp(phone);
+      }
       phoneInput.value = phone;
+      phoneInput.readOnly = true;
       codeWrap.hidden = false;
+      codeInput.value = '';
       codeInput.focus();
-      status.textContent = L('تم قبول طلب إرسال الرمز. تنبيه: وضع Resala Sandbox الحالي لا يرسل SMS حقيقية؛ لن يصلك الرمز على الهاتف حتى اعتماد اختبار الإرسال الفعلي.', 'The code request was accepted. Resala Sandbox is currently enabled and does not deliver real SMS; you will not receive the code until live delivery is explicitly enabled and tested.');
+      sendBtn.textContent = L('إعادة إرسال الرمز', 'Resend verification code');
+      status.textContent = authenticatedPhoneFlow
+        ? L('تم طلب رمز التحقق للرقم الجديد. لن يتغير الرقم المسجل إلا بعد نجاح التحقق.', 'A verification code was requested for the new number. The registered number will not change until verification succeeds.')
+        : L('تم طلب رمز التحقق. أدخل الرمز الذي يصلك على الهاتف للمتابعة.', 'The verification code was requested. Enter the code sent to your phone to continue.');
     } catch (e) {
       status.textContent = L('تعذر طلب الرمز: ', 'Could not request code: ') + String(e?.message || e).slice(0, 220);
     } finally { sendBtn.disabled = false; }
@@ -4054,17 +4118,25 @@ function phoneAuthScreen(backToSettings = settings) {
     catch (e) { status.textContent = e.message; return; }
     verifyBtn.disabled = true; status.textContent = L('جارٍ التحقق من الرمز…', 'Verifying code…');
     try {
-      await KCSupabase.verifyPhoneOtp(phone, token);
-      toast(L('تم التحقق من رقم الهاتف وتسجيل الدخول.', 'Phone verified and signed in.'));
+      if (authenticatedPhoneFlow) {
+        const result = await KCSupabase.verifyPhoneChangeOtp(phone, token);
+        const verifiedUser = result?.user || await KCSupabase.getUser();
+        if (verifiedUser?.phone !== phone) {
+          throw new Error('لم يؤكد Supabase الرقم الجديد بعد. تحقق من الرمز وحالة الحساب ثم أعد المحاولة.');
+        }
+        toast(L(isChange ? 'تم تغيير رقم الهاتف وتوثيقه بنجاح.' : 'تمت إضافة رقم الهاتف وتوثيقه بنجاح.', isChange ? 'Phone number changed and verified.' : 'Phone number added and verified.'));
+      } else {
+        await KCSupabase.verifyPhoneOtp(phone, token);
+        toast(L('تم التحقق من رقم الهاتف وتسجيل الدخول.', 'Phone verified and signed in.'));
+      }
       backToSettings();
     } catch (e) {
       status.textContent = L('تعذر التحقق: ', 'Verification failed: ') + String(e?.message || e).slice(0, 220);
     } finally { verifyBtn.disabled = false; }
   };
-  const privacy = el('p', L('تسجيل الدخول لا يرفع بيانات سياراتك ولا يغيّر الخزنة المحلية المشفّرة. يمكنك متابعة استخدام التطبيق محلياً دون حساب.', 'Signing in does not upload vehicle data or alter the encrypted local vault. You can continue using the app locally without an account.'), card, 'note-text');
+  const privacy = el('p', L('تسجيل الدخول أو تغيير رقم الهاتف لا يرفع بيانات سياراتك ولا يغيّر الخزنة المحلية المشفّرة.', 'Signing in or changing your phone does not upload vehicle data or alter the encrypted local vault.'), card, 'note-text');
   privacy.style.marginTop = '14px';
 }
-
 function settings() {
   app.textContent = '';
   scrollTo(0, 0);
@@ -4093,11 +4165,11 @@ function settings() {
   const accountCard = el('div', null, app, 'card settings-compact-card account-settings-card');
   el('h3', L('حساب الهاتف', 'Phone account'), accountCard, 'card-title');
   const accountStatus = el('p', L('جارٍ التحقق من حالة الحساب…', 'Checking account status…'), accountCard, 'note-text');
-  const accountSignIn = el('button', L('الدخول أو إنشاء حساب برقم الهاتف', 'Sign in or create account by phone'), accountCard, 'btn primary');
-  accountSignIn.type = 'button'; accountSignIn.style.width = '100%';
+  const accountPhoneAction = el('button', L('إضافة هاتف', 'Add phone'), accountCard, 'btn primary');
+  accountPhoneAction.type = 'button'; accountPhoneAction.style.width = '100%';
   const accountSignOut = el('button', L('تسجيل الخروج من الحساب', 'Sign out of account'), accountCard, 'btn ghost');
   accountSignOut.type = 'button'; accountSignOut.style.width = '100%'; accountSignOut.hidden = true;
-  accountSignIn.onclick = () => phoneAuthScreen(settings);
+  accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'sign-in' });
   accountSignOut.onclick = async () => {
     accountSignOut.disabled = true;
     try { await KCSupabase.signOut(); toast(L('تم تسجيل الخروج. بيانات الخزنة المحلية لم تتغير.', 'Signed out. The local vault was not changed.')); }
@@ -4105,15 +4177,26 @@ function settings() {
     finally { settings(); }
   };
   KCSupabase.getUser().then(user => {
-    if (user?.phone) {
-      accountStatus.textContent = L('الحساب متصل: ', 'Signed in: ') + user.phone;
-      accountSignIn.hidden = true; accountSignOut.hidden = false;
+    if (user) {
+      const phoneVerified = !!(user.phone && user.phone_confirmed_at);
+      if (phoneVerified) {
+        accountStatus.textContent = L('رقم الهاتف الموثّق: ', 'Verified phone: ') + user.phone;
+        accountPhoneAction.textContent = L('تعديل رقم الهاتف', 'Change phone number');
+        accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'change', currentPhone: user.phone });
+      } else {
+        accountStatus.textContent = L('الحساب متصل، ويمكنك إضافة رقم هاتف.', 'Account connected. You can add a phone number.');
+        accountPhoneAction.textContent = L('إضافة هاتف', 'Add phone');
+        accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'add', currentPhone: user.phone || '' });
+      }
+      accountSignOut.hidden = false;
     } else {
       accountStatus.textContent = L('لا يوجد حساب هاتف مسجّل حالياً.', 'No phone account is currently signed in.');
-      accountSignIn.hidden = false; accountSignOut.hidden = true;
+      accountPhoneAction.textContent = L('إضافة هاتف', 'Add phone');
+      accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'sign-in' });
+      accountSignOut.hidden = true;
     }
   }).catch(() => {
-    accountStatus.textContent = L('تعذر التحقق من الحساب حالياً. يمكنك إعادة المحاولة عند توفر الإنترنت.', 'Could not check account status. Try again when internet is available.');
+    accountStatus.textContent = L('تعذر التحقق من الحساب حالياً. يمكنك إعادة المحاولة عند توفر الإنترنت.', 'Could not check the account status. Try again when internet is available.');
   });
   el('p', L('الحساب اختياري للوصول إلى خدمات الحساب. سياراتك ونسخك الاحتياطية تبقى داخل الخزنة المشفّرة على الجهاز.', 'The account is optional for account services. Your vehicles and backups remain in the encrypted vault on this device.'), accountCard, 'note-text');
 
