@@ -42,7 +42,8 @@ class MainActivity : FragmentActivity() {
         FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
             getSharedPreferences("kinetic_fcm", MODE_PRIVATE).edit()
                 .putString("fcm_token", token)
-                .putLong("fcm_token_updated_at", System.currentTimeMillis()).apply()
+                .putLong("fcm_token_updated_at", System.currentTimeMillis())
+                .remove("fcm_token_error").apply()
         }
         if (Build.VERSION.SDK_INT >= 33) {
             systemBackCallback = OnBackInvokedCallback { dispatchSystemBack() }

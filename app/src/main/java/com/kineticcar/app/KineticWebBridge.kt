@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.webkit.JavascriptInterface
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -99,14 +100,48 @@ class KineticWebBridge(
 
     @JavascriptInterface
     fun getFcmTokenStatus(): String {
-        val token = activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
-            .getString("fcm_token", null)
+        val prefs = activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+        val token = prefs.getString("fcm_token", null)
         return JSONObject()
             .put("available", !token.isNullOrBlank())
             .put("token", token ?: "")
-            .put("updatedAt", activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
-                .getLong("fcm_token_updated_at", 0L))
+            .put("updatedAt", prefs.getLong("fcm_token_updated_at", 0L))
+            .put("error", prefs.getString("fcm_token_error", "") ?: "")
             .toString()
+    }
+
+    /**
+     * Refresh the Firebase token on demand. JavaScript polls getFcmTokenStatus()
+     * until the asynchronous Firebase task completes; the token is never logged.
+     */
+    @JavascriptInterface
+    fun refreshFcmToken(): String {
+        return try {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { token ->
+                    if (token.isNotBlank()) {
+                        activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                            .edit()
+                            .putString("fcm_token", token)
+                            .putLong("fcm_token_updated_at", System.currentTimeMillis())
+                            .remove("fcm_token_error")
+                            .apply()
+                    }
+                }
+                .addOnFailureListener { error ->
+                    activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                        .edit()
+                        .putString("fcm_token_error", error.javaClass.simpleName.take(80))
+                        .apply()
+                }
+            "requested"
+        } catch (error: Exception) {
+            activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                .edit()
+                .putString("fcm_token_error", error.javaClass.simpleName.take(80))
+                .apply()
+            "failed"
+        }
     }
 
     @JavascriptInterface
