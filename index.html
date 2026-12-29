@@ -2270,8 +2270,8 @@ function fuelEconomy(v) {
 }
 
 // Alerts keyed by carId (fixes substring bug when one car name is a prefix of another!)
-// Android-only local reminder scheduling. Only cryptographically opaque IDs,
-// category, trigger time, and language cross the WebView bridge.
+// Android-only local reminder scheduling. Android receives random event IDs and
+// one-way fingerprints only; no vehicle fields or vault payload cross the bridge.
 const KC_LOCAL_REMINDER_PREFS_KEY = 'kinetic-local-reminder-prefs-v1';
 const KC_LOCAL_REMINDER_DEFAULTS = Object.freeze({
   push_enabled: true, maintenance_enabled: true, oil_enabled: true, documents_enabled: true
@@ -2289,10 +2289,16 @@ function persistLocalReminderPreferences(preferences) {
   try { localStorage.setItem(KC_LOCAL_REMINDER_PREFS_KEY, JSON.stringify(safe)); } catch (_) {}
   syncLocalReminderSchedules();
 }
-async function localReminderKey(source) {
+function localReminderOpaqueId() {
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  return 'lr-' + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+async function localReminderFingerprint(source) {
   if (!window.crypto?.subtle) throw new Error('secure_digest_unavailable');
   const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
-  return 'lrk-' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  return 'rf-' + Array.from(new Uint8Array(digest).slice(0, 12),
+    byte => byte.toString(16).padStart(2, '0')).join('');
 }
 function localReminderAtNine(timestamp) {
   const date = new Date(timestamp);
@@ -2314,7 +2320,11 @@ async function buildLocalReminderSchedule() {
     if (!enabled[category] || !Number.isFinite(timestamp)) return;
     let at = localReminderAtNine(timestamp);
     if (at <= now) at = now + 60 * 1000;
-    schedules.push({ key: await localReminderKey(source), category, at, arabic: AR });
+    schedules.push({
+      id: localReminderOpaqueId(),
+      fingerprint: await localReminderFingerprint(source),
+      category, at, arabic: AR
+    });
   };
   const addMilestones = async (source, category, dueAt, offsets) => {
     if (!Number.isFinite(dueAt)) return;
