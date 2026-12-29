@@ -15,7 +15,8 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         super.onNewToken(token)
         getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             .edit().putString(KEY_TOKEN, token)
-            .putLong(KEY_UPDATED, System.currentTimeMillis()).apply()
+            .putLong(KEY_UPDATED, System.currentTimeMillis())
+            .remove("fcm_token_error").apply()
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
