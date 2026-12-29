@@ -1741,6 +1741,18 @@ const KCSupabase = (() => {
       if (!s) return null;
       return request('/auth/v1/user', { token: s.access_token });
     },
+    registerFcmToken: async fcmToken => {
+      const s = await validSession();
+      if (!s) return { registered: false, reason: 'signed_out' };
+      if (typeof fcmToken !== 'string' || fcmToken.length < 20 || fcmToken.length > 4096) {
+        throw new Error('رمز إشعارات الجهاز غير صالح.');
+      }
+      return request('/functions/v1/kinetic-fcm-register', {
+        method: 'POST',
+        token: s.access_token,
+        body: { token: fcmToken }
+      });
+    },
     loadGarage: async () => {
       const s = await validSession();
       if (!s) throw new Error('يلزم تسجيل الدخول أولاً');
@@ -3865,33 +3877,101 @@ function notices() {
   const copyFcm = el('button', L('نسخ رمز FCM', 'Copy FCM token'), fcmRow, 'btn sm ghost');
   copyFcm.type = 'button';
   copyFcm.disabled = true;
-  try {
-    const fcm = JSON.parse(window.KineticNative?.getFcmTokenStatus?.() || '{}');
-    if (fcm.available && fcm.token) {
-      fcmInfo.textContent = L('رمز FCM جاهز على هذا الجهاز.', 'FCM token is available on this device.');
-      copyFcm.disabled = false;
-      copyFcm.onclick = async () => {
-        try {
-          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(fcm.token);
-          else {
-            const field = document.createElement('textarea');
-            field.value = fcm.token;
-            field.style.position = 'fixed';
-            field.style.opacity = '0';
-            document.body.appendChild(field);
-            field.select();
-            if (!document.execCommand('copy')) throw new Error('copy_failed');
-            field.remove();
-          }
-          toast(L('تم نسخ رمز FCM. احتفظ به ولا تنشره.', 'FCM token copied. Keep it private.'));
-        } catch (_) { toast(L('تعذر نسخ الرمز من الهاتف.', 'Could not copy the token.')); }
-      };
-    } else {
-      fcmInfo.textContent = L('لم يصل رمز FCM إلى التطبيق بعد. أغلق التطبيق وافتحه مجدداً ثم تحقق.', 'FCM token is not available yet. Restart the app and check again.');
+
+  const fcmRegistrationStatus = el('span', L('ربط الجهاز بحسابك: جارٍ الفحص…', 'Device account link: checking…'), controls, 'note-text');
+  const retryFcm = el('button', L('إعادة فحص وربط الجهاز', 'Retry device check and link'), controls, 'btn sm ghost');
+  retryFcm.type = 'button';
+  let fcmRegistrationBusy = false;
+  let currentFcmToken = '';
+
+  copyFcm.onclick = async () => {
+    if (!currentFcmToken) return;
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(currentFcmToken);
+      else {
+        const field = document.createElement('textarea');
+        field.value = currentFcmToken;
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        if (!document.execCommand('copy')) throw new Error('copy_failed');
+        field.remove();
+      }
+      toast(L('تم نسخ رمز FCM. احتفظ به ولا تنشره.', 'FCM token copied. Keep it private.'));
+    } catch (_) {
+      toast(L('تعذر نسخ الرمز من الهاتف.', 'Could not copy the token.'));
     }
-  } catch (_) {
-    fcmInfo.textContent = L('تعذر قراءة حالة FCM.', 'Could not read FCM status.');
+  };
+
+  function readNativeFcmStatus() {
+    if (!window.KineticNative || typeof window.KineticNative.getFcmTokenStatus !== 'function') {
+      throw new Error('جسر Android لا يوفّر قراءة حالة FCM.');
+    }
+    return JSON.parse(window.KineticNative.getFcmTokenStatus() || '{}');
   }
+
+  function updateFcmTokenDisplay(fcm) {
+    currentFcmToken = fcm?.available && typeof fcm.token === 'string' ? fcm.token : '';
+    copyFcm.disabled = !currentFcmToken;
+    fcmInfo.textContent = currentFcmToken
+      ? L('رمز FCM متاح على هذا الجهاز.', 'FCM token is available on this device.')
+      : L('رمز FCM غير متاح بعد.', 'FCM token is not available yet.');
+  }
+
+  async function checkAndRegisterFcmDevice() {
+    if (fcmRegistrationBusy) return;
+    fcmRegistrationBusy = true;
+    retryFcm.disabled = true;
+    fcmRegistrationStatus.textContent = L('جارٍ طلب رمز FCM من Android…', 'Requesting FCM token from Android…');
+    try {
+      if (!window.KineticNative || typeof window.KineticNative.refreshFcmToken !== 'function') {
+        throw new Error('نسخة Android لا تحتوي على أمر تحديث رمز FCM. يلزم تحديث التطبيق.');
+      }
+
+      const requestResult = window.KineticNative.refreshFcmToken();
+      if (requestResult !== 'requested') {
+        throw new Error('تعذر بدء تحديث رمز FCM من Android.');
+      }
+
+      let fcm = readNativeFcmStatus();
+      for (let attempt = 0; attempt < 12 && (!fcm.available || !fcm.token); attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        fcm = readNativeFcmStatus();
+      }
+      updateFcmTokenDisplay(fcm);
+
+      if (!fcm.available || !fcm.token) {
+        const nativeError = String(fcm.error || '').trim();
+        fcmRegistrationStatus.textContent = nativeError
+          ? L('تعذر الحصول على رمز FCM من Android (' + nativeError + ').', 'Android could not obtain an FCM token (' + nativeError + ').')
+          : L('لم يصل رمز FCM إلى التطبيق بعد. أعد المحاولة بعد قليل.', 'FCM token has not reached the app yet. Retry shortly.');
+        return;
+      }
+
+      if (!KCSupabase.hasSession()) {
+        fcmRegistrationStatus.textContent = L('رمز FCM جاهز، لكن لا توجد جلسة حساب سحابية. سجّل الدخول ثم أعد المحاولة.', 'FCM token is ready, but no cloud account session is active. Sign in, then retry.');
+        return;
+      }
+
+      fcmRegistrationStatus.textContent = L('الرمز جاهز؛ جارٍ ربط الجهاز بحسابك…', 'Token ready; linking device to your account…');
+      const result = await KCSupabase.registerFcmToken(fcm.token);
+      fcmRegistrationStatus.textContent = result?.registered
+        ? L('تم ربط هذا الجهاز بحسابك لاستقبال الإشعارات.', 'This device is linked to your account for notifications.')
+        : result?.reason === 'signed_out'
+          ? L('انتهت جلسة الحساب. سجّل الدخول ثم أعد المحاولة.', 'Account session is unavailable. Sign in and retry.')
+          : L('لم يؤكد الخادم تسجيل الجهاز. أعد المحاولة.', 'The server did not confirm device registration. Retry.');
+    } catch (error) {
+      fcmRegistrationStatus.textContent = L('تعذر ربط الجهاز: ', 'Could not link device: ') +
+        String(error?.message || error).slice(0, 180);
+    } finally {
+      fcmRegistrationBusy = false;
+      retryFcm.disabled = false;
+    }
+  }
+
+  retryFcm.onclick = checkAndRegisterFcmDevice;
+  checkAndRegisterFcmDevice();
   const pushRow = el('div', null, controls, 'info-row');
   const pushText = el('span', permissionStatus.granted
     ? L('إشعارات الهاتف مفعّلة', 'Phone notifications enabled')
