@@ -37,6 +37,9 @@ class MainActivity : FragmentActivity() {
     private var pendingBackupContent: String? = null
     private var pendingNotificationRoute: String? = null
     private var pendingNotificationId: String? = null
+    private var pendingNotificationTitle: String? = null
+    private var pendingNotificationBody: String? = null
+    private var pendingNotificationType: String? = null
     private val notificationReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             webView?.post {
@@ -55,6 +58,11 @@ class MainActivity : FragmentActivity() {
         ensureNotificationChannel()
         pendingNotificationRoute = intent?.getStringExtra("kinetic_notification_route")
         pendingNotificationId = intent?.getStringExtra("kinetic_notification_id")
+        pendingNotificationTitle = intent?.getStringExtra("gcm.n.title")
+            ?: intent?.getStringExtra("gcm.notification.title") ?: intent?.getStringExtra("title")
+        pendingNotificationBody = intent?.getStringExtra("gcm.n.body")
+            ?: intent?.getStringExtra("gcm.notification.body") ?: intent?.getStringExtra("body")
+        pendingNotificationType = intent?.getStringExtra("type")
         val notificationFilter = IntentFilter(KineticNotificationStore.ACTION)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(notificationReceiver, notificationFilter, Context.RECEIVER_NOT_EXPORTED)
@@ -214,6 +222,11 @@ class MainActivity : FragmentActivity() {
         setIntent(intent)
         pendingNotificationRoute = intent.getStringExtra("kinetic_notification_route")
         pendingNotificationId = intent.getStringExtra("kinetic_notification_id")
+        pendingNotificationTitle = intent.getStringExtra("gcm.n.title")
+            ?: intent.getStringExtra("gcm.notification.title") ?: intent.getStringExtra("title")
+        pendingNotificationBody = intent.getStringExtra("gcm.n.body")
+            ?: intent.getStringExtra("gcm.notification.body") ?: intent.getStringExtra("body")
+        pendingNotificationType = intent.getStringExtra("type")
         dispatchPendingNotificationRoute()
     }
 
@@ -222,8 +235,23 @@ class MainActivity : FragmentActivity() {
         val view = webView ?: return
         if (view.progress < 100) return
         pendingNotificationRoute = null
-        pendingNotificationId?.let { KineticNotificationStore.markRead(this, it) }
+        val notificationId = pendingNotificationId
+        if (notificationId != null) {
+            KineticNotificationStore.markRead(this, notificationId)
+        } else {
+            val title = pendingNotificationTitle
+            val body = pendingNotificationBody
+            if (!title.isNullOrBlank() && !body.isNullOrBlank()) {
+                val saved = KineticNotificationStore.add(
+                    this, title, body, pendingNotificationType ?: "general", route
+                )
+                KineticNotificationStore.markRead(this, saved.optString("id"))
+            }
+        }
         pendingNotificationId = null
+        pendingNotificationTitle = null
+        pendingNotificationBody = null
+        pendingNotificationType = null
         view.post {
             view.evaluateJavascript(
                 "window.onNativeNotificationOpened && window.onNativeNotificationOpened(" + JSONObject.quote(route) + ")", null
