@@ -2353,7 +2353,7 @@ function renderTopBar(titleText, back, { isHome = false } = {}) {
     const bellBtn = el('button', '🔔', actions, 'icon-btn');
     bellBtn.title = L('الإشعارات', 'Notifications');
     bellBtn.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
-    const count = getAlerts().length;
+    const count = getAlerts().length + remoteUnreadCount();
     if (count > 0) el('span', String(count), bellBtn, 'badge-count');
     bellBtn.onclick = notices;
   }
@@ -3711,47 +3711,68 @@ function fleet() {
   });
 }
 
-// Notifications Center
+// Notifications Center: local vehicle alerts + persisted remote push history.
+function readRemoteNotifications() {
+  try {
+    if (!window.KineticNative || typeof KineticNative.getRemoteNotifications !== 'function') return [];
+    const value = JSON.parse(KineticNative.getRemoteNotifications() || '[]');
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
+function remoteUnreadCount() { return readRemoteNotifications().filter(x => !x.read).length; }
+window.onNativeNotificationsChanged = () => {
+  const title = document.querySelector('.page-title')?.textContent;
+  if (title === L('الإشعارات', 'Notifications')) notices();
+  else if (document.querySelector('.brand-title')) home();
+};
+window.onNativeNotificationOpened = route => { if (route === 'home') home(); else notices(); };
 function notices() {
   const list = getAlerts();
-  app.textContent = '';
-  scrollTo(0, 0);
+  const remote = readRemoteNotifications().sort((a, b) => (+b.receivedAt || 0) - (+a.receivedAt || 0));
+  app.textContent = ''; scrollTo(0, 0);
   renderTopBar(L('الإشعارات', 'Notifications'), home);
-
+  const remoteCard = el('section', null, app, 'card');
+  const remoteHead = el('div', null, remoteCard, 'card-title');
+  el('b', L('إشعارات الحساب', 'Account notifications'), remoteHead);
+  if (remote.some(x => !x.read) && window.KineticNative && typeof KineticNative.markAllRemoteNotificationsRead === 'function') {
+    const readAll = el('button', L('تحديد الكل كمقروء', 'Mark all read'), remoteHead, 'btn sm ghost');
+    readAll.type = 'button';
+    readAll.onclick = () => { try { KineticNative.markAllRemoteNotificationsRead(); } catch {} notices(); };
+  }
+  if (!remote.length) el('p', L('لا توجد إشعارات حساب جديدة.', 'No account notifications yet.'), remoteCard, 'note-text');
+  else remote.forEach(x => {
+    const item = el('div', null, remoteCard, 'group-item');
+    item.style.gap = '8px'; item.style.opacity = x.read ? '.72' : '1';
+    const head = el('div', null, item, 'card-title');
+    el('b', x.title || 'Kinetic Car', head);
+    if (!x.read) el('span', L('جديد', 'New'), head, 'pill success');
+    el('p', x.body || '', item, 'note-text');
+    el('small', new Date(+x.receivedAt || Date.now()).toLocaleString(AR ? 'ar' : 'en'), item, 'muted');
+    if (!x.read && window.KineticNative && typeof KineticNative.markRemoteNotificationRead === 'function') {
+      const mark = el('button', L('تحديد كمقروء', 'Mark as read'), item, 'btn sm ghost');
+      mark.type = 'button';
+      mark.onclick = () => { try { KineticNative.markRemoteNotificationRead(String(x.id || '')); } catch {} notices(); };
+    }
+  });
+  const localCard = el('section', null, app, 'card');
+  el('div', L('تنبيهات المركبات', 'Vehicle alerts'), localCard, 'card-title');
   if (!list.length) {
-    const empty = el('div', null, app, 'card empty-state');
-    el('span', '✅', empty, 'e-ico');
-    el('h3', L('كل شيء تمام!', 'All good!'), empty);
-    el('p', L('لا توجد مواعيد زيت أو وثائق أو صيانة قريبة.', 'No oil, document, or maintenance alerts due soon.'), empty);
+    el('p', L('لا توجد مواعيد زيت أو وثائق أو صيانة قريبة.', 'No oil, document, or maintenance alerts due soon.'), localCard, 'note-text');
     return;
   }
-
   [
-    ['all', L('الكل', 'All'), '📋'],
-    ['oil', L('الزيت', 'Oil'), '🛢️'],
-    ['docs', L('الوثائق', 'Documents'), '📄'],
-    ['maint', L('الصيانة', 'Maintenance'), '🔧']
+    ['all', L('الكل', 'All'), '📋'], ['oil', L('الزيت', 'Oil'), '🛢️'],
+    ['docs', L('الوثائق', 'Documents'), '📄'], ['maint', L('الصيانة', 'Maintenance'), '🔧']
   ].forEach(([g, label, ico], i) => {
     const rows = list.filter(x => g === 'all' || x.group === g);
-    const d = el('details', null, app, 'group');
-    d.open = i === 0;
-    const s = el('summary', null, d);
-    el('span', ico, s);
-    el('b', label, s);
-    el('em', String(rows.length), s);
-    if (!rows.length) {
-      el('div', L('لا يوجد شيء', 'Nothing here'), d, 'group-item');
-    } else {
-      rows.forEach(x => {
-        const item = el('div', null, d, 'group-item');
-        el('span', x.text, item);
-        const car = cars.find(c => c.id === x.carId);
-        if (car) {
-          const go = el('button', L('فتح', 'Open'), item, 'btn sm ghost');
-          go.onclick = () => carScreen(car);
-        }
-      });
-    }
+    const d = el('details', null, localCard, 'group'); d.open = i === 0;
+    const s = el('summary', null, d); el('span', ico, s); el('b', label, s); el('em', String(rows.length), s);
+    if (!rows.length) el('div', L('لا يوجد شيء', 'Nothing here'), d, 'group-item');
+    else rows.forEach(x => {
+      const item = el('div', null, d, 'group-item'); el('span', x.text, item);
+      const car = cars.find(c => c.id === x.carId);
+      if (car) { const go = el('button', L('فتح', 'Open'), item, 'btn sm ghost'); go.onclick = () => carScreen(car); }
+    });
   });
 }
 

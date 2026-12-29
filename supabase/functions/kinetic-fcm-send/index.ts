@@ -129,11 +129,17 @@ Deno.serve(async (req: Request) => {
           body: JSON.stringify({
             message: {
               token: row.token,
-              notification: { title, body },
-              data: Object.fromEntries(Object.entries(input.data ?? {})
-                .filter(([k, v]) => /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(k) && typeof v === "string")
-                .slice(0, 10)),
-              android: { priority: "HIGH", notification: { channel_id: "kinetic_general_notifications" } },
+              // Data-only delivery ensures Android's FirebaseMessagingService receives
+              // the push while the app is backgrounded, so it can persist the in-app history
+              // and render the system notification itself.
+              data: {
+                ...Object.fromEntries(Object.entries(input.data ?? {})
+                  .filter(([k, v]) => /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(k) && typeof v === "string")
+                  .slice(0, 10)),
+                title,
+                body,
+              },
+              android: { priority: "HIGH" },
             },
           }),
         }

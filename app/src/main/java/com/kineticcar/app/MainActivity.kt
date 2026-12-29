@@ -1,6 +1,9 @@
 package com.kineticcar.app
 
 import androidx.fragment.app.FragmentActivity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import com.google.firebase.messaging.FirebaseMessaging
 import android.graphics.Color
 import android.content.Intent
@@ -32,6 +35,20 @@ class MainActivity : FragmentActivity() {
     private val backupOpenRequestCode = 7404
     private var systemBackCallback: OnBackInvokedCallback? = null
     private var pendingBackupContent: String? = null
+    private var pendingNotificationRoute: String? = null
+    private var pendingNotificationId: String? = null
+    private var pendingNotificationTitle: String? = null
+    private var pendingNotificationBody: String? = null
+    private var pendingNotificationType: String? = null
+    private val notificationReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            webView?.post {
+                webView?.evaluateJavascript(
+                    "window.onNativeNotificationsChanged && window.onNativeNotificationsChanged()", null
+                )
+            }
+        }
+    }
     private lateinit var fallback: TextView
     private val trustedHost = "appassets.androidplatform.net"
     private val trustedPrefix = "https://$trustedHost/assets/kinetic/"
@@ -39,6 +56,20 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ensureNotificationChannel()
+        pendingNotificationRoute = intent?.getStringExtra("kinetic_notification_route")
+        pendingNotificationId = intent?.getStringExtra("kinetic_notification_id")
+        pendingNotificationTitle = intent?.getStringExtra("gcm.n.title")
+            ?: intent?.getStringExtra("gcm.notification.title") ?: intent?.getStringExtra("title")
+        pendingNotificationBody = intent?.getStringExtra("gcm.n.body")
+            ?: intent?.getStringExtra("gcm.notification.body") ?: intent?.getStringExtra("body")
+        pendingNotificationType = intent?.getStringExtra("type")
+        val notificationFilter = IntentFilter(KineticNotificationStore.ACTION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(notificationReceiver, notificationFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(notificationReceiver, notificationFilter)
+        }
         FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
             getSharedPreferences("kinetic_fcm", MODE_PRIVATE).edit()
                 .putString("fcm_token", token)
@@ -155,6 +186,11 @@ class MainActivity : FragmentActivity() {
                 request: WebResourceRequest
             ): Boolean = !KineticWebViewPolicy.isAllowedNavigation(request.url.toString())
 
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                dispatchPendingNotificationRoute()
+            }
+
             override fun onReceivedError(
                 view: WebView,
                 request: WebResourceRequest,
@@ -179,6 +215,48 @@ class MainActivity : FragmentActivity() {
         view.addJavascriptInterface(biometricBridge!!, KineticBiometricBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingNotificationRoute = intent.getStringExtra("kinetic_notification_route")
+        pendingNotificationId = intent.getStringExtra("kinetic_notification_id")
+        pendingNotificationTitle = intent.getStringExtra("gcm.n.title")
+            ?: intent.getStringExtra("gcm.notification.title") ?: intent.getStringExtra("title")
+        pendingNotificationBody = intent.getStringExtra("gcm.n.body")
+            ?: intent.getStringExtra("gcm.notification.body") ?: intent.getStringExtra("body")
+        pendingNotificationType = intent.getStringExtra("type")
+        dispatchPendingNotificationRoute()
+    }
+
+    private fun dispatchPendingNotificationRoute() {
+        val route = pendingNotificationRoute ?: return
+        val view = webView ?: return
+        if (view.progress < 100) return
+        pendingNotificationRoute = null
+        val notificationId = pendingNotificationId
+        if (notificationId != null) {
+            KineticNotificationStore.markRead(this, notificationId)
+        } else {
+            val title = pendingNotificationTitle
+            val body = pendingNotificationBody
+            if (!title.isNullOrBlank() && !body.isNullOrBlank()) {
+                val saved = KineticNotificationStore.add(
+                    this, title, body, pendingNotificationType ?: "general", route
+                )
+                KineticNotificationStore.markRead(this, saved.optString("id"))
+            }
+        }
+        pendingNotificationId = null
+        pendingNotificationTitle = null
+        pendingNotificationBody = null
+        pendingNotificationType = null
+        view.post {
+            view.evaluateJavascript(
+                "window.onNativeNotificationOpened && window.onNativeNotificationOpened(" + JSONObject.quote(route) + ")", null
+            )
+        }
     }
 
     private fun dispatchSystemBack() {
@@ -301,6 +379,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(notificationReceiver) } catch (_: Exception) { }
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null
         nativeBridge?.close()

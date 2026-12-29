@@ -99,6 +99,22 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
+    fun getRemoteNotifications(): String =
+        KineticNotificationStore.list(activity.applicationContext).toString()
+
+    @JavascriptInterface
+    fun markRemoteNotificationRead(notificationId: String): String {
+        if (notificationId.length > 64 || !notificationId.matches(Regex("[A-Za-z0-9_-]+"))) return "rejected"
+        return if (KineticNotificationStore.markRead(activity.applicationContext, notificationId)) "updated" else "not_found"
+    }
+
+    @JavascriptInterface
+    fun markAllRemoteNotificationsRead(): String {
+        KineticNotificationStore.markAllRead(activity.applicationContext)
+        return "updated"
+    }
+
+    @JavascriptInterface
     fun getFcmTokenStatus(): String {
         val prefs = activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
         val token = prefs.getString("fcm_token", null)
