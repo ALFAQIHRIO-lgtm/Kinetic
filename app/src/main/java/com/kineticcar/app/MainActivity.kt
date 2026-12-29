@@ -1,6 +1,7 @@
 package com.kineticcar.app
 
 import androidx.fragment.app.FragmentActivity
+import com.google.firebase.messaging.FirebaseMessaging
 import android.graphics.Color
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -38,6 +39,11 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ensureNotificationChannel()
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            getSharedPreferences("kinetic_fcm", MODE_PRIVATE).edit()
+                .putString("fcm_token", token)
+                .putLong("fcm_token_updated_at", System.currentTimeMillis()).apply()
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             systemBackCallback = OnBackInvokedCallback { dispatchSystemBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
