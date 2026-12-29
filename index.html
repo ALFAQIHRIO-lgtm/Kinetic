@@ -1601,7 +1601,7 @@ const KCSupabase = (() => {
   const writeSession = s => {
     if (!s || typeof s.access_token !== 'string' || typeof s.refresh_token !== 'string') return false;
     const saved = { ...s };
-    if (!Number.isFinite(Number(saved.expires_at)) && Number.isFinite(Number(saved.expires_in))) {
+    if ((saved.expires_at == null || !Number.isFinite(Number(saved.expires_at))) && Number.isFinite(Number(saved.expires_in))) {
       saved.expires_at = Math.floor(Date.now() / 1000) + Number(saved.expires_in);
     }
     try { localStorage.setItem(cfg.authStorageKey, JSON.stringify(saved)); return true; }
