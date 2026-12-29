@@ -1,6 +1,6 @@
 package com.kineticcar.app
 
-import android.app.Activity
+import androidx.fragment.app.FragmentActivity
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
@@ -12,9 +12,10 @@ import android.widget.TextView
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
 
-class MainActivity : Activity() {
+class MainActivity : FragmentActivity() {
     private val session = DiagnosticSessionController()
     private var webView: WebView? = null
+    private var biometricBridge: KineticBiometricBridge? = null
     private lateinit var fallback: TextView
     private val trustedHost = "appassets.androidplatform.net"
     private val trustedPrefix = "https://$trustedHost/assets/kinetic/"
@@ -91,12 +92,17 @@ class MainActivity : Activity() {
 
         // Install before the first trusted document executes; all other navigation is denied.
         view.addJavascriptInterface(KineticWebBridge { session.state }, KineticWebBridge.BRIDGE_NAME)
+        biometricBridge = KineticBiometricBridge(this, view)
+        view.addJavascriptInterface(biometricBridge!!, KineticBiometricBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
     }
 
     private fun showFallback(failedView: WebView) {
         if (webView !== failedView) return
+        biometricBridge?.close()
+        biometricBridge = null
+        failedView.removeJavascriptInterface(KineticBiometricBridge.BRIDGE_NAME)
         failedView.removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
         failedView.stopLoading()
         failedView.loadUrl("about:blank")
@@ -107,6 +113,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        biometricBridge?.close()
+        biometricBridge = null
+        webView?.removeJavascriptInterface(KineticBiometricBridge.BRIDGE_NAME)
         webView?.apply {
             removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
             stopLoading()
