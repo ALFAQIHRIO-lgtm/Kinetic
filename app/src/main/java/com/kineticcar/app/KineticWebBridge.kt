@@ -215,6 +215,9 @@ class KineticWebBridge(
                 override fun onDisconnected() {
                     synchronized(commandExecutionLock) {
                         if (attemptGate.isCurrent(attemptToken)) {
+                            // A transport-loss callback is terminal for this generation.
+                            // Invalidate protocol workers before releasing the session lock.
+                            attemptGate.invalidate()
                             try { engine?.close() } catch (_: Exception) { }
                             engine = null
                             session.reset()
