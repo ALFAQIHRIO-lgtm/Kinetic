@@ -13,7 +13,7 @@ class LocalReminderSchedulerTest {
     @Test
     fun acceptsOnlyOpaqueIdsAndSupportedCategories() {
         val payload = JSONArray().put(JSONObject()
-            .put("id", "lr-0123456789abcdef0123456789abcdef")
+            .put("key", "lrk-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
             .put("category", "oil")
             .put("at", 2_000_000_000_000L)
             .put("arabic", true)).toString()
@@ -26,7 +26,7 @@ class LocalReminderSchedulerTest {
     @Test
     fun rejectsVehicleIdentifiersAndUnknownCategories() {
         val raw = JSONArray().put(JSONObject()
-            .put("id", "vehicle-123")
+            .put("key", "vehicle-123")
             .put("category", "maintenance")
             .put("at", 2_000_000_000_000L)).toString()
         assertThrows(IllegalArgumentException::class.java) {
@@ -45,7 +45,7 @@ class LocalReminderSchedulerTest {
     fun rejectsOversizedScheduleSets() {
         val items = JSONArray()
         repeat(501) { index ->
-            items.put(JSONObject().put("id", "lr-" + index.toString(16).padStart(32, '0'))
+            items.put(JSONObject().put("key", "lrk-" + index.toString(16).padStart(64, '0'))
                 .put("category", "oil").put("at", 2_000_000_000_000L))
         }
         assertThrows(IllegalArgumentException::class.java) {
