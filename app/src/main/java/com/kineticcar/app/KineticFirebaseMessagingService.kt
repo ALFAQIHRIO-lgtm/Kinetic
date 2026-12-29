@@ -41,6 +41,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             putExtra("kinetic_notification_route", route)
             putExtra("kinetic_notification_id", notificationId)
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         val pending = launch?.let {
             PendingIntent.getActivity(this, notificationId.hashCode(), it,
