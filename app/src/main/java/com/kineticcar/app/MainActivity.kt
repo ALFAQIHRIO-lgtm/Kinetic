@@ -264,6 +264,7 @@ class MainActivity : FragmentActivity() {
         pendingFileChooser = null
         nativeBridge?.close()
         nativeBridge = null
+        biometricBridge?.close()
         webView?.removeJavascriptInterface(KineticBiometricBridge.BRIDGE_NAME)
         biometricBridge = null
         webView?.apply {
