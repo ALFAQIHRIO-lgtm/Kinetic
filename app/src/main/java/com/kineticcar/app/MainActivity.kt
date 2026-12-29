@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private val session = DiagnosticSessionController()
     private var webView: WebView? = null
     private var nativeBridge: KineticWebBridge? = null
+    private var biometricBridge: KineticBiometricBridge? = null
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
     private val fileChooserRequestCode = 7402
     private val backupSaveRequestCode = 7403
@@ -133,6 +134,8 @@ class MainActivity : Activity() {
         // Install before the first trusted document executes; all other navigation is denied.
         nativeBridge = KineticWebBridge(this, session, { filename, content -> requestBackupSave(filename, content) }, { requestBackupOpen() })
         view.addJavascriptInterface(nativeBridge!!, KineticWebBridge.BRIDGE_NAME)
+        biometricBridge = KineticBiometricBridge(this, view)
+        view.addJavascriptInterface(biometricBridge!!, KineticBiometricBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
     }
@@ -247,6 +250,7 @@ class MainActivity : Activity() {
         pendingFileChooser = null
         if (webView !== failedView) return
         failedView.removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
+        failedView.removeJavascriptInterface(KineticBiometricBridge.BRIDGE_NAME)
         failedView.stopLoading()
         failedView.loadUrl("about:blank")
         failedView.removeAllViews()
@@ -260,6 +264,8 @@ class MainActivity : Activity() {
         pendingFileChooser = null
         nativeBridge?.close()
         nativeBridge = null
+        webView?.removeJavascriptInterface(KineticBiometricBridge.BRIDGE_NAME)
+        biometricBridge = null
         webView?.apply {
             removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
             stopLoading()
