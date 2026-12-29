@@ -1,8 +1,10 @@
 package com.kineticcar.app
 
 import androidx.fragment.app.FragmentActivity
+import com.google.firebase.messaging.FirebaseMessaging
 import android.graphics.Color
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -36,6 +38,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ensureNotificationChannel()
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            getSharedPreferences("kinetic_fcm", MODE_PRIVATE).edit()
+                .putString("fcm_token", token)
+                .putLong("fcm_token_updated_at", System.currentTimeMillis()).apply()
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             systemBackCallback = OnBackInvokedCallback { dispatchSystemBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -44,6 +52,38 @@ class MainActivity : FragmentActivity() {
             )
         }
         openKineticUi()
+    }
+
+    @Deprecated("Android runtime permission result callback")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == KineticWebBridge.REQUEST_NOTIFICATION_PERMISSION) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            webView?.post {
+                webView?.evaluateJavascript(
+                    "window.onNativeNotificationPermissionChanged && window.onNativeNotificationPermissionChanged($granted)",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            val channel = android.app.NotificationChannel(
+                KineticWebBridge.NOTIFICATION_CHANNEL_ID,
+                "Kinetic Car",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "تنبيهات الصيانة والحساب من Kinetic Car"
+            }
+            manager.createNotificationChannel(channel)
+        }
     }
 
     private fun openKineticUi() {
