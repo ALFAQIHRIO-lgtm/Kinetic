@@ -1,26 +1,48 @@
 package com.kineticcar.app
 
-import android.app.Activity
+import androidx.fragment.app.FragmentActivity
 import android.graphics.Color
+import android.content.Intent
+import android.net.Uri
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebView
 import android.os.Bundle
+import android.os.Build
+import android.window.OnBackInvokedCallback
 import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.TextView
+import org.json.JSONObject
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
 
-class MainActivity : Activity() {
+class MainActivity : FragmentActivity() {
     private val session = DiagnosticSessionController()
     private var webView: WebView? = null
+    private var nativeBridge: KineticWebBridge? = null
+    private var biometricBridge: KineticBiometricBridge? = null
+    private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
+    private val fileChooserRequestCode = 7402
+    private val backupSaveRequestCode = 7403
+    private val backupOpenRequestCode = 7404
+    private var systemBackCallback: OnBackInvokedCallback? = null
+    private var pendingBackupContent: String? = null
     private lateinit var fallback: TextView
     private val trustedHost = "appassets.androidplatform.net"
     private val trustedPrefix = "https://$trustedHost/assets/kinetic/"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) {
+            systemBackCallback = OnBackInvokedCallback { dispatchSystemBack() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                systemBackCallback!!
+            )
+        }
         openKineticUi()
     }
 
@@ -43,12 +65,32 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = false
-            allowContentAccess = false
+            allowContentAccess = true
             allowFileAccessFromFileURLs = false
             allowUniversalAccessFromFileURLs = false
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(false)
+        }
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: WebChromeClient.FileChooserParams?
+            ): Boolean {
+                if (filePathCallback == null || fileChooserParams == null) return false
+                pendingFileChooser?.onReceiveValue(null)
+                pendingFileChooser = filePathCallback
+                return try {
+                    val intent = fileChooserParams.createIntent()
+                    startActivityForResult(intent, fileChooserRequestCode)
+                    true
+                } catch (_: Exception) {
+                    pendingFileChooser?.onReceiveValue(null)
+                    pendingFileChooser = null
+                    false
+                }
+            }
         }
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
@@ -90,14 +132,125 @@ class MainActivity : Activity() {
         }
 
         // Install before the first trusted document executes; all other navigation is denied.
-        view.addJavascriptInterface(KineticWebBridge { session.state }, KineticWebBridge.BRIDGE_NAME)
+        nativeBridge = KineticWebBridge(this, session, { filename, content -> requestBackupSave(filename, content) }, { requestBackupOpen() })
+        view.addJavascriptInterface(nativeBridge!!, KineticWebBridge.BRIDGE_NAME)
+        biometricBridge = KineticBiometricBridge(this, view)
+        view.addJavascriptInterface(biometricBridge!!, KineticBiometricBridge.BRIDGE_NAME)
         setContentView(view)
         view.loadUrl(trustedPrefix + "index.html")
     }
 
+    private fun dispatchSystemBack() {
+        val view = webView
+        if (view == null) {
+            finish()
+            return
+        }
+        // The app is a single-Activity SPA. Let its current screen handler run first;
+        // finish the Activity only when the user is already on the home screen.
+        view.evaluateJavascript(
+            "(function(){try{return window.__kineticHandleSystemBack ? window.__kineticHandleSystemBack() : false;}catch(e){return false;}})()"
+        ) { result ->
+            if (result != "true" && !isFinishing) finish()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (Build.VERSION.SDK_INT < 33) dispatchSystemBack()
+        else super.onBackPressed()
+    }
+
+    @Deprecated("Handled for Android WebView file chooser compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == backupSaveRequestCode) {
+            val content = pendingBackupContent
+            pendingBackupContent = null
+            val success = resultCode == RESULT_OK && data?.data != null && content != null && try {
+                contentResolver.openOutputStream(data.data!!, "w")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) } ?: throw IllegalStateException("Unable to open destination")
+                true
+            } catch (_: Exception) { false }
+            notifyBackupSaveResult(success)
+            return
+        }
+        if (requestCode == backupOpenRequestCode) {
+            if (resultCode != RESULT_OK || data?.data == null) {
+                notifyBackupOpenResult(null)
+                return
+            }
+            val content = try {
+                contentResolver.openInputStream(data.data!!)?.use { input ->
+                    val bytes = input.readBytes()
+                    if (bytes.size > 10 * 1024 * 1024) throw IllegalStateException("Backup exceeds 10 MB")
+                    String(bytes, Charsets.UTF_8)
+                } ?: throw IllegalStateException("Unable to read selected backup")
+            } catch (_: Exception) {
+                null
+            }
+            notifyBackupOpenResult(content)
+            return
+        }
+        if (requestCode != fileChooserRequestCode) return
+        val callback = pendingFileChooser ?: return
+        pendingFileChooser = null
+        val results = if (resultCode == RESULT_OK) {
+            WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                ?: data?.data?.let { arrayOf(it) }
+        } else null
+        callback.onReceiveValue(results)
+    }
+
+
+    private fun requestBackupSave(filename: String, content: String): Boolean {
+        if (pendingBackupContent != null || content.toByteArray(Charsets.UTF_8).size > 10 * 1024 * 1024) return false
+        pendingBackupContent = content
+        return try {
+            val safeName = filename.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "kinetic-car-backup.json" }
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, safeName)
+            }
+            startActivityForResult(intent, backupSaveRequestCode)
+            true
+        } catch (_: Exception) {
+            pendingBackupContent = null
+            false
+        }
+    }
+
+    private fun requestBackupOpen(): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
+            }
+            startActivityForResult(intent, backupOpenRequestCode)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun notifyBackupOpenResult(content: String?) {
+        val view = webView ?: return
+        val value = content?.let { JSONObject.quote(it) } ?: "null"
+        view.post { view.evaluateJavascript("window.onNativeBackupOpened && window.onNativeBackupOpened($value)", null) }
+    }
+
+    private fun notifyBackupSaveResult(success: Boolean) {
+        val view = webView ?: return
+        view.post { view.evaluateJavascript("window.onNativeBackupSaved && window.onNativeBackupSaved(${success})", null) }
+    }
+
     private fun showFallback(failedView: WebView) {
+        pendingFileChooser?.onReceiveValue(null)
+        pendingFileChooser = null
         if (webView !== failedView) return
         failedView.removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
+        failedView.removeJavascriptInterface(KineticBiometricBridge.BRIDGE_NAME)
         failedView.stopLoading()
         failedView.loadUrl("about:blank")
         failedView.removeAllViews()
@@ -107,6 +260,13 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingFileChooser?.onReceiveValue(null)
+        pendingFileChooser = null
+        nativeBridge?.close()
+        nativeBridge = null
+        biometricBridge?.close()
+        webView?.removeJavascriptInterface(KineticBiometricBridge.BRIDGE_NAME)
+        biometricBridge = null
         webView?.apply {
             removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
             stopLoading()
