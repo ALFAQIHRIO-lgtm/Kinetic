@@ -3,9 +3,12 @@ package com.kineticcar.app
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.json.JSONArray
 import org.json.JSONObject
 
+@RunWith(RobolectricTestRunner::class)
 class LocalReminderSchedulerTest {
     @Test
     fun acceptsOnlyOpaqueIdsAndSupportedCategories() {
