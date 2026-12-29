@@ -17,8 +17,8 @@ import org.json.JSONObject
  * Attach only to a WebView that loads trusted, app-owned content.
  */
 class KineticWebBridge(
-    private val sessionState: () -> DiagnosticSessionState,
-    private val activity: Activity? = null
+    private val activity: Activity? = null,
+    private val sessionState: () -> DiagnosticSessionState
 ) {
 
     @JavascriptInterface
