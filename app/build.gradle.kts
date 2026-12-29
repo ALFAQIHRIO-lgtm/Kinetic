@@ -10,8 +10,8 @@ android {
         applicationId = "com.kineticcar.app.preview574.test165"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "5.7.4-android-preview-test165"
+        versionCode = 7
+        versionName = "5.7.5-android-preview-test165"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
