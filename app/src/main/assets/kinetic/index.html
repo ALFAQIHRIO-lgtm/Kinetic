@@ -2449,11 +2449,6 @@ async function localReminderFingerprint(source) {
   return 'rf-' + Array.from(new Uint8Array(digest).slice(0, 12),
     byte => byte.toString(16).padStart(2, '0')).join('');
 }
-function localReminderAtNine(timestamp) {
-  const date = new Date(timestamp);
-  date.setHours(9, 0, 0, 0);
-  return date.getTime();
-}
 async function buildLocalReminderSchedule() {
   const prefs = readLocalReminderPreferences();
   if (!prefs.push_enabled) return [];
@@ -2467,7 +2462,8 @@ async function buildLocalReminderSchedule() {
   const schedules = [];
   const add = async (source, category, timestamp) => {
     if (!enabled[category] || !Number.isFinite(timestamp)) return;
-    let at = localReminderAtNine(timestamp);
+    // Preserve the exact due timestamp; do not silently move user-selected times to 09:00.
+    let at = timestamp;
     if (at <= now) at = now + 60 * 1000;
     schedules.push({
       id: localReminderOpaqueId(),
