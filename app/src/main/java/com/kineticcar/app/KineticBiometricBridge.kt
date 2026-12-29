@@ -1,6 +1,6 @@
 package com.kineticcar.app
 
-import android.app.Activity
+import androidx.fragment.app.FragmentActivity
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -22,7 +22,7 @@ import javax.crypto.spec.GCMParameterSpec
  * where supported and requires strong biometric authentication for every use.
  */
 class KineticBiometricBridge(
-    private val activity: Activity,
+    private val activity: FragmentActivity,
     private val webView: WebView
 ) {
     companion object {
