@@ -4164,13 +4164,9 @@ function vaultManagementScreen() {
     const disable = el('button', L('تعطيل الدخول بالبصمة', 'Disable biometric unlock'), card, 'btn ghost');
     disable.type = 'button'; disable.style.width = '100%';
     disable.onclick = () => {
-      if (!window.confirm(L('هل تريد تعطيل الدخول بالبصمة؟ ستظل الخزنة محمية بكلمة المرور.', 'Disable biometric unlock? Your vault will remain protected by its password.'))) return;
       disable.disabled = true;
       window.KineticBiometric.disable();
     };
-    const reconfigure = el('button', L('إعادة إعداد البصمة', 'Reconfigure biometrics'), card, 'btn ghost');
-    reconfigure.type = 'button'; reconfigure.style.width = '100%'; reconfigure.style.marginTop = '8px';
-    reconfigure.onclick = () => window.KineticBiometric.disable();
   } else {
     const enable = el('button', L('تفعيل الدخول بالبصمة', 'Enable biometric unlock'), card, 'btn primary');
     enable.type = 'button'; enable.style.width = '100%';
