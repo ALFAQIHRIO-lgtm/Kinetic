@@ -1194,6 +1194,11 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
   color:#ffffff;box-shadow:0 0 14px rgba(8,127,145,.22)
 }
 
+
+.kc-date-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.kc-date-part{display:flex;flex-direction:column;gap:6px;min-width:0}
+.kc-date-part-label{font-size:12px;font-weight:700;color:var(--ink-soft);text-align:center}
+.kc-date-part-input{width:100%;min-width:0;text-align:center;direction:ltr;font-variant-numeric:lining-nums tabular-nums;letter-spacing:.04em}
 </style>
 </head>
 <body>
@@ -1284,7 +1289,7 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
   }
   function makeRecoveryKey() { return b64(bytes(32)); }
   async function createEnvelope(payload, password) {
-    if (typeof password !== 'string' || password.length < 10) throw new Error('Use a password/passphrase of at least 10 characters for this prototype.');
+    if (typeof password !== 'string' || !/^\d{6}$/.test(password)) throw new Error('Use exactly 6 digits for the vault password.');
     const recoveryKey = makeRecoveryKey();
     const rawDek = bytes(32);
     const dek = await subtle().importKey('raw', rawDek, 'AES-GCM', false, ['encrypt','decrypt']);
@@ -1540,13 +1545,14 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
       if (!envelope) throw new Error('Encrypted vault is not initialized.');
       return JSON.stringify({ format: 'kinetic-car-encrypted-backup', version: 1, exportedAt: new Date().toISOString(), envelope }, null, 2);
     }
-    async restoreEncrypted(rawText, secret, method) {
+    async restoreEncrypted(rawText, secret, method, beforeCommit = null) {
       if (typeof rawText !== 'string' || new TextEncoder().encode(rawText).byteLength > MAX_BACKUP_BYTES) throw new Error('Backup is empty or exceeds the 10 MiB limit.');
       const backup = JSON.parse(rawText);
       if (!backup || backup.format !== 'kinetic-car-encrypted-backup' || backup.version !== 1) throw new Error('Unsupported encrypted backup format.');
       this.crypto.validateEnvelope(backup.envelope);
       const payload = await this.crypto.openEnvelope(backup.envelope, secret, method === 'recovery' ? 'recovery' : 'password');
       if (!payload || !Array.isArray(payload.vehicles)) throw new Error('Restored garage payload is invalid.');
+      if (typeof beforeCommit === 'function') await beforeCommit(structuredClone(payload));
       const nextRaw = JSON.stringify(backup.envelope);
       const previousRaw = this.storage.getItem(ENVELOPE_KEY);
       this.storage.setItem(ENVELOPE_KEY, nextRaw);
@@ -1576,7 +1582,6 @@ const KC_CLOUD_CONFIG = Object.freeze({
   enabled: true, // Enables only explicitly invoked cloud operations; no automatic sync or background requests.
   supabaseUrl: 'https://mqueluipemntapgerbpg.supabase.co',
   publishableKey: 'sb_publishable_hZmIPdvEyLYSd9y7YXeAkg_cJuXNcWv',
-  siteUrl: 'https://guileless-gecko-163123.netlify.app',
   authStorageKey: 'kinetic-car-supabase-session-v1'
 });
 
@@ -1601,7 +1606,11 @@ const KCSupabase = (() => {
   };
   const writeSession = s => {
     if (!s || typeof s.access_token !== 'string' || typeof s.refresh_token !== 'string') return false;
-    try { localStorage.setItem(cfg.authStorageKey, JSON.stringify(s)); return true; }
+    const saved = { ...s };
+    if ((saved.expires_at == null || !Number.isFinite(Number(saved.expires_at))) && Number.isFinite(Number(saved.expires_in))) {
+      saved.expires_at = Math.floor(Date.now() / 1000) + Number(saved.expires_in);
+    }
+    try { localStorage.setItem(cfg.authStorageKey, JSON.stringify(saved)); return true; }
     catch { throw new Error('تعذر حفظ جلسة الدخول على هذا الجهاز'); }
   };
   const clearSession = () => { try { localStorage.removeItem(cfg.authStorageKey); } catch {} };
@@ -1652,19 +1661,16 @@ const KCSupabase = (() => {
     isConfigured: configured,
     testConnection: async () => request('/auth/v1/settings'),
     hasSession: () => !!readSession(),
-    signUp: async (email, password) => {
-      const data = await request('/auth/v1/signup', {
+    sendPhoneOtp: phone => request('/auth/v1/otp', {
+      method: 'POST',
+      body: { phone: String(phone), create_user: true }
+    }),
+    verifyPhoneOtp: async (phone, token) => {
+      const data = await request('/auth/v1/verify', {
         method: 'POST',
-        body: { email: String(email).trim(), password: String(password), options: { emailRedirectTo: cfg.siteUrl } }
+        body: { phone: String(phone), token: String(token), type: 'sms' }
       });
-      if (data?.access_token && data?.refresh_token) writeSession(data);
-      return data;
-    },
-    signIn: async (email, password) => {
-      const data = await request('/auth/v1/token?grant_type=password', {
-        method: 'POST', body: { email: String(email).trim(), password: String(password) }
-      });
-      writeSession(data);
+      if (!writeSession(data)) throw new Error('لم تُنشأ جلسة دخول صالحة. أعد طلب رمز التحقق.');
       return data;
     },
     signOut: async () => {
@@ -1674,10 +1680,6 @@ const KCSupabase = (() => {
         finally { clearSession(); }
       } else clearSession();
     },
-    sendPasswordReset: email => request('/auth/v1/recover', {
-      method: 'POST',
-      body: { email: String(email).trim(), redirect_to: cfg.siteUrl }
-    }),
     getUser: async () => {
       const s = await validSession();
       if (!s) return null;
@@ -1950,14 +1952,12 @@ function validateBackupPayload(parsed) {
 }
 
 function createPreRestoreSnapshot() {
-  const current = localStorage.getItem(KEY);
+  const vaultKey = 'kinetic-car-encrypted-vault-v1';
+  const current = localStorage.getItem(vaultKey);
   if (current == null) return true;
-  // Preserve the exact pre-restore bytes, not a re-serialized approximation.
-  localStorage.setItem(RESTORE_SNAPSHOT_KEY, JSON.stringify({
-    createdAt: Date.now(),
-    sourceKey: KEY,
-    data: current
-  }));
+  const snapshot = JSON.stringify({ createdAt: Date.now(), sourceKey: vaultKey, data: current });
+  localStorage.setItem(RESTORE_SNAPSHOT_KEY, snapshot);
+  if (localStorage.getItem(RESTORE_SNAPSHOT_KEY) !== snapshot) throw new Error('تعذر التحقق من نقطة الرجوع قبل الاستعادة.');
   return true;
 }
 
@@ -2283,6 +2283,15 @@ function appendMicIcon(parent, strokeWidth = '2') {
 }
 
 function renderTopBar(titleText, back, { isHome = false } = {}) {
+  // Android system back (including left/right edge gestures) follows the same
+  // screen callback as the visible in-app back button.
+  window.__kineticBackHandler = typeof back === 'function' ? back : null;
+  window.__kineticHandleSystemBack = () => {
+    const handler = window.__kineticBackHandler;
+    if (typeof handler !== 'function') return false;
+    handler();
+    return true;
+  };
   app.classList.toggle('home-layout', isHome);
   // Hide the persistent navigation on secondary screens without destroying it.
   mainNav.hidden = true;
@@ -2381,7 +2390,34 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
     const lab = el('label', label, wrap);
     lab.htmlFor = id;
     let inp;
-    if (type === 'select') {
+    if (type === 'date') {
+      const dateParts = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const dateWrap = el('div', null, wrap, 'kc-date-fields');
+      dateWrap.dir = 'rtl';
+      const makeDatePart = (part, arLabel, enLabel, val, max) => {
+        const group = el('label', null, dateWrap, 'kc-date-part');
+        el('span', L(arLabel, enLabel), group, 'kc-date-part-label');
+        const field = el('input', null, group, 'kc-date-part-input');
+        field.type = 'text'; field.inputMode = 'numeric'; field.pattern = '[0-9]*';
+        field.autocomplete = 'off'; field.maxLength = max; field.placeholder = part;
+        field.value = val || ''; field.dir = 'ltr'; field.lang = 'en';
+        field.setAttribute('aria-label', L(arLabel, enLabel));
+        field.addEventListener('input', () => {
+          field.value = field.value.replace(/[^0-9]/g, '').slice(0, max);
+        });
+        return field;
+      };
+      const day = makeDatePart('DD', 'اليوم', 'Day', dateParts ? dateParts[3] : '', 2);
+      const month = makeDatePart('MM', 'الشهر', 'Month', dateParts ? dateParts[2] : '', 2);
+      const year = makeDatePart('YYYY', 'السنة', 'Year', dateParts ? dateParts[1] : '', 4);
+      inp = {
+        get value() {
+          if (!day.value && !month.value && !year.value) return '';
+          return year.value.padStart(4, '0') + '-' + month.value.padStart(2, '0') + '-' + day.value.padStart(2, '0');
+        },
+        focus() { day.focus(); }
+      };
+    } else if (type === 'select') {
       inp = el('select', null, wrap);
       (options || []).forEach(([val, txt]) => {
         const opt = el('option', txt, inp);
@@ -2391,14 +2427,15 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
       inp = el('textarea', null, wrap);
     } else {
       inp = el('input', null, wrap);
-      if (type === 'date') inp.type = 'date';
-      else if (type === 'number' || type === 'positive') { inp.type = 'text'; inp.inputMode = 'decimal'; }
+      if (type === 'number' || type === 'positive') { inp.type = 'text'; inp.inputMode = 'decimal'; }
       else inp.type = type === 'password' ? 'password' : (type === 'email' ? 'email' : 'text');
     }
-    inp.id = id;
-    inp.value = value ?? '';
-    if (placeholder) inp.placeholder = placeholder;
-    if (dir) inp.dir = dir;
+    if (inp instanceof HTMLElement) {
+      inp.id = id;
+      inp.value = value ?? '';
+      if (placeholder) inp.placeholder = placeholder;
+      if (dir) inp.dir = dir;
+    }
     if (hint) el('span', hint, wrap, 'hint');
     inputs[key] = inp;
   });
@@ -2905,9 +2942,12 @@ function carScreen(v) {
   fInp.onchange = () => {
     const file = fInp.files && fInp.files[0];
     if (!file) return;
+    if (!file.type.startsWith('image/')) { toast(L('اختر ملف صورة صالحاً.', 'Choose a valid image file.')); fInp.value = ''; return; }
     const objUrl = URL.createObjectURL(file);
     const im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(objUrl); fInp.value = ''; toast(L('تعذر قراءة الصورة. اختر صورة أخرى.', 'Could not read image. Choose another file.')); };
     im.onload = () => {
+      URL.revokeObjectURL(objUrl);
       const canvas = document.createElement('canvas');
       let w = Math.min(800, im.width), q = 0.78, out = '';
       do {
@@ -3759,8 +3799,27 @@ function reminders() {
   dlBtn.onclick = () => downloadCalendar(downloadCalendarNow);
 }
 
-// Backup & Restore (Copy/Paste + File Download & Upload!)
-function backup(from) {
+window.onNativeBackupSaved = success => {
+  if (success) { markBackup(); toast(L('✓ تم حفظ النسخة الاحتياطية على الجهاز', '✓ Backup saved on device')); }
+  else toast(L('لم يتم حفظ الملف. لم تتغير بياناتك.', 'File was not saved. Your data was not changed.'));
+};
+
+window.onNativeBackupOpened = content => {
+  const field = document.getElementById('kinetic-restore-text');
+  const status = document.getElementById('kinetic-restore-status');
+  if (typeof content !== 'string' || !content) {
+    if (status) status.textContent = L('لم يتم اختيار ملف.', 'No file was selected.');
+    return;
+  }
+  if (new Blob([content]).size > MAX_BACKUP_BYTES) {
+    if (status) status.textContent = L('حجم الملف يتجاوز 10 ميجابايت.', 'File exceeds 10 MB.');
+    return;
+  }
+  if (field) field.value = content;
+  if (status) status.textContent = L('تم تحميل الملف. أدخل كلمة المرور ثم أكد الاستعادة.', 'File loaded. Enter the password and confirm restore.');
+};
+
+function renderBackupScreen(from) {
   const back = () => backup(from);
   app.textContent = '';
   scrollTo(0, 0);
@@ -3768,95 +3827,244 @@ function backup(from) {
 
   const exportCard = el('div', null, app, 'card');
   el('div', L('📤 تصدير نسخة احتياطية', '📤 Export backup'), exportCard, 'card-title');
-  el('p', L('النسخة تصدّر بصيغة مشفّرة؛ لا يمكن فتحها دون كلمة المرور أو مفتاح الاسترداد.', 'Backups are encrypted; a password or recovery key is required to restore them.'), exportCard, 'note-text');
-  const r1 = el('div', null, exportCard, 'btn-row');
-  el('button', L('تحميل ملف JSON', 'Download JSON'), r1, 'btn primary').onclick = async () => {
-    const ok = await downloadFile(`kinetic-car-backup-${toISODate()}.json`, exportData(), 'application/json');
-    if (ok) markBackup();
-    toast(ok ? L('✓ تم تنزيل النسخة الاحتياطية', '✓ Backup file downloaded') : L('تعذر التحميل، انسخ النص', 'Download failed — copy text'));
-  };
-  el('button', L('نسخ للحافظة', 'Copy text'), r1, 'btn ghost').onclick = () => {
-    const d = exportData();
-    navigator.clipboard?.writeText(d).then(
-      () => { markBackup(); toast(L('✓ تم نسخ النسخة الاحتياطية', '✓ Copied to clipboard')); },
-      () => {
-        const ta = el('textarea', null, exportCard);
-        ta.dir = 'ltr'; ta.style.cssText = 'width:100%;min-height:110px;margin-top:10px';
-        ta.value = d; ta.select();
+  el('p', L('تُحفظ النسخة المشفّرة كملف على جهازك.', 'The encrypted backup is saved as a file on your device.'), exportCard, 'note-text');
+  const exportRow = el('div', null, exportCard, 'btn-row');
+  const saveBtn = el('button', L('اختيار مكان الحفظ', 'Choose save location'), exportRow, 'btn primary');
+  saveBtn.type = 'button';
+  saveBtn.onclick = () => {
+    try {
+      const filename = 'kinetic-car-backup-' + toISODate() + '.json';
+      const content = exportData();
+      if (window.KineticNative && typeof window.KineticNative.saveBackupFile === 'function') {
+        const result = window.KineticNative.saveBackupFile(filename, content);
+        if (result !== 'accepted') toast(L('تعذر فتح مدير الملفات.', 'Could not open the file manager.'));
+      } else {
+        downloadFile(filename, content, 'application/json').then(ok => {
+          if (ok) markBackup();
+          toast(ok ? L('✓ تم تنزيل النسخة الاحتياطية', '✓ Backup downloaded') : L('تعذر حفظ الملف.', 'Could not save file.'));
+        });
       }
-    );
+    } catch (error) {
+      console.error('Backup export failed', error);
+      toast(L('تعذر تجهيز النسخة الاحتياطية.', 'Could not prepare backup.'));
+    }
   };
-  if (navigator.share) {
-    el('button', L('مشاركة النسخة', 'Share backup'), exportCard, 'btn ghost').onclick = () => {
-      navigator.share({ title: 'Kinetic Car Backup', text: exportData() }).then(markBackup).catch(() => {});
-    };
-  }
 
   const importCard = el('div', null, app, 'card');
   el('div', L('📥 استعادة نسخة احتياطية', '📥 Restore backup'), importCard, 'card-title');
-  const fileInp = el('input', null, importCard, 'sr-file');
-  fileInp.type = 'file';
-  fileInp.accept = '.json,application/json,text/plain';
+  el('p', L('اختر ملف النسخة من مدير الملفات. لن تُستبدل بياناتك إلا بعد التحقق من النسخة وكلمة المرور.', 'Choose a backup file from the device file manager. Your data is replaced only after the backup and password are verified.'), importCard, 'note-text');
+  const status = el('p', L('لم يتم اختيار ملف بعد.', 'No file selected yet.'), importCard, 'note-text');
+  status.id = 'kinetic-restore-status';
+  const chooseRow = el('div', null, importCard, 'btn-row');
+  const chooseBtn = el('button', L('📂 اختيار ملف JSON', '📂 Choose JSON file'), chooseRow, 'btn primary');
+  chooseBtn.type = 'button';
+  chooseBtn.onclick = () => {
+    if (window.KineticNative && typeof window.KineticNative.openBackupFile === 'function') {
+      const result = window.KineticNative.openBackupFile();
+      if (result !== 'accepted') status.textContent = L('تعذر فتح مدير الملفات.', 'Could not open the file manager.');
+    } else {
+      status.textContent = L('اختيار الملفات الأصلي متاح في تطبيق Android.', 'Native file selection is available in the Android app.');
+    }
+  };
 
   const ta = el('textarea', null, importCard);
+  ta.id = 'kinetic-restore-text';
   ta.dir = 'ltr';
-  ta.placeholder = L('الصق نص النسخة الاحتياطية هنا (يدعم نسخ Scriptable أيضاً)…', 'Paste backup JSON here (Scriptable backups supported)…');
-  ta.style.cssText = 'width:100%;min-height:110px;padding:10px;margin-top:8px;background:var(--surface-2);border-radius:12px';
-  const err = el('div', null, importCard, 'form-error');
-  err.style.marginTop = '8px';
-  err.hidden = true;
+  ta.placeholder = L('أو الصق نص النسخة الاحتياطية المشفّرة هنا…', 'Or paste the encrypted backup JSON here…');
+  ta.style.cssText = 'width:100%;min-height:100px;padding:10px;margin-top:8px;background:var(--surface-2);border-radius:12px';
+  const password = el('input', null, importCard, 'form-input');
+  password.type = 'password';
+  password.autocomplete = 'off';
+  password.placeholder = L('كلمة مرور الخزنة أو مفتاح الاسترداد', 'Vault password or recovery key');
+  password.style.cssText = 'width:100%;margin-top:10px';
+  const agreeLabel = el('label', null, importCard, 'note-text');
+  agreeLabel.style.cssText = 'display:flex;gap:9px;align-items:center;margin-top:12px';
+  const agree = el('input', null, agreeLabel);
+  agree.type = 'checkbox';
+  el('span', L('أفهم أن الاستعادة ستستبدل بيانات الخزنة الحالية بعد نجاح التحقق.', 'I understand restore replaces the current vault after successful verification.'), agreeLabel);
+  const error = el('p', '', importCard, 'form-error');
+  error.hidden = true;
 
-  const tryRestore = rawText => {
-    err.hidden = true;
+  const restoreBtn = el('button', L('تحقق واستعادة النسخة', 'Verify and restore backup'), importCard, 'btn danger');
+  restoreBtn.type = 'button';
+  restoreBtn.style.marginTop = '12px';
+  restoreBtn.onclick = async () => {
+    error.hidden = true;
+    const rawText = String(ta.value || '');
+    const secret = String(password.value || '');
     let backupObj;
     try {
-      if (typeof rawText !== 'string' || !rawText.trim()) throw new Error('empty');
+      if (!rawText.trim()) throw new Error('empty');
       if (new Blob([rawText]).size > MAX_BACKUP_BYTES) throw new Error('too-large');
       backupObj = JSON.parse(rawText);
-      if (!backupObj || backupObj.format !== 'kinetic-car-encrypted-backup' || backupObj.version !== 1) throw new Error('encrypted-backup-required');
+      if (!backupObj || backupObj.format !== 'kinetic-car-encrypted-backup' || backupObj.version !== 1) throw new Error('format');
       KCEncryption.validateEnvelope(backupObj.envelope);
+      if (!secret) throw new Error('password');
+      if (!agree.checked) throw new Error('confirm');
     } catch (e) {
-      err.textContent = L('⚠️ الاستعادة تقبل النسخ المشفّرة من Kinetic Car فقط. النسخ القديمة تحتاج ترحيلاً منفصلاً.', '⚠️ Only encrypted Kinetic Car backups can be restored here. Legacy backups require a separate migration.');
-      err.hidden = false; return;
-    }
-    const secret = prompt(L('أدخل كلمة مرور الخزنة أو مفتاح الاسترداد', 'Enter vault password or recovery key'));
-    if (!secret) return;
-    const useRecovery = /^[A-Za-z0-9_-]{43}$/.test(secret);
-    confirmScreen(
-      L('استبدال بيانات الخزنة؟', 'Replace vault data?'),
-      L('سيتم التحقق من النسخة قبل استبدال البيانات الحالية. إذا فشل التحقق فلن تتغير الخزنة الحالية.', 'The backup is verified before replacing current data. A failed verification leaves the current vault unchanged.'),
-      async () => {
-        try {
-          const restored = await kcVault.restoreEncrypted(rawText, secret, useRecovery ? 'recovery' : 'password');
-          kcVaultSecret = secret; kcVaultMethod = useRecovery ? 'recovery' : 'password';
-          cars = validateBackupPayload(restored); stamp = Date.now(); localDataInvalid = false;
-          markBackup(); toast(L('✓ تمت استعادة النسخة المشفّرة', '✓ Encrypted backup restored')); home();
-        } catch {
-          err.textContent = L('⚠️ تعذر فتح النسخة أو التحقق منها. لم يتم استبدال بياناتك.', '⚠️ Could not unlock or verify backup. Existing data was not replaced.'); err.hidden = false;
-        }
-      }, back, L('استعادة الآن', 'Restore'), true
-    );
-  };
-  fileInp.onchange = () => {
-    const f = fileInp.files && fileInp.files[0];
-    if (!f) return;
-    if (f.size > MAX_BACKUP_BYTES) {
-      err.textContent = L('⚠️ حجم الملف يتجاوز الحد المسموح (10 ميجابايت).', '⚠️ File exceeds the 10 MB size limit.');
-      err.hidden = false;
-      fileInp.value = '';
+      const message = e.message === 'password' ? L('أدخل كلمة المرور أولاً.', 'Enter the password first.')
+        : e.message === 'confirm' ? L('أكد موافقتك على استبدال بيانات الخزنة.', 'Confirm that you understand the vault will be replaced.')
+        : e.message === 'too-large' ? L('حجم الملف يتجاوز 10 ميجابايت.', 'Backup exceeds 10 MB.')
+        : L('الملف غير صالح أو ليس نسخة Kinetic Car مشفّرة.', 'Invalid file or not an encrypted Kinetic Car backup.');
+      error.textContent = message;
+      error.hidden = false;
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => tryRestore(String(reader.result || ''));
-    reader.readAsText(f);
+    restoreBtn.disabled = true;
+    restoreBtn.textContent = L('جارٍ التحقق والاستعادة…', 'Verifying and restoring…');
+    try {
+      const useRecovery = /^[A-Za-z0-9_-]{43}$/.test(secret);
+      const restored = await kcVault.restoreEncrypted(rawText, secret, useRecovery ? 'recovery' : 'password', payload => {
+        validateBackupPayload(payload);
+        createPreRestoreSnapshot();
+      });
+      kcVaultSecret = secret;
+      kcVaultMethod = useRecovery ? 'recovery' : 'password';
+      cars = validateBackupPayload(restored);
+      stamp = Date.now();
+      localDataInvalid = false;
+      markBackup();
+      toast(L('✓ تمت استعادة النسخة المشفّرة', '✓ Encrypted backup restored'));
+      home();
+    } catch (e) {
+      console.error('Encrypted backup restore failed', e);
+      error.textContent = L('تعذر فتح النسخة أو التحقق منها. لم يتم استبدال بياناتك.', 'Could not unlock or verify backup. Existing data was not replaced.');
+      error.hidden = false;
+    } finally {
+      restoreBtn.disabled = false;
+      restoreBtn.textContent = L('تحقق واستعادة النسخة', 'Verify and restore backup');
+    }
+  };
+}
+
+
+function backup(from) {
+  // Render on the next frame so Android WebView can paint the destination
+  // before building the backup UI. Keep all failures inside this screen.
+  const renderError = error => {
+    console.error('Backup screen render failed', error);
+    try {
+      app.textContent = '';
+      scrollTo(0, 0);
+      renderTopBar(L('النسخ الاحتياطي', 'Backup & Restore'), from || home);
+      const card = el('div', null, app, 'card');
+      el('h3', L('تعذر فتح شاشة النسخ الاحتياطي', 'Could not open Backup & Restore'), card);
+      el('p', L('لم تُحذف بياناتك. يمكنك الرجوع والمحاولة مرة أخرى.', 'Your data has not been deleted. Go back and try again.'), card, 'note-text');
+      el('p', String(error?.message || error).slice(0, 240), card, 'form-error');
+      el('button', L('إعادة المحاولة', 'Try again'), card, 'btn primary').onclick = () => backup(from);
+      addMainNavigation('settings');
+    } catch (fallbackError) {
+      console.error('Backup fallback render failed', fallbackError);
+      app.textContent = L('تعذر عرض شاشة النسخ الاحتياطي. بياناتك المحلية لم تُحذف.', 'Backup screen could not be displayed. Your local data was not deleted.');
+    }
   };
 
-  const r2 = el('div', null, importCard, 'btn-row');
-  el('button', L('📂 اختيار ملف JSON', '📂 Choose JSON file'), r2, 'btn ghost').onclick = () => fileInp.click();
-  el('button', L('استعادة النص', 'Restore pasted'), r2, 'btn danger').onclick = () => tryRestore(ta.value);
+  try {
+    app.textContent = '';
+    scrollTo(0, 0);
+    renderTopBar(L('النسخ الاحتياطي', 'Backup & Restore'), from || home);
+    const loading = el('div', null, app, 'card empty-state');
+    el('span', '💾', loading, 'e-ico');
+    el('p', L('جارٍ تجهيز شاشة النسخ الاحتياطي…', 'Preparing Backup & Restore…'), loading, 'note-text');
+    requestAnimationFrame(() => {
+      try {
+        renderBackupScreen(from);
+        addMainNavigation('settings');
+      } catch (error) {
+        renderError(error);
+      }
+    });
+  } catch (error) {
+    renderError(error);
+  }
 }
 
 // App Settings (Language + Dark/Light theme + Backup + Save)
+function normalizeLibyanAuthPhone(value) {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.startsWith('00218')) digits = digits.slice(2);
+  let phone = '';
+  if (digits.startsWith('218')) phone = '+' + digits;
+  else if (digits.startsWith('0')) phone = '+218' + digits.slice(1);
+  else if (digits.length === 9) phone = '+218' + digits;
+  if (!/^\+2189[1-4]\d{7}$/.test(phone)) {
+    throw new Error(L('أدخل رقم ليبي صحيحاً مثل 0912345678.', 'Enter a valid Libyan mobile number, e.g. 0912345678.'));
+  }
+  return phone;
+}
+
+function phoneAuthScreen(backToSettings = settings) {
+  setDir(); app.textContent = ''; scrollTo(0, 0);
+  renderTopBar(L('الدخول برقم الهاتف', 'Phone sign-in'), backToSettings);
+  const card = el('div', null, app, 'card empty-state');
+  card.style.maxWidth = '520px'; card.style.margin = '24px auto'; card.style.textAlign = 'start';
+  el('span', '📱', card, 'e-ico');
+  el('h3', L('حساب Kinetic Car', 'Kinetic Car account'), card);
+  el('p', L('أدخل رقم ليبي. سنرسل رمز تحقق لمرة واحدة عبر خدمة الرسائل. الحساب يُنشأ تلقائياً إذا لم يكن موجوداً.', 'Enter a Libyan mobile number. We will send a one-time verification code by SMS. An account is created automatically if one does not exist.'), card, 'note-text');
+
+  const phoneLabel = el('label', L('رقم الهاتف', 'Phone number'), card, 'field-label');
+  const phoneInput = el('input', null, card, 'field-input');
+  phoneInput.id = 'kc-phone-auth-number'; phoneInput.type = 'tel'; phoneInput.inputMode = 'tel'; phoneInput.autocomplete = 'tel';
+  phoneInput.placeholder = '0912345678'; phoneInput.dir = 'ltr'; phoneInput.maxLength = 16;
+  phoneInput.setAttribute('aria-label', L('رقم الهاتف', 'Phone number'));
+  phoneInput.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:13px 14px;margin:8px 0 16px;text-align:left;';
+  phoneLabel.htmlFor = phoneInput.id; phoneLabel.style.cssText = 'display:block;font-weight:700;margin:12px 0 6px;';
+
+  const codeWrap = el('div', null, card); codeWrap.hidden = true;
+  const codeLabel = el('label', L('رمز التحقق المكوّن من 6 أرقام', '6-digit verification code'), codeWrap, 'field-label');
+  codeLabel.style.cssText = 'display:block;font-weight:700;margin:12px 0 6px;';
+  const codeInput = el('input', null, codeWrap, 'field-input');
+  codeInput.id = 'kc-phone-auth-code'; codeInput.type = 'text'; codeInput.inputMode = 'numeric'; codeInput.autocomplete = 'one-time-code';
+  codeInput.maxLength = 6; codeInput.placeholder = '••••••'; codeInput.dir = 'ltr';
+  codeInput.setAttribute('aria-label', L('رمز التحقق', 'Verification code'));
+  codeInput.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:13px 14px;text-align:center;letter-spacing:0.35em;';
+
+  const status = el('p', '', card, 'note-text');
+  status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+  status.style.marginTop = '12px';
+  const sendBtn = el('button', L('إرسال رمز التحقق', 'Send verification code'), card, 'btn primary');
+  sendBtn.type = 'button'; sendBtn.style.width = '100%';
+  const verifyBtn = el('button', L('تأكيد الرمز والدخول', 'Verify code and sign in'), codeWrap, 'btn primary');
+  verifyBtn.type = 'button'; verifyBtn.style.width = '100%'; verifyBtn.style.marginTop = '10px';
+
+  sendBtn.onclick = async () => {
+    let phone;
+    try { phone = normalizeLibyanAuthPhone(phoneInput.value); }
+    catch (e) { status.textContent = e.message; return; }
+    sendBtn.disabled = true; status.textContent = L('جارٍ طلب رمز التحقق…', 'Requesting verification code…');
+    try {
+      await KCSupabase.sendPhoneOtp(phone);
+      phoneInput.value = phone;
+      codeWrap.hidden = false;
+      codeInput.focus();
+      status.textContent = L('تم قبول طلب إرسال الرمز. تنبيه: وضع Resala Sandbox الحالي لا يرسل SMS حقيقية؛ لن يصلك الرمز على الهاتف حتى اعتماد اختبار الإرسال الفعلي.', 'The code request was accepted. Resala Sandbox is currently enabled and does not deliver real SMS; you will not receive the code until live delivery is explicitly enabled and tested.');
+    } catch (e) {
+      status.textContent = L('تعذر طلب الرمز: ', 'Could not request code: ') + String(e?.message || e).slice(0, 220);
+    } finally { sendBtn.disabled = false; }
+  };
+
+  verifyBtn.onclick = async () => {
+    const token = String(codeInput.value || '').replace(/\D/g, '');
+    if (!/^\d{6}$/.test(token)) {
+      status.textContent = L('أدخل رمز التحقق المكوّن من 6 أرقام.', 'Enter the 6-digit verification code.');
+      return;
+    }
+    let phone;
+    try { phone = normalizeLibyanAuthPhone(phoneInput.value); }
+    catch (e) { status.textContent = e.message; return; }
+    verifyBtn.disabled = true; status.textContent = L('جارٍ التحقق من الرمز…', 'Verifying code…');
+    try {
+      await KCSupabase.verifyPhoneOtp(phone, token);
+      toast(L('تم التحقق من رقم الهاتف وتسجيل الدخول.', 'Phone verified and signed in.'));
+      backToSettings();
+    } catch (e) {
+      status.textContent = L('تعذر التحقق: ', 'Verification failed: ') + String(e?.message || e).slice(0, 220);
+    } finally { verifyBtn.disabled = false; }
+  };
+  const privacy = el('p', L('تسجيل الدخول لا يرفع بيانات سياراتك ولا يغيّر الخزنة المحلية المشفّرة. يمكنك متابعة استخدام التطبيق محلياً دون حساب.', 'Signing in does not upload vehicle data or alter the encrypted local vault. You can continue using the app locally without an account.'), card, 'note-text');
+  privacy.style.marginTop = '14px';
+}
+
 function settings() {
   app.textContent = '';
   scrollTo(0, 0);
@@ -3881,7 +4089,34 @@ function settings() {
       settings();
     }
   });
-  // Cloud preparation: explicit connectivity check only. No auth, data upload, or sync here.
+  // Phone account is separate from the encrypted local vault; no garage data is uploaded.
+  const accountCard = el('div', null, app, 'card settings-compact-card account-settings-card');
+  el('h3', L('حساب الهاتف', 'Phone account'), accountCard, 'card-title');
+  const accountStatus = el('p', L('جارٍ التحقق من حالة الحساب…', 'Checking account status…'), accountCard, 'note-text');
+  const accountSignIn = el('button', L('الدخول أو إنشاء حساب برقم الهاتف', 'Sign in or create account by phone'), accountCard, 'btn primary');
+  accountSignIn.type = 'button'; accountSignIn.style.width = '100%';
+  const accountSignOut = el('button', L('تسجيل الخروج من الحساب', 'Sign out of account'), accountCard, 'btn ghost');
+  accountSignOut.type = 'button'; accountSignOut.style.width = '100%'; accountSignOut.hidden = true;
+  accountSignIn.onclick = () => phoneAuthScreen(settings);
+  accountSignOut.onclick = async () => {
+    accountSignOut.disabled = true;
+    try { await KCSupabase.signOut(); toast(L('تم تسجيل الخروج. بيانات الخزنة المحلية لم تتغير.', 'Signed out. The local vault was not changed.')); }
+    catch (e) { toast(L('تعذر تسجيل الخروج: ', 'Sign-out failed: ') + String(e?.message || e).slice(0, 180)); }
+    finally { settings(); }
+  };
+  KCSupabase.getUser().then(user => {
+    if (user?.phone) {
+      accountStatus.textContent = L('الحساب متصل: ', 'Signed in: ') + user.phone;
+      accountSignIn.hidden = true; accountSignOut.hidden = false;
+    } else {
+      accountStatus.textContent = L('لا يوجد حساب هاتف مسجّل حالياً.', 'No phone account is currently signed in.');
+      accountSignIn.hidden = false; accountSignOut.hidden = true;
+    }
+  }).catch(() => {
+    accountStatus.textContent = L('تعذر التحقق من الحساب حالياً. يمكنك إعادة المحاولة عند توفر الإنترنت.', 'Could not check account status. Try again when internet is available.');
+  });
+  el('p', L('الحساب اختياري للوصول إلى خدمات الحساب. سياراتك ونسخك الاحتياطية تبقى داخل الخزنة المشفّرة على الجهاز.', 'The account is optional for account services. Your vehicles and backups remain in the encrypted vault on this device.'), accountCard, 'note-text');
+
   const cloudCard = el('div', null, app, 'card settings-compact-card cloud-settings-card');
   el('h3', L('الاتصال السحابي', 'Cloud connection'), cloudCard, 'card-title');
   el('p', L('فحص اتصال Supabase فقط؛ دون رفع بيانات أو تغيير حسابك.', 'Checks Supabase only. No data upload, sync, or account changes.'), cloudCard, 'note-text');
@@ -3923,7 +4158,7 @@ function settings() {
   el('p', 'KINETIC CAR', aboutCard, 'about-brand');
   el('p', L('إدارة وصيانة السيارات — نسخة تجريبية.', 'Vehicle management & maintenance — beta.'), aboutCard, 'note-text');
   el('p', L('الإصدار: ', 'Version: ') + APP_VERSION, aboutCard, 'note-text');
-  el('p', L('الحسابات السحابية والاشتراكات والدفع غير مفعّلة بعد.', 'Cloud accounts, subscriptions, and payments are not enabled.'), aboutCard, 'note-text');
+  el('p', L('تسجيل الدخول برقم الهاتف متاح؛ الاشتراكات والدفع غير مفعّلة.', 'Phone sign-in is available; subscriptions and payments are not enabled.'), aboutCard, 'note-text');
 
   addMenuRow(list, { icon: '💾', title: L('النسخ الاحتياطي والاستعادة', 'Backup & Restore'), onclick: () => backup(settings) });
   addMenuRow(list, { icon: '✅', title: L('حفظ جميع البيانات الآن', 'Save data now'), onclick: () => save() });
@@ -4137,10 +4372,10 @@ function kcVaultGate() {
   const recoveryModeBtn = el('button', L('مفتاح الاسترداد', 'Recovery key'), modeRow, 'btn ghost');
   recoveryModeBtn.hidden = isCreate;
   const fieldLabel = el('label', L(isCreate ? 'أنشئ كلمة مرور' : 'كلمة مرور الخزنة', isCreate ? 'Create a password' : 'Vault password'), card, 'field-label');
-  const secretInput = el('input', null, card, 'field-input'); secretInput.type='password'; secretInput.autocomplete=isCreate?'new-password':'current-password'; secretInput.placeholder=L(isCreate?'12 خانة على الأقل':'أدخل كلمة مرور الخزنة',isCreate?'At least 12 characters':'Enter vault password'); secretInput.style.marginTop='6px';
+  const secretInput = el('input', null, card, 'field-input'); secretInput.type='password'; secretInput.autocomplete=isCreate?'new-password':'current-password'; secretInput.placeholder=L(isCreate?'6 أرقام فقط':'أدخل كلمة مرور الخزنة',isCreate?'6 digits only':'Enter vault password'); secretInput.maxLength=isCreate?6:128; secretInput.inputMode=isCreate?'numeric':'text'; secretInput.pattern=isCreate?'[0-9]{6}':''; secretInput.style.marginTop='6px';
   const confirmWrap = el('div', null, card); confirmWrap.hidden=!isCreate;
   const confirmLabel=el('label',L('تأكيد كلمة المرور', 'Confirm password'),confirmWrap,'field-label');
-  const confirmInput=el('input',null,confirmWrap,'field-input'); confirmInput.type='password'; confirmInput.autocomplete='new-password'; confirmInput.placeholder=L('أعد كتابة كلمة المرور نفسها','Re-enter the same password'); confirmInput.style.marginTop='6px';
+  const confirmInput=el('input',null,confirmWrap,'field-input'); confirmInput.type='password'; confirmInput.autocomplete='new-password'; confirmInput.maxLength=6; confirmInput.inputMode='numeric'; confirmInput.pattern='[0-9]{6}'; confirmInput.placeholder=L('أعد كتابة الأرقام الستة','Re-enter the same six digits'); confirmInput.style.marginTop='6px';
   const help = el('p', L(isCreate?'استخدم كلمة مرور تحفظها جيداً. لا يمكن استرجاعها من طرفنا.':'أدخل كلمة المرور التي أنشأت بها الخزنة.', isCreate?'Choose a password you can remember. It cannot be recovered for you.':'Enter the password used when creating the vault.'), card, 'note-text');
   const err = el('div', null, card, 'form-error'); err.hidden=true;
   const btn = el('button', isCreate ? L('إنشاء الخزنة والمتابعة', 'Create vault & continue') : L('فتح الخزنة', 'Unlock vault'), card, 'btn primary'); btn.style.width='100%'; btn.style.marginTop='14px';
@@ -4153,7 +4388,7 @@ function kcVaultGate() {
     fieldLabel.textContent=recovery?L('مفتاح الاسترداد','Recovery key'):L('كلمة مرور الخزنة','Vault password');
     secretInput.placeholder=recovery?L('الصق مفتاح الاسترداد كاملاً','Paste the full recovery key'):L('أدخل كلمة مرور الخزنة','Enter vault password');
     secretInput.autocomplete=recovery?'off':'current-password';
-    secretInput.value=''; secretInput.type='password';
+    secretInput.value=''; secretInput.type='password'; secretInput.maxLength=recovery?128:(isCreate?6:128); secretInput.inputMode=recovery?'text':(isCreate?'numeric':'text'); secretInput.pattern=isCreate&&!recovery?'[0-9]{6}':'';
     help.textContent=recovery?L('استخدم مفتاح الاسترداد الذي حفظته عند إنشاء الخزنة. لا تستخدم كلمة المرور هنا.','Use the recovery key saved when you created the vault. Do not enter your password here.'):
       L('أدخل كلمة المرور التي أنشأت بها الخزنة.','Enter the password used when creating the vault.');
     btn.textContent=L('فتح الخزنة','Unlock vault'); err.hidden=true; secretInput.focus();
@@ -4164,7 +4399,7 @@ function kcVaultGate() {
   btn.onclick = async () => {
     const secret=secretInput.value.trim();
     if (!secret) { err.textContent=L('أدخل بيانات الدخول أولاً.','Enter your access key first.'); err.hidden=false; return; }
-    if (isCreate && secret.length<12) { err.textContent=L('كلمة المرور الجديدة يجب ألا تقل عن 12 خانة.','New password must be at least 12 characters.'); err.hidden=false; return; }
+    if (isCreate && !/^\d{6}$/.test(secret)) { err.textContent=L('كلمة المرور يجب أن تتكون من 6 أرقام بالضبط.','Password must contain exactly 6 digits.'); err.hidden=false; return; }
     if (isCreate && secret!==confirmInput.value) { err.textContent=L('كلمتا المرور غير متطابقتين.','The passwords do not match.'); err.hidden=false; confirmInput.focus(); return; }
     btn.disabled=true; err.hidden=true;
     try {
@@ -4201,6 +4436,8 @@ function kcVaultGate() {
     } finally { btn.disabled=false; }
   };
 }
+// Keep the vault session in WebView memory while Android backgrounds this Activity.
+// No visibility/pagehide idle lock is installed; a fresh process must pass through kcVaultGate again.
 function kcVaultGateFinish(){ app.textContent=''; bootAfterVault(); }
 
 // Kinetic OBD2 — Sprint 2: Android Chrome BLE transport + safer standard OBD-II parsing.
@@ -4208,7 +4445,7 @@ function kcVaultGateFinish(){ app.textContent=''; bootAfterVault(); }
 const KC_OBD2 = (() => {
   const state = {
     device:null, server:null, characteristic:null, notifyChar:null, readChar:null,
-    connected:false, busy:false, protocol:'', supportedPids:new Set(), lastCodes:[],
+    connected:false, native:false, busy:false, protocol:'', supportedPids:new Set(), lastCodes:[],
     adapterName:'', transport:'', lastResponse:'', services:[]
   };
   const UART = [
@@ -4315,7 +4552,14 @@ const KC_OBD2 = (() => {
     else throw new Error('قناة BLE لا تدعم الكتابة.');
   }
   async function writeCommand(cmd, timeout=2600) {
-    if(!state.connected || !state.characteristic) throw new Error('القارئ غير متصل.');
+    if(!state.connected) throw new Error('القارئ غير متصل.');
+    if(state.native) {
+      const result=JSON.parse(window.KineticNative.executeDiagnosticCommand(cmd));
+      if(!result.ok) throw new Error(result.error||'تعذر تنفيذ أمر التشخيص.');
+      state.lastResponse=result.raw||'';
+      return state.lastResponse;
+    }
+    if(!state.characteristic) throw new Error('لا توجد قناة BLE متاحة.');
     rx='';
     await writeRaw(cmd);
     const start=Date.now(); let lastRead='';
@@ -4338,6 +4582,23 @@ const KC_OBD2 = (() => {
     const task=commandQueue.then(run,run);
     commandQueue=task.catch(()=>{});
     return task;
+  }
+  async function connectClassic(address) {
+    if(!window.KineticNative) throw new Error('الاتصال الأصلي متاح داخل تطبيق Kinetic Android فقط.');
+    const started=JSON.parse(window.KineticNative.connectClassic(address));
+    if(!started.accepted) throw new Error(started.error||'تعذر بدء اتصال Bluetooth Classic.');
+    state.native=true;
+    const deadline=Date.now()+40000;
+    while(Date.now()<deadline) {
+      const status=JSON.parse(window.KineticNative.getDiagnosticStatus());
+      if(status.state==='SESSION_READY') {
+        state.native=true; state.connected=true; state.adapterName=address; state.transport='Android Native · Bluetooth Classic SPP';
+        state.protocol='Automatic OBD-II'; return {name:state.adapterName,transport:state.transport};
+      }
+      if(status.state==='ERROR') throw new Error(status.lastError||'فشل التحقق من اتصال OBD-II.');
+      await new Promise(resolve=>setTimeout(resolve,350));
+    }
+    throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic.');
   }
   async function connect() {
     if(!window.isSecureContext) throw new Error('يلزم فتح التطبيق عبر HTTPS حتى يسمح Android Chrome باتصال Bluetooth.');
@@ -4427,6 +4688,10 @@ const KC_OBD2 = (() => {
     state.lastCodes=[]; return raw;
   }
   function disconnect() {
+    if(state.native && window.KineticNative) {
+      try { window.KineticNative.disconnect(); } catch {}
+    }
+    state.native=false;
     try {
       if(state.notifyChar && notifyHandler) state.notifyChar.removeEventListener('characteristicvaluechanged',notifyHandler);
       if(state.device?.gatt?.connected) state.device.gatt.disconnect();
@@ -4434,7 +4699,7 @@ const KC_OBD2 = (() => {
     state.connected=false; state.server=null; state.characteristic=null; state.notifyChar=null; state.readChar=null;
     state.supportedPids.clear(); rx=''; notifyHandler=null;
   }
-  return {state,connect,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
+  return {state,connect,connectClassic,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
 })();
 
 function obd2Screen(v, back = () => carScreen(v)) {
@@ -4449,7 +4714,7 @@ function obd2Screen(v, back = () => carScreen(v)) {
   el('span','KINETIC DIAGNOSTICS',heroCopy,'kc-obd-eyebrow');
   el('h2',L('فحص السيارة','Vehicle scan'),heroCopy);
   el('p',L('قراءة مباشرة من كمبيوتر السيارة','Live data from the vehicle ECU'),heroCopy);
-  el('div','OBD-II  ·  ANDROID BLE',hero,'kc-obd-protocol');
+  el('div','OBD-II  ·  ANDROID NATIVE + BLE',hero,'kc-obd-protocol');
 
   const connection=el('section',null,shell,'kc-obd-connection');
   const connHead=el('div',null,connection,'kc-obd-connection-head');
@@ -4458,17 +4723,18 @@ function obd2Screen(v, back = () => carScreen(v)) {
   el('b',L('حالة الاتصال','Connection status'),connCopy);
   const statusText=el('span',L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect'),connCopy);
   const adapter=el('div',L('لم يتم اختيار قارئ بعد','No adapter selected'),connection,'kc-obd-adapter');
-  const compatibility=el('div',L('التوافق الحالي: قارئات OBD2 التي تعمل ببروتوكول Bluetooth Low Energy (BLE) فقط عبر Chrome على Android. قارئات Bluetooth Classic / SPP لا تعمل من هذه الصفحة حالياً.','Current compatibility: OBD2 adapters using Bluetooth Low Energy (BLE) through Chrome on Android only. Bluetooth Classic / SPP adapters are not supported by this page yet.'),connection,'kc-obd-compatibility');
+  const compatibility=el('div',L('التوافق: قارئات ELM327 عبر Bluetooth Classic / SPP داخل تطبيق Android، أو BLE عبر Chrome على Android عند توفر Web Bluetooth.','Compatibility: ELM327 adapters over Bluetooth Classic / SPP in the Android app, or BLE through Chrome on Android when Web Bluetooth is available.'),connection,'kc-obd-compatibility');
   const deviceLabel=el('label',L('جهاز الفحص','Diagnostic device'),connection,'kc-obd-device-label');
   const deviceMode=el('select',null,connection,'kc-obd-device-select');
   deviceMode.setAttribute('aria-label',L('اختر جهاز الفحص','Choose diagnostic device'));
-  [['a30m','XTOOL A30M'],['ble','Generic BLE / ELM327']].forEach(([value,label])=>{const option=el('option',label,deviceMode);option.value=value;});
-  deviceMode.value='a30m';
-  const deviceNote=el('div',L('XTOOL A30M محدد. مواصفاته الرسمية تذكر Bluetooth 3.0/4.0 مع EDR. ربطه من صفحة الويب الحالية غير متاح بعد؛ نحتاج طبقة Android أصلية وطريقة الاتصال المعتمدة من XTOOL.','XTOOL A30M selected. Official specifications list Bluetooth 3.0/4.0 with EDR. This web page cannot connect to it yet; native Android Bluetooth integration and the XTOOL communication interface are required.'),connection,'kc-obd-compatibility');
+  [['ble','ELM327 / قارئ OBD2 عبر BLE'],['classic','ELM327 / Bluetooth Classic (SPP)']].forEach(([value,label])=>{const option=el('option',value==='ble'&&window.KineticNative?L('BLE الأصلي — قيد التطوير','Native BLE — in development'):label,deviceMode);option.value=value;option.disabled=value==='ble'&&!!window.KineticNative;});
+  deviceMode.value='ble';
+  const pairedDeviceSelect=el('select',null,connection,'kc-obd-device-select');pairedDeviceSelect.hidden=true;pairedDeviceSelect.setAttribute('aria-label',L('أجهزة Bluetooth المقترنة','Paired Bluetooth devices'));
+  const deviceNote=el('div',L('قارئ BLE عام محدد. اختر قارئ ELM327 متوافقاً مع Bluetooth Low Energy (BLE).','Generic BLE adapter selected. Choose an ELM327 adapter compatible with Bluetooth Low Energy (BLE).'),connection,'kc-obd-compatibility');
 
   const buttons=el('div',null,connection,'kc-obd-connect-actions');
   const connectBtn=el('button',L('اتصال بالقارئ','Connect adapter'),buttons,'btn primary kc-obd-connect');
-  connectBtn.disabled=true;
+  connectBtn.disabled=false;
   const disconnectBtn=el('button',L('قطع الاتصال','Disconnect'),buttons,'btn ghost kc-obd-disconnect');
   disconnectBtn.disabled=true;
 
@@ -4521,9 +4787,46 @@ function obd2Screen(v, back = () => carScreen(v)) {
   makeAction('▤',L('Freeze Frame','Freeze Frame'),L('لقطة البيانات عند تسجيل العطل','Snapshot when a fault was stored'),async()=>run(async()=>{const f=await KC_OBD2.freezeFrame();resultBody.textContent='';resultBadge.textContent=f.available?L('بيانات متاحة','Data available'):L('بيانات محدودة','Limited data');const c=el('div',null,resultBody,'kc-obd-freeze');el('small',L('سرعة المحرك وقت تسجيل الإطار','Engine RPM at stored frame'),c);el('b',f.available?f.rpm+' rpm':'—',c);el('small',L('الاستجابة الخام: ','Raw response: ')+f.raw,c);saveHistory({codes:[],freezeFrame:f});}));
   makeAction('⌫',L('مسح أكواد الأعطال','Clear fault codes'),L('يتطلب تأكيداً قبل إرسال الأمر','Confirmation required before sending'),()=>confirmScreen(L('تأكيد مسح الأعطال','Confirm clear codes'),L('سيُرسل أمر Mode 04 إلى وحدة التحكم. هذا لا يصلح سبب العطل وقد يمسح بيانات Freeze Frame والجاهزية. احفظ نتيجة الفحص أولاً.','Mode 04 will be sent to the ECU. This does not repair the cause and may erase freeze-frame/readiness data. Save scan results first.'),async()=>{try{const raw=await KC_OBD2.clearCodes();toast(L('تم إرسال أمر المسح. أعد الفحص للتحقق.','Clear command sent. Scan again to verify.'));resultBody.textContent='';el('p',raw,resultBody);resultBadge.textContent=L('أُرسل أمر المسح','Clear command sent');}catch(e){toast(e.message||String(e));}},()=>obd2Screen(v,returnTo),L('إرسال أمر المسح','Send clear command'),true));
 
-  deviceMode.onchange=()=>{const a30m=deviceMode.value==='a30m';deviceNote.textContent=a30m?L('XTOOL A30M محدد. مواصفاته الرسمية تذكر Bluetooth 3.0/4.0 مع EDR. ربطه من صفحة الويب الحالية غير متاح بعد؛ نحتاج طبقة Android أصلية وطريقة الاتصال المعتمدة من XTOOL.','XTOOL A30M selected. Official specifications list Bluetooth 3.0/4.0 with EDR. This web page cannot connect to it yet; native Android Bluetooth integration and the XTOOL communication interface are required.'):L('وضع BLE العام مخصص لقارئات ELM327 المتوافقة مع BLE فقط، وليس XTOOL A30M.','Generic BLE mode is for BLE-compatible ELM327 adapters only, not the XTOOL A30M.');connectBtn.disabled=a30m;statusText.textContent=a30m?L('بانتظار تكامل Android الأصلي لجهاز XTOOL','Waiting for native Android integration for XTOOL'):L('غير متصل · جاهز لقارئ BLE','Disconnected · Ready for BLE adapter');};
-  connectBtn.onclick=async()=>{if(deviceMode.value==='a30m'){toast(L('جهاز XTOOL A30M يحتاج تكامل Android أصلياً؛ لم يتم تفعيل اتصال وهمي.','XTOOL A30M requires native Android integration; no simulated connection was enabled.'));return;}connectBtn.disabled=true;statusText.textContent=L('جارٍ البحث عن قارئ BLE…','Searching for BLE adapter…');try{const r=await KC_OBD2.connect();connectedUI(r);toast(L('تم الاتصال والتحقق من استجابة OBD-II.','Connected and OBD-II response verified.'));}catch(e){disconnectedUI(e.message||String(e));toast(e.message||String(e));KC_OBD2.disconnect();}};
+  async function refreshPairedClassic(){
+    pairedDeviceSelect.textContent='';
+    if(!window.KineticNative){pairedDeviceSelect.hidden=true;return;}
+    try{
+      const result=JSON.parse(window.KineticNative.getPairedDevices());
+      if(!result.ok)throw new Error(result.error);
+      result.devices.forEach(d=>{const option=el('option',d.name+' · '+d.id,pairedDeviceSelect);option.value=d.id;});
+      if(!result.devices.length)el('option',L('لا توجد أجهزة مقترنة — اربط القارئ من إعدادات Android','No paired devices — pair your adapter in Android Settings'),pairedDeviceSelect).disabled=true;
+    }catch(e){toast(L('تعذر قراءة أجهزة Bluetooth. تحقق من الأذونات.','Could not read Bluetooth devices. Check permissions.'));}
+  }
+  deviceMode.onchange=()=>{
+    const classic=deviceMode.value==='classic';
+    pairedDeviceSelect.hidden=!classic||!window.KineticNative;
+    deviceNote.textContent=classic?L('وضع Bluetooth Classic يستخدم أجهزة SPP المقترنة مسبقاً. اختر القارئ بعد إقرانه من إعدادات Android.','Bluetooth Classic uses previously paired SPP devices. Pair the adapter in Android Settings, then select it here.'):L('وضع BLE مخصص لقارئات ELM327 المتوافقة مع Bluetooth Low Energy.','BLE mode is for ELM327 adapters compatible with Bluetooth Low Energy.');
+    if(classic)refreshPairedClassic();
+    statusText.textContent=L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect');
+  };
+  connectBtn.onclick=async()=>{
+    connectBtn.disabled=true;
+    try{
+      let r;
+      if(deviceMode.value==='classic'){
+        if(!window.KineticNative)throw new Error(L('اتصال Bluetooth Classic يتطلب تطبيق Kinetic على Android.','Bluetooth Classic requires the Kinetic Android app.'));
+        const permissions=JSON.parse(window.KineticNative.getBluetoothPermissionStatus());
+        if(!permissions.connectGranted){window.KineticNative.requestBluetoothPermissions();throw new Error(L('امنح أذونات Bluetooth ثم اضغط اتصال مرة أخرى.','Grant Bluetooth permissions, then press Connect again.'));}
+        if(!pairedDeviceSelect.options.length)await refreshPairedClassic();
+        const address=pairedDeviceSelect.value;
+        if(!address)throw new Error(L('اختر قارئاً مقترناً أولاً.','Select a paired adapter first.'));
+        statusText.textContent=L('جارٍ الاتصال والتحقق من بروتوكول OBD-II…','Connecting and verifying OBD-II protocol…');
+        r=await KC_OBD2.connectClassic(address);
+      }else{
+        statusText.textContent=L('جارٍ البحث عن قارئ BLE…','Searching for BLE adapter…');
+        r=await KC_OBD2.connect();
+      }
+      connectedUI(r);toast(L('تم الاتصال والتحقق من استجابة OBD-II.','Connected and OBD-II response verified.'));
+    }catch(e){disconnectedUI(e.message||String(e));toast(e.message||String(e));KC_OBD2.disconnect();}
+  };
   disconnectBtn.onclick=()=>{KC_OBD2.disconnect();disconnectedUI(L('تم قطع الاتصال','Disconnected'));};
+  if(window.KineticNative)deviceMode.value='classic';
+  deviceMode.onchange();
   if(KC_OBD2.state.connected)connectedUI({name:KC_OBD2.state.adapterName,transport:KC_OBD2.state.transport});
   if(KC_OBD2.state.device)KC_OBD2.state.device.addEventListener('gattserverdisconnected',()=>disconnectedUI(L('انقطع اتصال القارئ','Adapter disconnected')),{once:true});
 }
@@ -4550,7 +4853,8 @@ async function bootAfterVault() {
 // Sprint 12: the encrypted vault is the sole local access gate. The former
 // secondary local username/password account is no longer created or required.
 // Any legacy `kia-garage-pro-acc` record is intentionally left untouched (not deleted).
-const isPro = () => false;
+// Preview build: enable every Pro-gated feature for hands-on testing; no payment or entitlement is recorded.
+const isPro = () => true;
 let logged = true;
 let cloudAuthActive = false;
 let cloudAuthEmail = '';
