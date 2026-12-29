@@ -2051,6 +2051,7 @@ function save(msg) {
   }
   stamp = Date.now();
   persistLocal().then(ok => {
+    if (ok) syncLocalReminderSchedules();
     if (cloud) pushCloud();
     else toast(ok ? (msg || L('✓ تم الحفظ محلياً بتشفير AES-256-GCM', '✓ Saved locally with AES-256-GCM encryption')) : L('⚠️ تعذر الحفظ المشفّر؛ النسخة السابقة محفوظة', '⚠️ Encrypted save failed; previous version was retained'));
   });
@@ -2269,6 +2270,124 @@ function fuelEconomy(v) {
 }
 
 // Alerts keyed by carId (fixes substring bug when one car name is a prefix of another!)
+// Android-only local reminder scheduling. Only cryptographically opaque IDs,
+// category, trigger time, and language cross the WebView bridge.
+const KC_LOCAL_REMINDER_PREFS_KEY = 'kinetic-local-reminder-prefs-v1';
+const KC_LOCAL_REMINDER_DEFAULTS = Object.freeze({
+  push_enabled: true, maintenance_enabled: true, oil_enabled: true, documents_enabled: true
+});
+let kcLocalReminderSyncGeneration = 0;
+function readLocalReminderPreferences() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KC_LOCAL_REMINDER_PREFS_KEY) || 'null');
+    return { ...KC_LOCAL_REMINDER_DEFAULTS, ...(saved && typeof saved === 'object' ? saved : {}) };
+  } catch (_) { return { ...KC_LOCAL_REMINDER_DEFAULTS }; }
+}
+function persistLocalReminderPreferences(preferences) {
+  const safe = {};
+  Object.keys(KC_LOCAL_REMINDER_DEFAULTS).forEach(key => { safe[key] = preferences[key] === true; });
+  try { localStorage.setItem(KC_LOCAL_REMINDER_PREFS_KEY, JSON.stringify(safe)); } catch (_) {}
+  syncLocalReminderSchedules();
+}
+async function localReminderKey(source) {
+  if (!window.crypto?.subtle) throw new Error('secure_digest_unavailable');
+  const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+  return 'lrk-' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+function localReminderAtNine(timestamp) {
+  const date = new Date(timestamp);
+  date.setHours(9, 0, 0, 0);
+  return date.getTime();
+}
+async function buildLocalReminderSchedule() {
+  const prefs = readLocalReminderPreferences();
+  if (!prefs.push_enabled) return [];
+  const enabled = {
+    maintenance: prefs.maintenance_enabled,
+    oil: prefs.oil_enabled,
+    documents: prefs.documents_enabled
+  };
+  const now = Date.now();
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const schedules = [];
+  const add = async (source, category, timestamp) => {
+    if (!enabled[category] || !Number.isFinite(timestamp)) return;
+    let at = localReminderAtNine(timestamp);
+    if (at <= now) at = now + 60 * 1000;
+    schedules.push({ key: await localReminderKey(source), category, at, arabic: AR });
+  };
+  const addMilestones = async (source, category, dueAt, offsets) => {
+    if (!Number.isFinite(dueAt)) return;
+    for (const days of offsets) {
+      const target = dueAt - days * DAY;
+      if (target < today.getTime() && days !== 0) continue;
+      if (days === 0 && target < today.getTime() - 365 * DAY) continue;
+      await add(source + '|d-' + days, category, target);
+    }
+  };
+  const estimateDaysPerDistance = vehicle => {
+    const readings = [...(vehicle.readings || [])].filter(x => Number.isFinite(+x.t) && Number.isFinite(+x.odo))
+      .sort((a, b) => a.t - b.t);
+    if (readings.length < 2) return 0;
+    const first = readings[0], last = readings[readings.length - 1];
+    const days = (last.t - first.t) / DAY;
+    const distance = last.odo - first.odo;
+    return days >= 7 && distance > 0 ? distance / days : 0;
+  };
+
+  for (const vehicle of cars) {
+    const vehicleKey = String(vehicle.id || 'vehicle');
+    if (enabled.oil) {
+      const oil = oilInfo(vehicle);
+      if (oil.over) {
+        await add(vehicleKey + '|oil|overdue|' + Math.round((oil.due || now) / DAY), 'oil', now + 60 * 1000);
+      } else if (Number.isFinite(oil.due)) {
+        await addMilestones(vehicleKey + '|oil|' + Math.round(oil.due / DAY), 'oil', oil.due, [14, 1, 0]);
+      }
+    }
+
+    if (enabled.documents) {
+      for (const [key, expiry] of [['insurance', vehicle.docs?.insurance], ['inspection', vehicle.docs?.inspection],
+        ['registration', vehicle.docs?.registration]]) {
+        const dueAt = Number(expiry);
+        if (Number.isFinite(dueAt) && dueAt > 0) {
+          await addMilestones(vehicleKey + '|document|' + key + '|' + Math.round(dueAt / DAY),
+            'documents', dueAt, [30, 7, 1, 0]);
+        }
+      }
+    }
+
+    if (enabled.maintenance) {
+      const rate = estimateDaysPerDistance(vehicle);
+      for (const item of CAT.filter(entry => entry.id !== 'oil')) {
+        const state = itemState(vehicle, item);
+        if (state.st === 'none') continue;
+        const estimates = [];
+        if (state.st === 'due') estimates.push(now);
+        else if (Number.isFinite(state.dueDate) && state.dueDate > 0) estimates.push(state.dueDate);
+        if (state.st !== 'due' && rate > 0 && Number.isFinite(state.rem) && state.rem > 0)
+          estimates.push(now + (state.rem / rate) * DAY);
+        const dueAt = estimates.length ? Math.min(...estimates) : NaN;
+        if (Number.isFinite(dueAt)) {
+          await addMilestones(vehicleKey + '|maintenance|' + item.id + '|' + Math.round(dueAt / DAY),
+            'maintenance', dueAt, [7, 0]);
+        }
+      }
+    }
+  }
+  return schedules.sort((a, b) => a.at - b.at).slice(0, 500);
+}
+async function syncLocalReminderSchedules() {
+  if (!window.KineticNative || typeof window.KineticNative.syncLocalReminders !== 'function') return 'unsupported';
+  if (!kcVaultReady || !kcVault.unlocked || localDataInvalid) return 'vault_unavailable';
+  const generation = ++kcLocalReminderSyncGeneration;
+  try {
+    const schedules = await buildLocalReminderSchedule();
+    if (generation !== kcLocalReminderSyncGeneration) return 'superseded';
+    return window.KineticNative.syncLocalReminders(JSON.stringify(schedules));
+  } catch (_) { return 'failed'; }
+}
+
 function getAlerts() {
   const list = [];
   cars.forEach(v => {
@@ -4238,7 +4357,7 @@ function vaultScreen() {
 function renderPushPreferencesCard() {
   const card = el('section', null, app, 'card settings-compact-card push-notification-settings-card');
   el('h3', L('تفضيلات الإشعارات', 'Notification preferences'), card, 'card-title');
-  el('p', L('تحكم في الإشعارات التي تصلك على هذا الحساب. تُحفظ اختياراتك سحابياً وتُطبّق عند إرسال إشعارات التطبيق.', 'Choose which notifications reach this account. Your choices are saved to your account and applied by the push service.'), card, 'note-text');
+  el('p', L('تحكم في إشعارات الحساب وتنبيهات الصيانة المحلية على Android. تبقى بيانات المركبات داخل الخزنة المشفّرة.', 'Control account notifications and Android-local maintenance reminders. Vehicle data stays inside the encrypted vault.'), card, 'note-text');
 
   const defaults = {
     push_enabled: true,
@@ -4247,7 +4366,7 @@ function renderPushPreferencesCard() {
     documents_enabled: true,
     account_enabled: true
   };
-  let preferences = { ...defaults };
+  let preferences = { ...defaults, ...readLocalReminderPreferences(), account_enabled: true };
   let ready = false;
   let signedIn = false;
   let saving = false;
@@ -4288,7 +4407,8 @@ function renderPushPreferencesCard() {
     status.textContent = L('جارٍ حفظ التفضيلات…', 'Saving preferences…');
     try {
       await KCSupabase.savePushPreferences(preferences);
-      status.textContent = L('✓ تم حفظ تفضيلات الإشعارات على حسابك.', '✓ Notification preferences saved to your account.');
+      persistLocalReminderPreferences(preferences);
+      status.textContent = L('✓ تم حفظ التفضيلات للحساب والتنبيهات المحلية على Android.', '✓ Preferences saved for account and Android-local reminders.');
     } catch (error) {
       status.textContent = L('تعذر حفظ التفضيلات: ', 'Could not save preferences: ') + String(error?.message || error).slice(0, 180);
     } finally {
@@ -5190,6 +5310,7 @@ async function bootAfterVault() {
   // Cloud garage reads/writes are intentionally disabled in this encrypted-local review build.
   cloud = null;
   home();
+  if (!localDataInvalid) syncLocalReminderSchedules();
   if (localDataInvalid) toast(L('⚠️ تعذر قراءة البيانات المحلية. لم يتم حذفها أو الكتابة فوقها؛ استخدم استعادة نسخة احتياطية سليمة.', '⚠️ Local data could not be read. It was preserved; restore a valid backup to recover.'));
 }
 
