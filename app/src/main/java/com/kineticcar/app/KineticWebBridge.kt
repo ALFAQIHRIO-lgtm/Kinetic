@@ -62,6 +62,20 @@ class KineticWebBridge(
         return "requested"
     }
 
+    /**
+     * Receives only opaque reminder IDs, category, trigger timestamp, and language.
+     * No vehicle name, odometer, document number, or vault payload crosses this bridge.
+     */
+    @JavascriptInterface
+    fun syncLocalReminders(payload: String): String {
+        if (payload.length > 256 * 1024) return errorJson("LOCAL_REMINDER_PAYLOAD_TOO_LARGE")
+        return try {
+            LocalReminderScheduler.sync(activity.applicationContext, payload)
+        } catch (_: Exception) {
+            errorJson("LOCAL_REMINDER_SYNC_FAILED")
+        }
+    }
+
     @JavascriptInterface
     fun showNotification(title: String, body: String, notificationId: String): String {
         if (title.isBlank() || body.isBlank() || title.length > 100 || body.length > 500) return "rejected"
