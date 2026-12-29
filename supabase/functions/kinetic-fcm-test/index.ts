@@ -10,7 +10,8 @@ const lastTestByUser = new Map<string, number>();
 const COOLDOWN_MS = 60_000;
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { status: 204, headers: corsHeaders });
+  // A 204 response must not contain a body; null avoids a Deno runtime exception.
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
   const authorization = req.headers.get("authorization") ?? "";
