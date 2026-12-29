@@ -4346,6 +4346,28 @@ function voice(v, from) {
   startRec();
 }
 
+
+window.onNativeBiometricEnrolled = (success, value) => {
+  if (success) { toast(L('تم تفعيل الدخول بالبصمة بنجاح.','Biometric unlock enabled.')); kcVaultGate(); }
+  else toast(L('تعذر تفعيل البصمة. لم تتغير كلمة مرورك أو بيانات الخزنة.','Could not enable biometrics. Your password and vault data were not changed.'));
+};
+window.onNativeBiometricUnlocked = async (success, value) => {
+  if (!success) { toast(L('تعذر التحقق بالبصمة. استخدم كلمة المرور.','Biometric verification failed. Use your password.')); kcVaultGate(); return; }
+  try {
+    cars=validateBackupPayload(await kcVault.unlock(value,'password'));
+    kcVaultSecret=value; kcVaultMethod='password'; kcVaultReady=true; localDataInvalid=false; logged=true;
+    kcVaultGateFinish();
+  } catch (_) {
+    toast(L('تعذر فتح الخزنة. استخدم كلمة المرور.','Could not unlock the vault. Use your password.'));
+  }
+};
+window.onNativeBiometricDisabled = (success) => {
+  if (success) { toast(L('تم تعطيل الدخول بالبصمة.','Biometric unlock disabled.')); kcVaultGate(); }
+};
+window.onNativeBiometricResult = (success, value) => {
+  if (!success) { if (value !== '10') toast(L('تم إلغاء التحقق أو تعذر إكماله. يمكنك استخدام كلمة المرور.','Authentication was cancelled or could not complete. You can use your password.')); kcVaultGate(); }
+};
+
 // Sprint 12.2 — simplified, explicit vault access flow.
 function kcVaultGate() {
   setDir(); app.textContent = ''; scrollTo(0,0);
@@ -4379,6 +4401,39 @@ function kcVaultGate() {
   const help = el('p', L(isCreate?'استخدم كلمة مرور تحفظها جيداً. لا يمكن استرجاعها من طرفنا.':'أدخل كلمة المرور التي أنشأت بها الخزنة.', isCreate?'Choose a password you can remember. It cannot be recovered for you.':'Enter the password used when creating the vault.'), card, 'note-text');
   const err = el('div', null, card, 'form-error'); err.hidden=true;
   const btn = el('button', isCreate ? L('إنشاء الخزنة والمتابعة', 'Create vault & continue') : L('فتح الخزنة', 'Unlock vault'), card, 'btn primary'); btn.style.width='100%'; btn.style.marginTop='14px';
+
+  const biometricHost = !!window.KineticBiometric;
+  let biometricStatus = {available:false,enabled:false};
+  if (biometricHost) { try { biometricStatus = JSON.parse(window.KineticBiometric.getStatus()); } catch (_) {} }
+  if (!isCreate && biometricHost && biometricStatus.available) {
+    if (biometricStatus.enabled) {
+      const bioLogin = el('button', L('الدخول بالبصمة','Unlock with biometrics'), card, 'btn ghost');
+      bioLogin.style.width='100%'; bioLogin.style.marginTop='10px';
+      bioLogin.onclick = () => { bioLogin.disabled=true; window.KineticBiometric.authenticate(); };
+      const bioOff = el('button', L('تعطيل الدخول بالبصمة','Disable biometric unlock'), card, 'btn ghost');
+      bioOff.style.width='100%'; bioOff.style.marginTop='8px';
+      bioOff.onclick = () => window.KineticBiometric.disable();
+    } else {
+      const bioEnable = el('button', L('تفعيل الدخول بالبصمة','Enable biometric unlock'), card, 'btn ghost');
+      bioEnable.style.width='100%'; bioEnable.style.marginTop='10px';
+      bioEnable.onclick = async () => {
+        const secret = secretInput.value.trim();
+        if (!secret || accessMode !== 'password') {
+          err.textContent=L('أدخل كلمة مرور الخزنة أولاً لتفعيل البصمة.','Enter the vault password first to enable biometrics.');
+          err.hidden=false; secretInput.focus(); return;
+        }
+        bioEnable.disabled=true; err.hidden=true;
+        try {
+          validateBackupPayload(await KCEncryption.openEnvelope(kcVault.envelope, secret, 'password'));
+          window.KineticBiometric.enroll(secret);
+        } catch (_) {
+          err.textContent=L('كلمة المرور غير صحيحة. لم يتم تفعيل البصمة.','Incorrect password. Biometrics were not enabled.');
+          err.hidden=false; bioEnable.disabled=false;
+        }
+      };
+    }
+  }
+
 
   function setMode(mode){
     accessMode=mode;
