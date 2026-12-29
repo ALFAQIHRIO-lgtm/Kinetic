@@ -1706,6 +1706,45 @@ const KCSupabase = (() => {
       if (!s) return null;
       return request('/auth/v1/user', { token: s.access_token });
     },
+    loadPushPreferences: async () => {
+      const s = await validSession();
+      if (!s) return { signedIn: false, preferences: null };
+      const rows = await request('/rest/v1/user_push_preferences?select=push_enabled,maintenance_enabled,oil_enabled,documents_enabled,account_enabled&limit=1', {
+        token: s.access_token
+      });
+      const defaults = {
+        push_enabled: true,
+        maintenance_enabled: true,
+        oil_enabled: true,
+        documents_enabled: true,
+        account_enabled: true
+      };
+      return {
+        signedIn: true,
+        preferences: { ...defaults, ...(Array.isArray(rows) && rows[0] ? rows[0] : {}) }
+      };
+    },
+    savePushPreferences: async preferences => {
+      const s = await validSession();
+      if (!s) throw new Error('يلزم تسجيل الدخول لحفظ تفضيلات الإشعارات.');
+      const user = await request('/auth/v1/user', { token: s.access_token });
+      if (!user?.id) throw new Error('تعذر تحديد حساب المستخدم الحالي.');
+      const body = {
+        user_id: user.id,
+        push_enabled: preferences.push_enabled === true,
+        maintenance_enabled: preferences.maintenance_enabled === true,
+        oil_enabled: preferences.oil_enabled === true,
+        documents_enabled: preferences.documents_enabled === true,
+        account_enabled: preferences.account_enabled === true,
+        updated_at: new Date().toISOString()
+      };
+      return request('/rest/v1/user_push_preferences?on_conflict=user_id', {
+        method: 'POST',
+        token: s.access_token,
+        body,
+        headers: { Prefer: 'resolution=merge-duplicates,return=representation' }
+      });
+    },
     loadGarage: async () => {
       const s = await validSession();
       if (!s) throw new Error('يلزم تسجيل الدخول أولاً');
@@ -4196,6 +4235,85 @@ function vaultScreen() {
   el('p', L('لن تُحذف بياناتك عند قفل الخزنة. ستبقى مشفّرة على الجهاز، ولن تظهر داخل التطبيق إلا بعد نجاح التحقق.', 'Locking the vault does not delete your data. It remains encrypted on this device and is unavailable in the app until authentication succeeds.'), card, 'note-text');
 }
 
+function renderPushPreferencesCard() {
+  const card = el('section', null, app, 'card settings-compact-card push-notification-settings-card');
+  el('h3', L('تفضيلات الإشعارات', 'Notification preferences'), card, 'card-title');
+  el('p', L('تحكم في الإشعارات التي تصلك على هذا الحساب. تُحفظ اختياراتك سحابياً وتُطبّق عند إرسال إشعارات التطبيق.', 'Choose which notifications reach this account. Your choices are saved to your account and applied by the push service.'), card, 'note-text');
+
+  const defaults = {
+    push_enabled: true,
+    maintenance_enabled: true,
+    oil_enabled: true,
+    documents_enabled: true,
+    account_enabled: true
+  };
+  let preferences = { ...defaults };
+  let ready = false;
+  let signedIn = false;
+  let saving = false;
+  const status = el('p', L('جارٍ تحميل تفضيلات الإشعارات…', 'Loading notification preferences…'), card, 'note-text');
+  const controls = [];
+
+  const addToggle = (key, label, master = false) => {
+    const row = el('label', null, card, 'check-row');
+    const input = el('input', null, row);
+    input.type = 'checkbox';
+    const caption = el('span', label, row);
+    controls.push({ key, input, master });
+    input.onchange = () => {
+      preferences[key] = input.checked;
+      syncControls();
+    };
+  };
+  addToggle('push_enabled', L('استقبال إشعارات التطبيق', 'Receive app notifications'), true);
+  addToggle('maintenance_enabled', L('تنبيهات الصيانة الدورية', 'Maintenance reminders'));
+  addToggle('oil_enabled', L('تنبيهات تغيير الزيت', 'Oil change reminders'));
+  addToggle('documents_enabled', L('تنبيهات انتهاء الوثائق', 'Document expiry reminders'));
+  addToggle('account_enabled', L('تنبيهات الحساب والإشعارات العامة', 'Account and general notifications'));
+
+  const saveButton = el('button', L('حفظ التفضيلات', 'Save preferences'), card, 'btn primary');
+  saveButton.type = 'button';
+  saveButton.disabled = true;
+  const syncControls = () => {
+    controls.forEach(({ key, input, master }) => {
+      input.checked = preferences[key] === true;
+      input.disabled = !ready || !signedIn || saving || (!master && !preferences.push_enabled);
+    });
+    saveButton.disabled = !ready || !signedIn || saving;
+  };
+  saveButton.onclick = async () => {
+    if (!ready || !signedIn || saving) return;
+    saving = true;
+    syncControls();
+    status.textContent = L('جارٍ حفظ التفضيلات…', 'Saving preferences…');
+    try {
+      await KCSupabase.savePushPreferences(preferences);
+      status.textContent = L('✓ تم حفظ تفضيلات الإشعارات على حسابك.', '✓ Notification preferences saved to your account.');
+    } catch (error) {
+      status.textContent = L('تعذر حفظ التفضيلات: ', 'Could not save preferences: ') + String(error?.message || error).slice(0, 180);
+    } finally {
+      saving = false;
+      syncControls();
+    }
+  };
+
+  KCSupabase.loadPushPreferences().then(result => {
+    signedIn = !!result?.signedIn;
+    if (!signedIn) {
+      status.textContent = L('سجّل الدخول إلى حساب الهاتف لتحميل تفضيلاتك وحفظها.', 'Sign in to your phone account to load and save your preferences.');
+      syncControls();
+      return;
+    }
+    preferences = { ...defaults, ...(result.preferences || {}) };
+    ready = true;
+    status.textContent = L('تُطبّق هذه الإعدادات على إشعارات الحساب المرسلة من الخادم. إشعارات الاختبار لا تتأثر بها.', 'These settings apply to account push notifications sent by the server. Test notifications are not affected.');
+    syncControls();
+  }).catch(error => {
+    status.textContent = L('تعذر تحميل التفضيلات. تحقق من الاتصال ثم أعد فتح الإعدادات. ', 'Could not load preferences. Check the connection and reopen Settings. ') + String(error?.message || error).slice(0, 120);
+    syncControls();
+  });
+}
+
 function settings() {
   app.textContent = '';
   scrollTo(0, 0);
@@ -4284,6 +4402,8 @@ function settings() {
     accountStatus.textContent = L('تعذر التحقق من الحساب حالياً. يمكنك إعادة المحاولة عند توفر الإنترنت.', 'Could not check the account status. Try again when internet is available.');
   });
   el('p', L('الحساب اختياري للوصول إلى خدمات الحساب. سياراتك ونسخك الاحتياطية تبقى داخل الخزنة المشفّرة على الجهاز.', 'The account is optional for account services. Your vehicles and backups remain in the encrypted vault on this device.'), accountCard, 'note-text');
+
+  renderPushPreferencesCard();
 
   const cloudCard = el('div', null, app, 'card settings-compact-card cloud-settings-card');
   el('h3', L('الاتصال السحابي', 'Cloud connection'), cloudCard, 'card-title');
