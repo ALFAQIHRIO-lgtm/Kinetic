@@ -4044,7 +4044,7 @@ function phoneAuthScreen(backToSettings = settings, options = {}) {
   phoneInput.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:13px 14px;margin:8px 0 16px;text-align:left;';
   phoneLabel.htmlFor = phoneInput.id; phoneLabel.style.cssText = 'display:block;font-weight:700;margin:12px 0 6px;';
 
-  el('p', L('قد تُحتسب تكلفة على كل رسالة تحقق SMS يتم إرسالها إلى الرقم.', 'Each verification SMS may incur a charge for the account holder.'), card, 'note-text');
+  el('p', L('تنبيه: فوترة رسائل OTP على مستوى كل مستخدم لم تُفعّل بعد. حالياً تُحتسب الرسائل على حساب خدمة الرسائل.', 'Notice: per-user OTP billing is not enabled yet. Messages are currently billed to the app messaging account.'), card, 'note-text');
 
   const codeWrap = el('div', null, card); codeWrap.hidden = true;
   const codeLabel = el('label', L('رمز التحقق المكوّن من 6 أرقام', '6-digit verification code'), codeWrap, 'field-label');
