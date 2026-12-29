@@ -33,7 +33,7 @@ class LocalReminderSchedulerTest {
             LocalReminderScheduler.parseSchedules(raw, 1_900_000_000_000L)
         }
         val unknown = JSONArray().put(JSONObject()
-            .put("id", "lr-0123456789abcdef0123456789abcdef")
+            .put("key", "lrk-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
             .put("category", "account")
             .put("at", 2_000_000_000_000L)).toString()
         assertThrows(IllegalArgumentException::class.java) {
