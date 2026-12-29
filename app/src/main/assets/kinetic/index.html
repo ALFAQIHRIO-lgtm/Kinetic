@@ -4129,7 +4129,14 @@ function renderBackupScreen(from) {
   restoreBtn.onclick = async () => {
     error.hidden = true;
     const rawText = String(ta.value || '');
-    const secret = String(password.value || '');
+    // Match the vault gate's trimmed input and accept Arabic/Persian numerals
+    // for the six-digit password used by encrypted backups.
+    const enteredSecret = String(password.value || '').trim();
+    const normalizedDigits = enteredSecret
+      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .normalize('NFKC');
+    const secret = /^\d{6}$/.test(normalizedDigits) ? normalizedDigits : enteredSecret;
     let backupObj;
     try {
       if (!rawText.trim()) throw new Error('empty');
