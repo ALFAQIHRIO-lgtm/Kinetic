@@ -6,6 +6,7 @@ This repository contains the existing Kinetic Car web application and an additiv
 
 - Product baseline: **Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX)**.
 - Android preview version: `5.7.4-android-preview` (versionCode `4`).
+- Preview application ID: `com.kineticcar.app.preview574` (installs beside the existing app to avoid debug-signature update conflicts).
 - The Android work is additive; it does not replace or rewrite the approved root web application.
 
 ## Android implementation
@@ -40,7 +41,7 @@ A Bluetooth transport connection alone must not be described as a validated vehi
 
 The packaged UI uses Supabase phone OTP (`/auth/v1/otp` and `/auth/v1/verify`) through the configured HTTPS API origin. The SMS Hook forwards Supabase-generated OTP values to Resala; the current Resala Sandbox mode accepts test requests but does not deliver real SMS. Do not switch to live delivery until the provider response, Libyana/Almadar delivery and actual fees have been verified. Phone account sessions are separate from the encrypted local garage vault: signing in does not upload vehicle data or replace the local-vault access gate. The WebView continues to block untrusted top-level navigation; no redirect allowlist relaxation is required.
 
-In the app, open **Settings → Phone account** to register or sign in. The account flow is optional and separate from the first-run encrypted-vault password/recovery-key flow; users can continue in local-only mode.
+In the preview, open **Settings → Phone account** to register or sign in. The account flow is optional and separate from the first-run encrypted-vault password/recovery-key flow; users can continue in local-only mode. This preview installs as a separate app so it cannot overwrite the existing 5.7.3 installation. Export an encrypted backup from the existing app, install the preview beside it, and restore the backup there; keep the original app installed until the preview is validated.
 
 ## Build and automated verification
 
