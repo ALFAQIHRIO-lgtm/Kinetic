@@ -155,7 +155,15 @@ class KineticWebBridge(
                     protocolWorker.execute {
                         var protocol: Elm327ProtocolEngine? = null
                         try {
-                            val currentProtocol = Elm327ProtocolEngine(DiagnosticTransportElmChannel(transport))
+                            val currentProtocol = Elm327ProtocolEngine(
+                                DiagnosticTransportElmChannel(transport) { error ->
+                                    handleTransportFailure(
+                                        attemptToken,
+                                        transport,
+                                        error.message ?: "انقطع اتصال قارئ OBD2."
+                                    )
+                                }
+                            )
                             protocol = currentProtocol
                             val installed = synchronized(commandExecutionLock) {
                                 if (attemptGate.isCurrent(attemptToken) &&
@@ -328,6 +336,28 @@ class KineticWebBridge(
             try { activeTransport?.close() } catch (_: Exception) { }
             activeTransport = null
             session.reset()
+        }
+    }
+
+    /** A terminal socket/read failure invalidates the whole diagnostic generation immediately. */
+    private fun handleTransportFailure(
+        attemptToken: Long,
+        transport: AndroidBluetoothClassicTransport,
+        message: String
+    ) {
+        synchronized(commandExecutionLock) {
+            if (!attemptGate.isCurrent(attemptToken) || activeTransport !== transport) return
+
+            // Invalidate first so an in-flight verification worker cannot publish SESSION_READY.
+            attemptGate.invalidate()
+            val failedEngine = engine
+            engine = null
+            try { failedEngine?.close() } catch (_: Exception) { }
+            manager?.close()
+            manager = null
+            try { transport.close() } catch (_: Exception) { }
+            if (activeTransport === transport) activeTransport = null
+            session.fail(message.ifBlank { "انقطع اتصال قارئ OBD2." })
         }
     }
 
