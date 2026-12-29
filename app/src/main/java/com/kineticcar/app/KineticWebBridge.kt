@@ -98,6 +98,18 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
+    fun getFcmTokenStatus(): String {
+        val token = activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+            .getString("fcm_token", null)
+        return JSONObject()
+            .put("available", !token.isNullOrBlank())
+            .put("token", token ?: "")
+            .put("updatedAt", activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                .getLong("fcm_token_updated_at", 0L))
+            .toString()
+    }
+
+    @JavascriptInterface
     fun getBridgeVersion(): String = BRIDGE_VERSION
 
     @JavascriptInterface
