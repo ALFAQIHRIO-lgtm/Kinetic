@@ -24,6 +24,27 @@ function constantTimeEqual(a: string, b: string): boolean {
   for (let i = 0; i < aa.length; i++) diff |= aa[i] ^ bb[i];
   return diff === 0;
 }
+function parseFirebaseServiceAccount(raw: string): {
+  project_id: string; client_email: string; private_key: string;
+} {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    // Supabase secret entry can preserve PEM line breaks literally. Escape
+    // only line breaks inside the private_key JSON string, then parse again.
+    const repaired = raw.replace(
+      /("private_key"\\s*:\\s*")([\\s\\S]*?)("\\s*[,}])/,
+      (_match, prefix, value, suffix) =>
+        prefix + value.replace(/\\r\\n|\\n|\\r/g, "\\\\n") + suffix
+    );
+    try {
+      return JSON.parse(repaired);
+    } catch {
+      throw new Error("firebase_service_account_json_invalid");
+    }
+  }
+}
+
 async function getGoogleAccessToken(serviceAccount: {
   project_id: string; client_email: string; private_key: string;
 }): Promise<string> {
@@ -82,7 +103,7 @@ Deno.serve(async (req: Request) => {
   try {
     const rawServiceAccount = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
     if (!rawServiceAccount) return json({ error: "firebase_service_account_not_configured" }, 503);
-    const account = JSON.parse(rawServiceAccount);
+    const account = parseFirebaseServiceAccount(rawServiceAccount);
     if (!account.project_id || !account.client_email || !account.private_key) {
       return json({ error: "invalid_firebase_service_account" }, 503);
     }
