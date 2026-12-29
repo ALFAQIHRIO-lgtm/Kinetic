@@ -20,7 +20,7 @@ class LocalReminderSchedulerTest {
         val parsed = LocalReminderScheduler.parseSchedules(payload, 1_900_000_000_000L)
         assertEquals(1, parsed.size)
         assertEquals("oil", parsed.single().category)
-        assertEquals("lr-0123456789abcdef0123456789abcdef", parsed.single().id)
+        assertEquals("lrk-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", parsed.single().key)
     }
 
     @Test
