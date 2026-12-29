@@ -36,6 +36,7 @@ class MainActivity : FragmentActivity() {
     private var systemBackCallback: OnBackInvokedCallback? = null
     private var pendingBackupContent: String? = null
     private var pendingNotificationRoute: String? = null
+    private var pendingNotificationId: String? = null
     private val notificationReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             webView?.post {
@@ -53,6 +54,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         ensureNotificationChannel()
         pendingNotificationRoute = intent?.getStringExtra("kinetic_notification_route")
+        pendingNotificationId = intent?.getStringExtra("kinetic_notification_id")
         val notificationFilter = IntentFilter(KineticNotificationStore.ACTION)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(notificationReceiver, notificationFilter, Context.RECEIVER_NOT_EXPORTED)
@@ -211,6 +213,7 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingNotificationRoute = intent.getStringExtra("kinetic_notification_route")
+        pendingNotificationId = intent.getStringExtra("kinetic_notification_id")
         dispatchPendingNotificationRoute()
     }
 
@@ -219,6 +222,8 @@ class MainActivity : FragmentActivity() {
         val view = webView ?: return
         if (view.progress < 100) return
         pendingNotificationRoute = null
+        pendingNotificationId?.let { KineticNotificationStore.markRead(this, it) }
+        pendingNotificationId = null
         view.post {
             view.evaluateJavascript(
                 "window.onNativeNotificationOpened && window.onNativeNotificationOpened(" + JSONObject.quote(route) + ")", null
