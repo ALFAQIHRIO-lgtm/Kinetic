@@ -14,6 +14,7 @@ class LocalReminderSchedulerTest {
     fun acceptsOnlyOpaqueIdsAndSupportedCategories() {
         val payload = JSONArray().put(JSONObject()
             .put("id", "lr-0123456789abcdef0123456789abcdef")
+            .put("fingerprint", "rf-0123456789abcdef01234567")
             .put("category", "oil")
             .put("at", 2_000_000_000_000L)
             .put("arabic", true)).toString()
@@ -21,12 +22,14 @@ class LocalReminderSchedulerTest {
         assertEquals(1, parsed.size)
         assertEquals("oil", parsed.single().category)
         assertEquals("lr-0123456789abcdef0123456789abcdef", parsed.single().id)
+        assertEquals("rf-0123456789abcdef01234567", parsed.single().fingerprint)
     }
 
     @Test
     fun rejectsVehicleIdentifiersAndUnknownCategories() {
         val raw = JSONArray().put(JSONObject()
             .put("id", "vehicle-123")
+            .put("fingerprint", "rf-0123456789abcdef01234567")
             .put("category", "maintenance")
             .put("at", 2_000_000_000_000L)).toString()
         assertThrows(IllegalArgumentException::class.java) {
@@ -34,6 +37,7 @@ class LocalReminderSchedulerTest {
         }
         val unknown = JSONArray().put(JSONObject()
             .put("id", "lr-0123456789abcdef0123456789abcdef")
+            .put("fingerprint", "rf-0123456789abcdef01234567")
             .put("category", "account")
             .put("at", 2_000_000_000_000L)).toString()
         assertThrows(IllegalArgumentException::class.java) {
@@ -42,11 +46,23 @@ class LocalReminderSchedulerTest {
     }
 
     @Test
-    fun rejectsOversizedScheduleSets() {
+    fun rejectsInvalidFingerprintAndOversizedScheduleSets() {
+        val invalid = JSONArray().put(JSONObject()
+            .put("id", "lr-0123456789abcdef0123456789abcdef")
+            .put("fingerprint", "vehicle-id")
+            .put("category", "oil")
+            .put("at", 2_000_000_000_000L)).toString()
+        assertThrows(IllegalArgumentException::class.java) {
+            LocalReminderScheduler.parseSchedules(invalid, 1_900_000_000_000L)
+        }
+
         val items = JSONArray()
         repeat(501) { index ->
-            items.put(JSONObject().put("id", "lr-" + index.toString(16).padStart(32, '0'))
-                .put("category", "oil").put("at", 2_000_000_000_000L))
+            items.put(JSONObject()
+                .put("id", "lr-" + index.toString(16).padStart(32, '0'))
+                .put("fingerprint", "rf-" + index.toString(16).padStart(24, '0'))
+                .put("category", "oil")
+                .put("at", 2_000_000_000_000L))
         }
         assertThrows(IllegalArgumentException::class.java) {
             LocalReminderScheduler.parseSchedules(items.toString(), 1_900_000_000_000L)
