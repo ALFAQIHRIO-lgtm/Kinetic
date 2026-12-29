@@ -80,6 +80,13 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
+    fun getFcmToken(): String {
+        val host = activity ?: return ""
+        return host.getSharedPreferences("kinetic_fcm", android.content.Context.MODE_PRIVATE)
+            .getString("fcm_token", "") ?: ""
+    }
+
+    @JavascriptInterface
     fun getBridgeVersion(): String = BRIDGE_VERSION
 
     @JavascriptInterface
