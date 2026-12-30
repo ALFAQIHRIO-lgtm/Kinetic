@@ -157,6 +157,9 @@ internal object LocalReminderScheduler {
         .map { it.fingerprint }
         .toSet()
 
+    internal fun playbackSucceeded(finished: Boolean, failed: Boolean): Boolean =
+        finished && !failed
+
     fun diagnostics(context: Context): String {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -358,7 +361,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
                 start()
             }
             val finished = completed.await(12, TimeUnit.SECONDS)
-            finished && !playbackFailed.get()
+            LocalReminderScheduler.playbackSucceeded(finished, playbackFailed.get())
         } catch (_: Exception) {
             false
         } finally {
