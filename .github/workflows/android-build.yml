@@ -76,6 +76,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           echo "$BADGING" | grep -F "versionCode='12' versionName='5.7.9-android-release-test165'"
+          grep -Fq "const APP_VERSION = '5.7.9-android-release-test165';" app/src/main/assets/kinetic/index.html
+          echo "Verified in-app APP_VERSION matches Android versionName"
           echo "$BADGING" | grep -F "package: name='com.kineticcar.app.preview574.test165'"
           if echo "$BADGING" | grep -q "application-debuggable"; then
             echo "Release APK must not be debuggable"
