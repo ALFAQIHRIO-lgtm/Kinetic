@@ -265,9 +265,9 @@ class KineticWebBridge(
         try {
             requireConnectPermission()
             val adapter = activity.getSystemService(BluetoothManager::class.java)?.adapter
-                ?: return errorJson("BLUETOOTH_UNAVAILABLE")
+                ?: return@synchronized errorJson("BLUETOOTH_UNAVAILABLE")
             val device = adapter.bondedDevices.firstOrNull { it.address.equals(deviceAddress, true) }
-                ?: return errorJson("DEVICE_NOT_PAIRED")
+                ?: return@synchronized errorJson("DEVICE_NOT_PAIRED")
             disconnectInternal()
             val attemptToken = attemptGate.begin()
             session.reset()
