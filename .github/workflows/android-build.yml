@@ -78,7 +78,7 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='11' versionName='5.7.9-android-release-test165'"
+          echo "$BADGING" | grep -F "versionCode='12' versionName='5.7.9-android-release-test165'"
           if echo "$BADGING" | grep -q "application-debuggable"; then
             echo "Release APK must not be debuggable"
             exit 1
