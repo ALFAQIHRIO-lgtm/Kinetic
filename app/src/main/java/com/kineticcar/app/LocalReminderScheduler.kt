@@ -136,6 +136,41 @@ internal object LocalReminderScheduler {
             .put("workStates", states).toString()
     }
 
+    fun scheduleDiagnosticTest(context: Context): String {
+        val app = context.applicationContext
+        val permissionGranted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!permissionGranted) return JSONObject().put("ok", false).put("status", "permission_required").toString()
+        val notificationManager = app.getSystemService(NotificationManager::class.java)
+        if (!notificationManager.areNotificationsEnabled()) {
+            return JSONObject().put("ok", false).put("status", "notifications_disabled").toString()
+        }
+        val eventId = java.util.UUID.randomUUID().toString().replace("-", "")
+        val fingerprint = "rf-" + eventId.take(24)
+        val data = Data.Builder()
+            .putString("reminder_id", "lr-$eventId")
+            .putString("reminder_fingerprint", fingerprint)
+            .putString("category", "maintenance")
+            .putBoolean("arabic", true)
+            .putBoolean("diagnostic_test", true)
+            .build()
+        val request = OneTimeWorkRequestBuilder<LocalReminderWorker>()
+            .setInitialDelay(45, TimeUnit.SECONDS)
+            .setInputData(data)
+            .addTag(WORK_TAG)
+            .build()
+        return try {
+            WorkManager.getInstance(app)
+                .enqueueUniqueWork("kinetic-local-reminder-diagnostic-test", ExistingWorkPolicy.REPLACE, request)
+                .result.get(15, TimeUnit.SECONDS)
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putLong("last_diagnostic_scheduled_at", System.currentTimeMillis()).apply()
+            JSONObject().put("ok", true).put("status", "scheduled").put("delaySeconds", 45).toString()
+        } catch (_: Exception) {
+            JSONObject().put("ok", false).put("status", "enqueue_failed").toString()
+        }
+    }
+
     internal fun recordWorkerState(context: Context, state: String, category: String = "") {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong(KEY_LAST_WORKER_AT, System.currentTimeMillis())
@@ -154,6 +189,36 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
         if (!id.matches(Regex("lr-[a-f0-9]{32}")) ||
             !fingerprint.matches(Regex("rf-[a-f0-9]{24}"))) return Result.failure()
         val arabic = inputData.getBoolean("arabic", true)
+        val diagnosticTest = inputData.getBoolean("diagnostic_test", false)
+        if (diagnosticTest) {
+            val permissionGranted = Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (!permissionGranted) {
+                LocalReminderScheduler.recordWorkerState(applicationContext, "diagnostic_skipped_permission", "diagnostic")
+                return Result.success()
+            }
+            val manager = applicationContext.getSystemService(NotificationManager::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                manager.createNotificationChannel(NotificationChannel(
+                    CHANNEL_ID, "تنبيهات المركبة", NotificationManager.IMPORTANCE_DEFAULT
+                ).apply { description = "تذكيرات محلية للصيانة والزيت والوثائق" })
+            }
+            val notificationId = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
+            val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle("اختبار التنبيهات المحلية")
+                .setContentText("نجح تشغيل مهمة Android في الخلفية.")
+                .setAutoCancel(true)
+                .build()
+            return try {
+                manager.notify(notificationId, notification)
+                LocalReminderScheduler.recordWorkerState(applicationContext, "diagnostic_posted", "diagnostic")
+                Result.success()
+            } catch (_: SecurityException) {
+                LocalReminderScheduler.recordWorkerState(applicationContext, "diagnostic_post_failed", "diagnostic")
+                Result.failure()
+            }
+        }
         val (title, body) = when (category) {
             "maintenance" -> if (arabic) "تذكير الصيانة" to "لديك موعد صيانة قريب. افتح Kinetic Car للاطلاع على التفاصيل."
                 else "Maintenance reminder" to "A maintenance item is due soon. Open Kinetic Car for details."
