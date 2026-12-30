@@ -429,8 +429,9 @@ class MainActivity : FragmentActivity() {
             syncNotificationPermissionFromSystem()
             return
         }
+        @Suppress("DEPRECATION")
         val version = if (Build.VERSION.SDK_INT >= 28) packageManager.getPackageInfo(packageName, 0).longVersionCode
-            else @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
+            else packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
         val prefs = notificationPermissionPrefs()
         if (prefs.getLong(KEY_PERMISSION_PROMPT_VERSION, -1L) == version) {
             prefs.edit().putBoolean(KEY_LAST_PERMISSION_GRANTED, false).apply()
