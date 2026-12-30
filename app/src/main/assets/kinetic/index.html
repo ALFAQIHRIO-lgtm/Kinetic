@@ -4800,6 +4800,33 @@ function renderPushPreferencesCard() {
   const reminderDiagnostics = el('p', L('تشخيص التنبيهات المحلية لم يُشغّل بعد.', 'Local reminder diagnostics have not been checked yet.'), card, 'note-text');
   const diagnosticsButton = el('button', L('فحص تنفيذ التنبيهات المحلية', 'Check local reminder execution'), card, 'btn secondary');
   diagnosticsButton.type = 'button';
+  const backgroundTestButton = el('button', L('اختبار إشعار بالخلفية بعد 45 ثانية', 'Schedule a 45-second background notification test'), card, 'btn secondary');
+  backgroundTestButton.type = 'button';
+  backgroundTestButton.style.width = '100%';
+  backgroundTestButton.style.marginTop = '8px';
+  backgroundTestButton.onclick = () => {
+    try {
+      if (!window.KineticNative || typeof window.KineticNative.scheduleLocalReminderDiagnosticTest !== 'function') {
+        reminderDiagnostics.textContent = L('يتطلب هذا الاختبار إصدار Android Preview المحدّث.', 'This test requires the updated Android Preview build.');
+        return;
+      }
+      const result = JSON.parse(window.KineticNative.scheduleLocalReminderDiagnosticTest());
+      if (result.status === 'scheduled') {
+        reminderDiagnostics.textContent = L(
+          'تمت جدولة اختبار مستقل بعد 45 ثانية. اخرج الآن إلى الشاشة الرئيسية ثم اترك التطبيق في الخلفية، ولا تفتحه حتى يمرّت دقيقة.',
+          'A standalone test is scheduled for 45 seconds. Return to the home screen and leave the app in the background; do not reopen it for one minute.'
+        );
+      } else if (result.status === 'permission_required') {
+        reminderDiagnostics.textContent = L('إذن إشعارات Android غير ممنوح. فعّله أولاً ثم أعد الاختبار.', 'Android notification permission is not granted. Enable it, then retry.');
+      } else if (result.status === 'notifications_disabled') {
+        reminderDiagnostics.textContent = L('إشعارات التطبيق معطّلة من إعدادات Android.', 'App notifications are disabled in Android settings.');
+      } else {
+        reminderDiagnostics.textContent = L('تعذرت جدولة الاختبار: ', 'Could not schedule test: ') + result.status;
+      }
+    } catch (error) {
+      reminderDiagnostics.textContent = L('تعذر بدء الاختبار: ', 'Could not start test: ') + String(error?.message || error).slice(0, 100);
+    }
+  };
   diagnosticsButton.onclick = () => {
     try {
       if (!window.KineticNative || typeof window.KineticNative.getLocalReminderDiagnostics !== 'function') {
