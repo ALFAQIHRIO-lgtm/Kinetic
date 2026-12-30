@@ -2472,8 +2472,7 @@ async function buildLocalReminderSchedule() {
     if (at <= now) at = now + 60 * 1000;
     schedules.push({
       id: localReminderOpaqueId(),
-      // Delivery mode is part of the identity so changing the user's mode replaces queued work.
-      fingerprint: await localReminderFingerprint(source + '|mode-' + prefs.notification_mode),
+      fingerprint: await localReminderFingerprint(source),
       category, at, arabic: AR, notificationMode: prefs.notification_mode
     });
   };
