@@ -99,9 +99,12 @@ class DiagnosticConnectionManager(
             next
         }
         if (listener != null) callbackDispatcher {
-            synchronized(lock) {
-                if (!closed) callbackGeneration.runIfCurrent(token) { listener.onDisconnected() }
+            val shouldNotify = synchronized(lock) {
+                !closed && callbackGeneration.isCurrent(token)
             }
+            // Never invoke external listener code while holding the manager lock.
+            // The listener performs its own attempt-token check under the bridge lock.
+            if (shouldNotify) listener.onDisconnected()
         }
     }
 
@@ -126,9 +129,12 @@ class DiagnosticConnectionManager(
 
     private fun postForAttempt(attempt: Attempt, callback: () -> Unit) {
         callbackDispatcher {
-            synchronized(lock) {
-                if (!closed) callbackGeneration.runIfCurrent(attempt.generation) { callback() }
+            val shouldRun = synchronized(lock) {
+                !closed && callbackGeneration.isCurrent(attempt.generation)
             }
+            // Do not call listener code under the manager lock. Listener callbacks
+            // may close this manager; lock ordering must remain manager-independent.
+            if (shouldRun) callback()
         }
     }
 
