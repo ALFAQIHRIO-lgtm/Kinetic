@@ -45,6 +45,26 @@ class LocalReminderSchedulerTest {
     }
 
     @Test
+    fun replacesPendingWorkWhenDeliveryModeChangesWithoutChangingFingerprint() {
+        val pending = LocalReminderSpec(
+            "lr-3123456789abcdef0123456789abcdef",
+            "rf-3123456789abcdef01234567", "oil", 2_000_000_000_000L, true, "visual_silent"
+        )
+        assertEquals(
+            setOf(pending.fingerprint),
+            LocalReminderScheduler.changedNotificationModeFingerprints(
+                mapOf(pending.fingerprint to "visual_sound"), listOf(pending)
+            )
+        )
+        assertEquals(
+            emptySet<String>(),
+            LocalReminderScheduler.changedNotificationModeFingerprints(
+                mapOf(pending.fingerprint to "visual_silent"), listOf(pending)
+            )
+        )
+    }
+
+    @Test
     fun acceptsOnlyOpaqueIdsAndSupportedCategories() {
         val payload = JSONArray().put(JSONObject()
             .put("id", "lr-0123456789abcdef0123456789abcdef")
