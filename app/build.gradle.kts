@@ -10,7 +10,7 @@ android {
         applicationId = "com.kineticcar.app.preview574.test165"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
+        versionCode = 12
         versionName = "5.7.5-android-preview-test165"
     }
     signingConfigs {
