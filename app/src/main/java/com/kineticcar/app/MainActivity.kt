@@ -58,9 +58,8 @@ private class EdgeSwipeWebView(
                         kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f
                     ) {
                         gestureHandled = true
-                        val cancel = MotionEvent.obtain(event).apply {
-                            action = MotionEvent.ACTION_CANCEL
-                        }
+                        val cancel = MotionEvent.obtain(event)
+                        cancel.action = MotionEvent.ACTION_CANCEL
                         super.dispatchTouchEvent(cancel)
                         cancel.recycle()
                         onBackGesture()
