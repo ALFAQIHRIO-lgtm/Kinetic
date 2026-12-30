@@ -10,6 +10,40 @@ import org.json.JSONObject
 
 @RunWith(RobolectricTestRunner::class)
 class LocalReminderSchedulerTest {
+
+    @Test
+    fun replacesOnlySchedulesWhoseTriggerTimeChanged() {
+        val unchanged = LocalReminderSpec(
+            "lr-0123456789abcdef0123456789abcdef",
+            "rf-0123456789abcdef01234567", "oil", 2_000_000_000_000L, true
+        )
+        val moved = LocalReminderSpec(
+            "lr-1123456789abcdef0123456789abcdef",
+            "rf-1123456789abcdef01234567", "documents", 2_100_000_000_000L, true
+        )
+        val previous = mapOf(
+            unchanged.fingerprint to unchanged.triggerAt,
+            moved.fingerprint to 2_050_000_000_000L
+        )
+
+        assertEquals(
+            setOf(moved.fingerprint),
+            LocalReminderScheduler.changedTriggerFingerprints(previous, listOf(unchanged, moved))
+        )
+    }
+
+    @Test
+    fun treatsNewSchedulesAsNeedingEnqueueReplacement() {
+        val fresh = LocalReminderSpec(
+            "lr-2123456789abcdef0123456789abcdef",
+            "rf-2123456789abcdef01234567", "maintenance", 2_200_000_000_000L, true
+        )
+        assertEquals(
+            setOf(fresh.fingerprint),
+            LocalReminderScheduler.changedTriggerFingerprints(emptyMap(), listOf(fresh))
+        )
+    }
+
     @Test
     fun acceptsOnlyOpaqueIdsAndSupportedCategories() {
         val payload = JSONArray().put(JSONObject()
