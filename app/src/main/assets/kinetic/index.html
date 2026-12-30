@@ -4838,9 +4838,13 @@ function renderPushPreferencesCard() {
       const states = Object.entries(d.workStates || {}).map(([key, value]) => key + ': ' + value).join('، ') || L('لا توجد مهام مسجلة', 'No recorded work');
       reminderDiagnostics.textContent = L(
         'آخر مزامنة: ' + when(d.lastSyncAt) + '؛ الحالة: ' + d.lastSyncState + '؛ المهام: ' + d.scheduledCount +
-        '. آخر تنفيذ: ' + when(d.lastWorkerAt) + '؛ النتيجة: ' + d.lastWorkerState + '؛ الحالات: ' + states,
+        '. آخر تنفيذ: ' + when(d.lastWorkerAt) + '؛ النتيجة: ' + d.lastWorkerState + '؛ الحالات: ' + states +
+        '؛ إشعارات النظام مفعّلة: ' + d.notificationsEnabled + '؛ أهمية القناة: ' + d.channelImportance +
+        '؛ آخر اختبار مجدول: ' + when(d.lastDiagnosticScheduledAt),
         'Last sync: ' + when(d.lastSyncAt) + '; state: ' + d.lastSyncState + '; scheduled: ' + d.scheduledCount +
-        '. Last worker: ' + when(d.lastWorkerAt) + '; result: ' + d.lastWorkerState + '; work states: ' + states
+        '. Last worker: ' + when(d.lastWorkerAt) + '; result: ' + d.lastWorkerState + '; work states: ' + states +
+        '; notifications enabled: ' + d.notificationsEnabled + '; channel importance: ' + d.channelImportance +
+        '; diagnostic test scheduled: ' + when(d.lastDiagnosticScheduledAt)
       );
     } catch (error) {
       reminderDiagnostics.textContent = L('تعذر قراءة تشخيص التنبيهات: ', 'Could not read reminder diagnostics: ') + String(error?.message || error).slice(0, 100);
