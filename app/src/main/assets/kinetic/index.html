@@ -1832,7 +1832,7 @@ const KCSupabase = (() => {
 })();
 
 
-const APP_VERSION = '5.7.1 beta — Android OBD2 Sprint 2';
+const APP_VERSION = '5.7.8 — Android Release';
 const DATA_SCHEMA_VERSION = 1; // First explicit schema marker; legacy 5.0.5 data is schema 1.
 const KEY = 'kia-garage-pro';
 const RESTORE_SNAPSHOT_KEY = KEY + '-pre-restore';
@@ -5404,9 +5404,29 @@ function kcVaultGate() {
     } finally { btn.disabled=false; }
   };
 }
-// Keep the vault session in WebView memory while Android backgrounds this Activity.
-// No visibility/pagehide idle lock is installed; a fresh process must pass through kcVaultGate again.
-function kcVaultGateFinish(){ app.textContent=''; bootAfterVault(); }
+// Android locks the in-memory vault after 60 seconds in the background.
+ // Encrypted local storage is preserved; only decrypted session state is cleared.
+ window.kcLockVaultFromNative = () => {
+   if (!kcVaultReady || !kcVault.unlocked) return;
+   try { kcVault.lock(); } catch (_) {}
+   kcVaultSecret = null;
+   kcVaultMethod = 'password';
+   kcVaultReady = false;
+   kcVaultManageAfterUnlock = false;
+   kcVaultManagementScreenActive = false;
+   cars = [];
+   stamp = 0;
+   logged = false;
+   kcLocalReminderSyncGeneration++;
+   app.textContent = '';
+   kcVaultGate();
+ };
+ window.onNativeClearCodesConfirmation = approved => {
+   const resolve = window.__kcClearCodesConfirmationResolver;
+   window.__kcClearCodesConfirmationResolver = null;
+   if (typeof resolve === 'function') resolve(approved === true);
+ };
+ function kcVaultGateFinish(){ app.textContent=''; bootAfterVault(); }
 
 // Kinetic OBD2 — Sprint 2: Android Chrome BLE transport + safer standard OBD-II parsing.
 // Scope: Android Chrome / installed PWA on HTTPS with BLE ELM327-compatible adapters.
@@ -5519,17 +5539,27 @@ const KC_OBD2 = (() => {
     else if(c.writeValue) await c.writeValue(data);
     else throw new Error('قناة BLE لا تدعم الكتابة.');
   }
-  async function writeCommand(cmd, timeout=2600) {
+  async function writeCommand(cmd, timeout=2600, allowClearCodes=false) {
+    const normalized=String(cmd||'').trim().toUpperCase();
+    const adapterCommand=/^AT(?:Z|WS|E[01]|L[01]|S[01]|H[01]|SP[0-9A]|DP|DPN|RV|IGN|CAF[01]|CFC[01])$/.test(normalized);
+    const readOnlyObdCommand=/^(?:01[0-9A-F]{2}|02[0-9A-F]{4}|03|07|09[0-9A-F]{2}|0A)$/.test(normalized);
+    const confirmedClearCommand=allowClearCodes && normalized==='04';
+    if(!adapterCommand && !readOnlyObdCommand && !confirmedClearCommand)
+      throw new Error('تم حظر أمر OBD-II غير مسموح به.');
     if(!state.connected) throw new Error('القارئ غير متصل.');
+    if(normalized==='04' && !state.native) {
+      if(!window.KineticNative || window.KineticNative.consumeClearCodesApproval()!=='approved')
+        throw new Error('يلزم تأكيد Android الأصلي قبل مسح الأكواد.');
+    }
     if(state.native) {
-      const result=JSON.parse(window.KineticNative.executeDiagnosticCommand(cmd));
+      const result=JSON.parse(window.KineticNative.executeDiagnosticCommand(normalized));
       if(!result.ok) throw new Error(result.error||'تعذر تنفيذ أمر التشخيص.');
       state.lastResponse=result.raw||'';
       return state.lastResponse;
     }
     if(!state.characteristic) throw new Error('لا توجد قناة BLE متاحة.');
     rx='';
-    await writeRaw(cmd);
+    await writeRaw(normalized);
     const start=Date.now(); let lastRead='';
     while(Date.now()-start<timeout) {
       if(state.readChar && !state.notifyChar) {
@@ -5545,8 +5575,8 @@ const KC_OBD2 = (() => {
     if(/\bUNABLE TO CONNECT\b|\bBUS INIT: ERROR\b/i.test(result)) throw new Error('تعذر اتصال المحول بوحدة السيارة.');
     return result;
   }
-  function queued(cmd, timeout) {
-    const run=()=>writeCommand(cmd,timeout);
+  function queued(cmd, timeout, allowClearCodes=false) {
+    const run=()=>writeCommand(cmd,timeout,allowClearCodes);
     const task=commandQueue.then(run,run);
     commandQueue=task.catch(()=>{});
     return task;
@@ -5651,7 +5681,18 @@ const KC_OBD2 = (() => {
     return {raw,rpm:bytes&&bytes.length===2?Math.round((bytes[0]*256+bytes[1])/4):null,available:!!(bytes&&bytes.length===2)};
   }
   async function clearCodes() {
-    const raw=await queued('04',4500);
+    if(!window.KineticNative || typeof window.KineticNative.requestClearCodesConfirmation!=='function')
+      throw new Error('مسح الأكواد متاح فقط داخل تطبيق Android مع التأكيد الأصلي.');
+    const approved=await new Promise(resolve=>{
+      window.__kcClearCodesConfirmationResolver=resolve;
+      const status=window.KineticNative.requestClearCodesConfirmation();
+      if(status!=='requested') {
+        window.__kcClearCodesConfirmationResolver=null;
+        resolve(false);
+      }
+    });
+    if(!approved) throw new Error('تم إلغاء تأكيد مسح الأكواد.');
+    const raw=await queued('04',4500,true);
     if(!/\b44\b/i.test(raw)) throw new Error('لم تصل استجابة تأكيد المسح من وحدة التحكم. الاستجابة: '+raw);
     state.lastCodes=[]; return raw;
   }
