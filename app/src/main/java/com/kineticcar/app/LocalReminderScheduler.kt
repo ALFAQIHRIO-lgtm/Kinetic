@@ -339,6 +339,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
         val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
             ?: return false
         val completed = java.util.concurrent.CountDownLatch(1)
+        val playbackFailed = java.util.concurrent.atomic.AtomicBoolean(false)
         var player: android.media.MediaPlayer? = null
         return try {
             player = android.media.MediaPlayer().apply {
@@ -348,11 +349,16 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
                     .build())
                 setDataSource(applicationContext, uri)
                 setOnCompletionListener { completed.countDown() }
-                setOnErrorListener { _, _, _ -> completed.countDown(); true }
+                setOnErrorListener { _, _, _ ->
+                    playbackFailed.set(true)
+                    completed.countDown()
+                    true
+                }
                 prepare()
                 start()
             }
-            completed.await(12, TimeUnit.SECONDS)
+            val finished = completed.await(12, TimeUnit.SECONDS)
+            finished && !playbackFailed.get()
         } catch (_: Exception) {
             false
         } finally {
