@@ -1261,7 +1261,11 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
   box-shadow:0 5px 14px rgba(34,72,91,.08)
 }
 [data-theme="light"] .kc-home-utilities .menu-tile .m-ico{
-  background:#e4eff3;color:#315968;border:1px solid #d2e1e7
+  background:#e4eff3;color:#315968;border:1.5px solid var(--icon-gold-soft)
+}
+/* Keep the gold edge on utility icons despite the component reset above. */
+.kc-home-utilities .menu-tile .m-ico{
+  border:1.5px solid var(--icon-gold-soft);
 }
 [data-theme="light"] .kc-home-bottom-nav{
   background:rgba(255,255,255,.94);
