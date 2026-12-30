@@ -76,7 +76,7 @@ class Elm327ProtocolEngine(
             }) {
             throw IOException("قارئ OBD2 لم يقبل الأمر أو تعذر عليه تنفيذ الاتصال: ${lines.joinToString(" ")}")
         }
-        Elm327Reply(normalized, raw, lines)
+        return Elm327Reply(normalized, raw, lines)
     }
 
     /** A session is considered verified only after the adapter answers the supported-PIDs query. */
