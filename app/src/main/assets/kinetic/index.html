@@ -1223,6 +1223,29 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
 .kc-date-part{display:flex;flex-direction:column;gap:6px;min-width:0}
 .kc-date-part-label{font-size:12px;font-weight:700;color:var(--ink-soft);text-align:center}
 .kc-date-part-input{width:100%;min-width:0;text-align:center;direction:ltr;font-variant-numeric:lining-nums tabular-nums;letter-spacing:.04em}
+
+/* Build #275 approved polish: gold outer card frames and six-item navigation. */
+.kc-home-stats,
+.kc-home-vehicle{
+  border:1.5px solid var(--icon-gold-soft);
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.09),0 10px 26px rgba(0,0,0,.24);
+}
+.kc-home-nav-item .kc-home-nav-icon{
+  width:36px;height:36px;display:grid;place-items:center;border-radius:50%;
+  border:1.5px solid var(--icon-gold-soft);
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.08),0 2px 8px rgba(0,0,0,.16);
+}
+.kc-home-nav-item.active .kc-home-nav-icon{
+  outline:1.5px solid var(--icon-gold);outline-offset:2px;
+}
+.kc-home-bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+.kc-home-nav-item{min-width:0}
+.kc-home-nav-item small{font-size:9px;white-space:nowrap}
+@media(max-width:360px){
+  .kc-home-bottom-nav{padding-inline:5px}
+  .kc-home-nav-item small{font-size:8px}
+  .kc-home-nav-icon{width:32px;height:32px}
+}
 </style>
 </head>
 <body>
@@ -1856,7 +1879,7 @@ const KCSupabase = (() => {
 })();
 
 
-const APP_VERSION = '5.7.8 — Android Release';
+const APP_VERSION = '5.7.9-android-release-test165';
 const DATA_SCHEMA_VERSION = 1; // First explicit schema marker; legacy 5.0.5 data is schema 1.
 const KEY = 'kia-garage-pro';
 const RESTORE_SNAPSHOT_KEY = KEY + '-pre-restore';
@@ -2884,16 +2907,18 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
 // ---------- SCREENS ----------
 
 function addMainNavigation(activeKey) {
-  // Reuse the same DOM node across all four main sections.
+  // Persistent six-section navigation shared by all primary screens.
   mainNav.replaceChildren();
   mainNav.hidden = false;
   mainNav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
   app.classList.add('main-nav-visible');
   [
-    {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:settings},
-    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => { fleet(); addMainNavigation('reports'); }},
     {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:home},
-    {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:pick}
+    {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:pick},
+    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => { reportsScreen(); addMainNavigation('reports'); }},
+    {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:notices},
+    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:maintCatalog},
+    {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:settings}
   ].forEach(item => {
     const b = el('button', null, mainNav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
     b.type = 'button'; b.onclick = item.fn;
