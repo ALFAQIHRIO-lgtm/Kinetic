@@ -368,6 +368,10 @@ class MainActivity : FragmentActivity() {
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null
         if (webView !== failedView) return
+        // The WebView is being discarded (renderer crash or main-frame failure).
+        // Tear down the native bridge so an OBD2 socket/reader cannot outlive its UI.
+        nativeBridge?.close()
+        nativeBridge = null
         failedView.removeJavascriptInterface(KineticWebBridge.BRIDGE_NAME)
         failedView.removeJavascriptInterface(KineticBiometricBridge.BRIDGE_NAME)
         failedView.stopLoading()

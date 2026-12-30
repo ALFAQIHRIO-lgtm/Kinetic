@@ -30,6 +30,23 @@ class Elm327ProtocolEngineTest {
         } catch (_: IllegalArgumentException) { }
     }
 
+    @Test fun rejectsActuatorAndConfigurationServiceModes() {
+        val engine = Elm327ProtocolEngine(FakeChannel(emptyList()))
+        listOf("2F0100", "2E0100", "310100", "080100").forEach { command ->
+            try {
+                engine.execute(command)
+                fail("State-changing service $command must be rejected")
+            } catch (_: IllegalArgumentException) { }
+        }
+    }
+
+    @Test fun allowsExplicitClearCodesModeAfterUiConfirmationFlow() {
+        val channel = FakeChannel(listOf("44\r>"))
+        val reply = Elm327ProtocolEngine(channel).execute("04")
+        assertEquals("04\r", channel.writes.single())
+        assertEquals(listOf("44"), reply.lines)
+    }
+
     @Test fun adapterErrorResponseIsNotReportedAsSuccess() {
         val engine = Elm327ProtocolEngine(FakeChannel(listOf("NO DATA\r>")))
         try {

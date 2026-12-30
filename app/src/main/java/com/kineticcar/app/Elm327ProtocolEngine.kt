@@ -91,7 +91,15 @@ class Elm327ProtocolEngine(
     private fun validateCommand(command: String): String {
         val value = command.trim().uppercase()
         require(value.isNotEmpty() && value.length <= MAX_COMMAND_LENGTH) { "Invalid ELM327 command length" }
-        require(value.matches(Regex("AT(?:Z|WS|E[01]|L[01]|S[01]|H[01]|SP[0-9A]|DP|DPN|RV|IGN|CAF[01]|CFC[01])|[0-9A-F]{2,8}"))) {
+        val isAdapterCommand = value.matches(
+            Regex("AT(?:Z|WS|E[01]|L[01]|S[01]|H[01]|SP[0-9A]|DP|DPN|RV|IGN|CAF[01]|CFC[01])")
+        )
+        // Permit standard read-oriented OBD-II services only. Mode 04 is
+        // retained for the UI's explicit, user-confirmed clear-codes action.
+        val isSupportedObdRequest = value.matches(
+            Regex("(?:01|02|03|07|09|0A)(?:[0-9A-F]{2}){0,3}|04")
+        )
+        require(isAdapterCommand || isSupportedObdRequest) {
             "ELM327 command is not in the supported allowlist"
         }
         return value

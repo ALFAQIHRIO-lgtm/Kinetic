@@ -6,8 +6,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Adapts a blocking byte-stream transport to the timeout-aware ELM327 channel. */
-class DiagnosticTransportElmChannel(private val transport: DiagnosticTransport) : Elm327Channel {
+class DiagnosticTransportElmChannel(
+    private val transport: DiagnosticTransport,
+    private val onTerminalFailure: (IOException) -> Unit = {}
+) : Elm327Channel {
     private val closed = AtomicBoolean(false)
+    private val terminalReported = AtomicBoolean(false)
     private val chunks = ArrayBlockingQueue<ReadResult>(64)
     private val reader = Thread({ readLoop() }, "Kinetic-OBD2-reader").apply {
         isDaemon = true
@@ -17,7 +21,6 @@ class DiagnosticTransportElmChannel(private val transport: DiagnosticTransport) 
     private sealed class ReadResult {
         data class Data(val bytes: ByteArray) : ReadResult()
         data class Failure(val error: IOException) : ReadResult()
-        object End : ReadResult()
     }
 
     override fun write(bytes: ByteArray) {
@@ -32,7 +35,6 @@ class DiagnosticTransportElmChannel(private val transport: DiagnosticTransport) 
             null -> ByteArray(0)
             is ReadResult.Data -> result.bytes
             is ReadResult.Failure -> throw result.error
-            ReadResult.End -> throw IOException("انقطع اتصال قارئ OBD2.")
         }
     }
 
@@ -42,19 +44,31 @@ class DiagnosticTransportElmChannel(private val transport: DiagnosticTransport) 
             while (!closed.get()) {
                 val count = transport.read(buffer)
                 if (count < 0) {
-                    offerTerminal(ReadResult.End)
+                    reportTerminalFailure(IOException("انقطع اتصال قارئ OBD2."))
                     return
                 }
                 if (count == 0) continue
                 if (!chunks.offer(ReadResult.Data(buffer.copyOf(count)), 250, TimeUnit.MILLISECONDS) && !closed.get()) {
-                    offerTerminal(ReadResult.Failure(IOException("قارئ OBD2 يرسل بيانات أسرع من قدرة المعالجة.")))
+                    reportTerminalFailure(IOException("قارئ OBD2 يرسل بيانات أسرع من قدرة المعالجة."))
                     return
                 }
             }
         } catch (error: IOException) {
-            if (!closed.get()) offerTerminal(ReadResult.Failure(error))
+            if (!closed.get()) reportTerminalFailure(error)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
+        }
+    }
+
+    private fun reportTerminalFailure(error: IOException) {
+        if (closed.get() || !terminalReported.compareAndSet(false, true)) return
+        offerTerminal(ReadResult.Failure(error))
+        if (!closed.get()) {
+            try {
+                onTerminalFailure(error)
+            } catch (_: Exception) {
+                // A lifecycle observer must not crash the transport reader.
+            }
         }
     }
 
