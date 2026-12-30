@@ -507,28 +507,6 @@ class KineticWebBridge(
         }
     }
 
-    /** A terminal socket/read failure invalidates the whole diagnostic generation immediately. */
-    private fun handleTransportFailure(
-        attemptToken: Long,
-        transport: AndroidBluetoothClassicTransport,
-        message: String
-    ) {
-        synchronized(commandExecutionLock) {
-            if (!attemptGate.isCurrent(attemptToken) || activeTransport !== transport) return
-
-            // Invalidate first so an in-flight verification worker cannot publish SESSION_READY.
-            attemptGate.invalidate()
-            val failedEngine = engine
-            engine = null
-            try { failedEngine?.close() } catch (_: Exception) { }
-            manager?.close()
-            manager = null
-            try { transport.close() } catch (_: Exception) { }
-            if (activeTransport === transport) activeTransport = null
-            session.fail(message.ifBlank { "انقطع اتصال قارئ OBD2." })
-        }
-    }
-
     private fun requireConnectPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
