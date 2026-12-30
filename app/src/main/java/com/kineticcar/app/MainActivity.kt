@@ -222,7 +222,18 @@ class MainActivity : FragmentActivity() {
         }
 
         // Install before the first trusted document executes; all other navigation is denied.
-        nativeBridge = KineticWebBridge(this, session, { filename, content -> requestBackupSave(filename, content) }, { requestBackupOpen() })
+        nativeBridge = KineticWebBridge(
+            this, session,
+            { filename, content -> requestBackupSave(filename, content) },
+            { requestBackupOpen() },
+            { approved ->
+                webView?.post {
+                    webView?.evaluateJavascript(
+                        "window.onNativeClearCodesConfirmation && window.onNativeClearCodesConfirmation($approved)", null
+                    )
+                }
+            }
+        )
         view.addJavascriptInterface(nativeBridge!!, KineticWebBridge.BRIDGE_NAME)
         biometricBridge = KineticBiometricBridge(this, view)
         view.addJavascriptInterface(biometricBridge!!, KineticBiometricBridge.BRIDGE_NAME)
