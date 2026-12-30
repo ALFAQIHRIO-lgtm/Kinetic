@@ -1,91 +1,70 @@
-# Kinetic Car — WebView Bridge Contract
+# Kinetic Car — Android WebView Bridge Contract
 
-**Status:** WebView host implemented in the Android preview; automated URL-policy tests added. Physical-device validation remains pending.  
-**Platform:** Android Native / Kotlin  
-**Baseline:** Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX)
+**Status:** Implemented in the Android preview; automated JVM tests cover bridge state, protocol parsing and URL policy. Physical adapter/vehicle validation remains pending.
+**Platform:** Android Native / Kotlin
+**Product baseline:** Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX)
+**Preview:** Kinetic Car 5.7.4 Android preview
 
-## 1. Objective
+## 1. Trust boundary
 
-Define a narrow, versioned boundary between the trusted, app-owned Kinetic web UI and the Android host. The bridge is deliberately read-only: it reports its version, diagnostic session state and capability metadata. It does not provide Bluetooth transport or vehicle-command access.
+The Android host loads the packaged Kinetic UI from the exact HTTPS WebViewAssetLoader origin. The bridge is installed only in this app-owned WebView. Top-level navigation is restricted to the trusted local asset origin; remote API resources are restricted to the configured Supabase HTTPS origin. Do not relax these rules for external pages, OAuth redirects or arbitrary URLs.
 
-## 2. Implemented contract
+The bridge is privileged. Any method exposed with `@JavascriptInterface` is callable by JavaScript in the loaded page, so every method must validate inputs and enforce native state/permission checks. The packaged UI and root web UI must remain synchronized where the Android feature depends on the same behavior.
 
-Kotlin class: `KineticWebBridge`  
-JavaScript interface name: `KineticNative`  
-Contract version: `1`
+## 2. Implemented bridge
 
-| Method | Return | Scope |
-|---|---|---|
-| `getBridgeVersion()` | String | Returns contract version |
-| `getDiagnosticStatus()` | JSON string | Current state and command gate |
-| `getCapabilities()` | JSON string | Explicit allow-listed capability flags |
+- JavaScript interface: `KineticNative`
+- Contract version: `3`
+- Paired Classic device listing: `getPairedDevices()`
+- Bluetooth permission state/request: `getBluetoothPermissionStatus()`, `requestBluetoothPermissions()`
+- Classic SPP connection: `connectClassic(deviceAddress)`
+- Diagnostic session state: `getDiagnosticStatus()`
+- Capability flags: `getCapabilities()`
+- Allowlisted diagnostic request: `executeDiagnosticCommand(command)`
+- Disconnect: `disconnect()`
+- Existing backup file methods: `saveBackupFile(...)`, `openBackupFile()`
 
-Capability metadata declares:
-- diagnostic session status: available;
-- paired-device listing through the web bridge: unavailable;
-- Bluetooth connection through the web bridge: unavailable;
-- raw transport access: unavailable;
-- diagnostic command API: unavailable;
-- XTOOL A30M protocol verified: false.
+Only already-paired Bluetooth Classic devices are accepted. The bridge does not accept a caller-provided service UUID, arbitrary socket, raw byte stream, arbitrary intent, or filesystem path. The Classic connection uses the standard Serial Port Profile UUID. This does not prove compatibility with every adapter that advertises SPP.
 
-The status response reflects `DiagnosticSessionController`. Command eligibility is true only when the controller is in `SESSION_READY`. This does not create a JavaScript command method; the bridge remains read-only.
+BLE discovery scaffolding exists, but native BLE GATT connection is not enabled through this bridge: `bleScan=false` and `bleConnect=false`.
 
-## 3. WebView host implementation
+## 3. Diagnostic session gate
 
-- The Android asset `app/src/main/assets/kinetic/index.html` is a platform-specific packaged copy of the approved web UI. It omits PWA manifest/icon references and service-worker registration because those referenced assets/worker are absent; the root web UI remains unchanged.
-- `MainActivity` loads the packaged page through AndroidX `WebViewAssetLoader` at the HTTPS app-assets origin.
-- JavaScript and DOM storage are enabled for the app-owned UI. File/content access, file-URL cross-origin access, mixed content, pop-up windows and arbitrary navigation are disabled.
-- `KineticWebViewPolicy` is the single URL-policy implementation used by the host:
-  - top-level navigation is permitted only to the exact HTTPS app-assets origin and the `/assets/kinetic/` path;
-  - remote resources are permitted only from the exact HTTPS Supabase project host;
-  - user-info authorities, non-standard ports, lookalike hosts, malformed URLs and all other origins are rejected.
-- The read-only bridge is installed before the trusted local document executes. The host never navigates the bridge-enabled WebView to an external page.
-- Main-frame load failures and WebView renderer termination remove the bridge and destroy the failed WebView before showing a native fallback screen.
-- The bridge is removed and the WebView is destroyed during activity teardown.
+Bluetooth pairing, RFCOMM connection, adapter initialization, ECU protocol response and a ready diagnostic session are separate states. Diagnostic commands are rejected until the native session reaches `SESSION_READY`.
 
-## 4. Explicitly excluded surface
+The ELM327 engine serializes requests, frames responses using the adapter prompt, bounds response size/time, and validates commands. The supported OBD service modes are:
+- Mode 01: current powertrain data;
+- Mode 02: freeze-frame data;
+- Mode 03: stored diagnostic trouble codes;
+- Mode 04: clear diagnostic trouble codes;
+- Mode 07: pending diagnostic trouble codes;
+- Mode 09: vehicle information;
+- Mode 0A: permanent diagnostic trouble codes.
 
-Do not expose any of the following through `addJavascriptInterface`:
-- `BluetoothDevice`, `BluetoothSocket`, InputStream or OutputStream;
-- caller-provided service UUIDs;
-- arbitrary byte-array writes or raw RFCOMM operations;
-- arbitrary Android intents, activity launching or permissions;
-- filesystem, preferences, credentials, tokens or arbitrary network access;
-- generic method dispatch or reflection;
-- DTC clearing, active tests, coding, resets or actuator commands.
+Mode 04 is retained for the UI's explicit confirmation flow. It can erase diagnostic/readiness and freeze-frame information; it does not repair the underlying fault. Actuator, coding, ECU configuration and other state-changing service modes are not part of the supported request allowlist.
 
-A web page must never be able to bypass the native session state gate. URL restrictions and the Content Security Policy are defense-in-depth; they do not turn an untrusted page into a trusted one.
+A generation gate invalidates asynchronous protocol-verification work when a new attempt starts or a user disconnects. A stale worker must not publish SESSION_READY or overwrite the disconnected state with an error.
 
-## 5. Authentication and external navigation
+## 4. WebView and data protections
 
-The packaged web UI currently configures Supabase email sign-up with an email redirect to the configured Netlify site. The privileged WebView intentionally blocks external top-level navigation; it does not currently implement OAuth provider pop-ups or external redirect hand-off. Any future OAuth or deep-link flow must be designed explicitly (for example, a verified HTTPS app link or a system-browser flow) without exposing the JavaScript bridge to the external page. Do not weaken the WebView allowlist to make an authentication redirect work.
+- JavaScript bridge is installed before the trusted local document loads.
+- Arbitrary top-level navigation, mixed content, pop-ups, file URL access and untrusted remote resource origins are blocked.
+- Phone account authentication is handled by Supabase phone OTP; Resala remains in Sandbox until live delivery is explicitly approved and verified.
+- Account sign-in does not upload the encrypted local garage vault or vehicle profiles.
+- Backup/restore remains separate from Bluetooth and account authentication.
+- The XTOOL A30M protocol remains unverified and must not be represented as supported merely because a Bluetooth device is paired or an SPP socket opens.
 
-Supabase API requests remain limited to the configured Supabase HTTPS origin. The root page Content Security Policy also limits `connect-src` to that origin.
+## 5. Verification limits and release gates
 
-## 6. Future API evolution
+Automated tests can validate state transitions, stale-attempt invalidation, command allowlisting and response framing. They cannot establish physical interoperability with a particular adapter or vehicle.
 
-Version 1 is read-only. Any future write-capable API requires:
-- a new explicitly reviewed method, not a generic command executor;
-- strict argument validation and bounded payload sizes;
-- native permission and session-state checks;
-- an audited capability check for the exact adapter, ECU and vehicle;
-- explicit user confirmation for state-changing operations;
-- unit tests and physical-device validation.
+Before enabling the feature for general use:
+1. Test pairing and connection on a physical Android device.
+2. Verify adapter initialization and a positive Mode 01 PID-support response.
+3. Confirm live data and DTC reads against a known-good vehicle/adapter combination.
+4. Test disconnect during connection and during protocol verification.
+5. Confirm Mode 04 requires the UI confirmation and clearly warns about erased readiness/freeze-frame data.
+6. Test reconnects, timeouts, permission denial, Bluetooth disabled, adapter power loss and app background/foreground.
+7. Validate the exact XTOOL A30M hardware revision separately using vendor documentation or a verified protocol specification.
 
-The XTOOL A30M path remains disabled until its exact Bluetooth profile, service UUID and protocol are verified for the user's hardware revision.
-
-## 7. Verification and remaining gates
-
-JVM tests cover:
-- stable bridge version and allow-listed read-only capability flags;
-- command eligibility remaining false before `SESSION_READY`;
-- exact app-assets navigation origin and path;
-- exact Supabase resource origin;
-- rejection of lookalike hosts, user-info authorities, non-standard ports, malformed URLs and non-HTTPS schemes.
-
-These tests validate the pure URL policy and bridge contract. They do not verify a live WebView, physical Android rendering, Supabase authentication behavior, email-link return behavior, or XTOOL interoperability. Those require runtime testing on a physical Android device.
-
-
-## 8. OBD2 screen bridge status integration
-
-The packaged OBD2 screen now reads the read-only `KineticNative` bridge when present. It displays the native session state and the bridge-reported Bluetooth/diagnostic-command capability flags. In a normal browser without the native bridge, it reports that the Android app is required. This is status visibility only: the bridge still exposes no Bluetooth connection method, no paired-device listing and no diagnostic command API. The new UI integration is committed as `fcaf62e32eb4d7db592c86f5aa71e65226a329ca`; CI verification for this commit is pending.
+No test result should be described as proof of XTOOL A30M compatibility until that hardware has been physically validated.
