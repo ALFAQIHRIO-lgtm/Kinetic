@@ -13,6 +13,9 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.WindowManager
 import android.os.Build
 import android.window.OnBackInvokedCallback
 import android.view.View
@@ -40,6 +43,15 @@ class MainActivity : FragmentActivity() {
     private var pendingNotificationTitle: String? = null
     private var pendingNotificationBody: String? = null
     private var pendingNotificationType: String? = null
+
+    private val vaultLockHandler = Handler(Looper.getMainLooper())
+    private val lockVaultRunnable = Runnable {
+        if (!isFinishing) {
+            webView?.evaluateJavascript(
+                "window.kcLockVaultFromNative && window.kcLockVaultFromNative()", null
+            )
+        }
+    }
     private val notificationReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             webView?.post {
@@ -55,6 +67,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         ensureNotificationChannel()
         pendingNotificationRoute = intent?.getStringExtra("kinetic_notification_route")
         pendingNotificationId = intent?.getStringExtra("kinetic_notification_id")
@@ -378,7 +391,20 @@ class MainActivity : FragmentActivity() {
         setContentView(fallback)
     }
 
+    override fun onPause() {
+        vaultLockHandler.removeCallbacks(lockVaultRunnable)
+        vaultLockHandler.postDelayed(lockVaultRunnable, 60_000L)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        vaultLockHandler.removeCallbacks(lockVaultRunnable)
+    }
+
     override fun onDestroy() {
+        vaultLockHandler.removeCallbacks(lockVaultRunnable)
         try { unregisterReceiver(notificationReceiver) } catch (_: Exception) { }
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null
