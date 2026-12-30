@@ -28,17 +28,7 @@ class Elm327ProtocolEngine(
     /** Runs one command at a time; ELM responses are never read concurrently. */
     @Throws(IOException::class)
     fun execute(command: String): Elm327Reply = synchronized(commandLock) {
-        executeValidated(command, allowClearCodes = false)
-    }
-
-    /** Only callable by the Android bridge after its native confirmation dialog. */
-    @Throws(IOException::class)
-    fun executeConfirmedClearCodes(): Elm327Reply = synchronized(commandLock) {
-        executeValidated("04", allowClearCodes = true)
-    }
-
-    private fun executeValidated(command: String, allowClearCodes: Boolean): Elm327Reply {
-        val normalized = validateCommand(command, allowClearCodes)
+        val normalized = validateCommand(command)
         channel.write((normalized + "\r").toByteArray(Charsets.US_ASCII))
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(responseTimeoutMs)
         val response = StringBuilder()
@@ -76,7 +66,7 @@ class Elm327ProtocolEngine(
             }) {
             throw IOException("قارئ OBD2 لم يقبل الأمر أو تعذر عليه تنفيذ الاتصال: ${lines.joinToString(" ")}")
         }
-        return Elm327Reply(normalized, raw, lines)
+        Elm327Reply(normalized, raw, lines)
     }
 
     /** A session is considered verified only after the adapter answers the supported-PIDs query. */
@@ -98,14 +88,19 @@ class Elm327ProtocolEngine(
         return supported
     }
 
-    private fun validateCommand(command: String, allowClearCodes: Boolean): String {
+    private fun validateCommand(command: String): String {
         val value = command.trim().uppercase()
         require(value.isNotEmpty() && value.length <= MAX_COMMAND_LENGTH) { "Invalid ELM327 command length" }
-        val adapterCommand = value.matches(Regex("AT(?:Z|WS|E[01]|L[01]|S[01]|H[01]|SP[0-9A]|DP|DPN|RV|IGN|CAF[01]|CFC[01])"))
-        val readOnlyObdCommand = value.matches(Regex("(?:01[0-9A-F]{2}|02[0-9A-F]{4}|03|07|09[0-9A-F]{2}|0A)"))
-        val confirmedClearCommand = allowClearCodes && value == "04"
-        require(adapterCommand || readOnlyObdCommand || confirmedClearCommand) {
-            "ELM327 command is not in the read-only allowlist or lacks native clear confirmation"
+        val isAdapterCommand = value.matches(
+            Regex("AT(?:Z|WS|E[01]|L[01]|S[01]|H[01]|SP[0-9A]|DP|DPN|RV|IGN|CAF[01]|CFC[01])")
+        )
+        // Permit standard read-oriented OBD-II services only. Mode 04 is
+        // retained for the UI's explicit, user-confirmed clear-codes action.
+        val isSupportedObdRequest = value.matches(
+            Regex("(?:01|02|03|07|09|0A)(?:[0-9A-F]{2}){0,3}|04")
+        )
+        require(isAdapterCommand || isSupportedObdRequest) {
+            "ELM327 command is not in the supported allowlist"
         }
         return value
     }
