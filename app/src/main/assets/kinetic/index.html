@@ -893,9 +893,13 @@ details.group[open] summary::after{transform:rotate(180deg)}
 }
 .icon-btn{
   border:1.5px solid var(--icon-gold-soft);
-  border-radius:13px;
+  border-radius:50%;
   padding:0;
   box-shadow:var(--shadow-sm);
+}
+/* Only the three home-header controls shown in the reference stay square. */
+.home-layout>.topbar .topbar-actions>.icon-btn{
+  border-radius:13px;
 }
 /* Interactive choices, filters and option controls */
 .menu-tile,
