@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.webkit.JavascriptInterface
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -39,6 +40,124 @@ class KineticWebBridge(
     @JavascriptInterface
     fun openBackupFile(): String {
         return if (requestBackupOpen()) "accepted" else "rejected"
+    }
+
+    @JavascriptInterface
+    fun getNotificationPermissionStatus(): String {
+        val granted = Build.VERSION.SDK_INT < 33 ||
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        return JSONObject().put("supported", true).put("granted", granted).toString()
+    }
+
+    @JavascriptInterface
+    fun requestNotificationPermission(): String {
+        if (Build.VERSION.SDK_INT < 33) return "granted"
+        if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return "granted"
+        activity.runOnUiThread {
+            activity.requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_NOTIFICATION_PERMISSION
+            )
+        }
+        return "requested"
+    }
+
+    @JavascriptInterface
+    fun showNotification(title: String, body: String, notificationId: String): String {
+        if (title.isBlank() || body.isBlank() || title.length > 100 || body.length > 500) return "rejected"
+        if (Build.VERSION.SDK_INT >= 33 &&
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return "permission_required"
+        }
+        return try {
+            val manager = activity.getSystemService(android.app.NotificationManager::class.java)
+            val launchIntent = activity.packageManager.getLaunchIntentForPackage(activity.packageName)
+            val pendingIntent = launchIntent?.let {
+                android.app.PendingIntent.getActivity(
+                    activity,
+                    notificationId.hashCode(),
+                    it,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+                        if (Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_IMMUTABLE else 0
+                )
+            }
+            val notification = android.app.Notification.Builder(activity, NOTIFICATION_CHANNEL_ID)
+                .setSmallIcon(com.kineticcar.app.R.mipmap.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(android.app.Notification.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .apply { if (pendingIntent != null) setContentIntent(pendingIntent) }
+                .build()
+            manager.notify(notificationId.hashCode(), notification)
+            "shown"
+        } catch (_: SecurityException) {
+            "permission_required"
+        } catch (_: Exception) {
+            "failed"
+        }
+    }
+
+    @JavascriptInterface
+    fun getRemoteNotifications(): String =
+        KineticNotificationStore.list(activity.applicationContext).toString()
+
+    @JavascriptInterface
+    fun markRemoteNotificationRead(notificationId: String): String {
+        if (notificationId.length > 64 || !notificationId.matches(Regex("[A-Za-z0-9_-]+"))) return "rejected"
+        return if (KineticNotificationStore.markRead(activity.applicationContext, notificationId)) "updated" else "not_found"
+    }
+
+    @JavascriptInterface
+    fun markAllRemoteNotificationsRead(): String {
+        KineticNotificationStore.markAllRead(activity.applicationContext)
+        return "updated"
+    }
+
+    @JavascriptInterface
+    fun getFcmTokenStatus(): String {
+        val prefs = activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+        val token = prefs.getString("fcm_token", null)
+        return JSONObject()
+            .put("available", !token.isNullOrBlank())
+            .put("token", token ?: "")
+            .put("updatedAt", prefs.getLong("fcm_token_updated_at", 0L))
+            .put("error", prefs.getString("fcm_token_error", "") ?: "")
+            .toString()
+    }
+
+    /**
+     * Refresh the Firebase token on demand. JavaScript polls getFcmTokenStatus()
+     * until the asynchronous Firebase task completes; the token is never logged.
+     */
+    @JavascriptInterface
+    fun refreshFcmToken(): String {
+        return try {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { token ->
+                    if (token.isNotBlank()) {
+                        activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                            .edit()
+                            .putString("fcm_token", token)
+                            .putLong("fcm_token_updated_at", System.currentTimeMillis())
+                            .remove("fcm_token_error")
+                            .apply()
+                    }
+                }
+                .addOnFailureListener { error ->
+                    activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                        .edit()
+                        .putString("fcm_token_error", error.javaClass.simpleName.take(80))
+                        .apply()
+                }
+            "requested"
+        } catch (error: Exception) {
+            activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                .edit()
+                .putString("fcm_token_error", error.javaClass.simpleName.take(80))
+                .apply()
+            "failed"
+        }
     }
 
     @JavascriptInterface
@@ -218,6 +337,8 @@ class KineticWebBridge(
         const val BRIDGE_NAME = "KineticNative"
         const val BRIDGE_VERSION = "3"
         const val REQUEST_BLUETOOTH_PERMISSIONS = 7301
+        const val REQUEST_NOTIFICATION_PERMISSION = 7405
+        const val NOTIFICATION_CHANNEL_ID = "kinetic_general_notifications"
         private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     }
 }
