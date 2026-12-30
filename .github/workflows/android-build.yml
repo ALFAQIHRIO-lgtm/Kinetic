@@ -42,15 +42,49 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Run diagnostic session unit tests
+      - name: Run unit tests
         run: gradle :app:testDebugUnitTest
-      - name: Assemble debug APK
-        run: gradle :app:assembleDebug
-
-      - name: Upload debug APK
+      - name: Configure persistent Android signing
+        env:
+          KINETIC_ANDROID_KEYSTORE_BASE64: ${{ secrets.KINETIC_ANDROID_KEYSTORE_BASE64 }}
+          KINETIC_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEYSTORE_PASSWORD }}
+          KINETIC_ANDROID_KEY_ALIAS: ${{ secrets.KINETIC_ANDROID_KEY_ALIAS }}
+          KINETIC_ANDROID_KEY_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KINETIC_ANDROID_KEYSTORE_BASE64" || { echo "Missing signing keystore secret"; exit 1; }
+          test -n "$KINETIC_ANDROID_KEYSTORE_PASSWORD" || { echo "Missing signing password secret"; exit 1; }
+          test -n "$KINETIC_ANDROID_KEY_ALIAS" || { echo "Missing signing alias secret"; exit 1; }
+          test -n "$KINETIC_ANDROID_KEY_PASSWORD" || { echo "Missing signing key password secret"; exit 1; }
+          KEYSTORE_PATH="$RUNNER_TEMP/kinetic-test165-signing.jks"
+          printf '%s' "$KINETIC_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "KINETIC_ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+      - name: Assemble signed release APK
+        env:
+          KINETIC_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEYSTORE_PASSWORD }}
+          KINETIC_ANDROID_KEY_ALIAS: ${{ secrets.KINETIC_ANDROID_KEY_ALIAS }}
+          KINETIC_ANDROID_KEY_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEY_PASSWORD }}
+        run: gradle :app:assembleRelease
+      - name: Verify release APK signature and manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -F "versionCode='12' versionName='5.7.9-android-release-test165'"
+          echo "$BADGING" | grep -F "package: name='com.kineticcar.app.preview574.test165'"
+          if echo "$BADGING" | grep -q "application-debuggable"; then
+            echo "Release APK must not be debuggable"
+            exit 1
+          fi
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: KineticCar-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: KineticCar-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
