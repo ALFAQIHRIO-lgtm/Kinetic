@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
-    <application android:enableOnBackInvokedCallback="true" android:allowBackup="false" android:label="Kinetic Car 5.7.7 Preview"
+    <application android:enableOnBackInvokedCallback="true" android:allowBackup="false" android:label="Kinetic Car 5.7.8"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true" android:theme="@android:style/Theme.Material.NoActionBar">
         <service android:name=".KineticFirebaseMessagingService" android:exported="false">
