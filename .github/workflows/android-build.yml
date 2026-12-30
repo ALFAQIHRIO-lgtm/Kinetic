@@ -63,17 +63,17 @@ jobs:
           echo "KINETIC_ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
           echo "Persistent Android signing keystore configured."
 
-      - name: Assemble debug APK
+      - name: Assemble signed release APK
         env:
           KINETIC_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEYSTORE_PASSWORD }}
           KINETIC_ANDROID_KEY_ALIAS: ${{ secrets.KINETIC_ANDROID_KEY_ALIAS }}
           KINETIC_ANDROID_KEY_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEY_PASSWORD }}
-        run: gradle :app:assembleDebug
+        run: gradle :app:assembleRelease
 
-      - name: Upload debug APK
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: KineticCar-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: KineticCar-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
