@@ -32,6 +32,7 @@ internal data class LocalReminderSpec(
 internal object LocalReminderScheduler {
     private const val PREFS = "kinetic_local_reminder_schedule"
     private const val KEY_IDS = "scheduled_fingerprints"
+    private const val KEY_TRIGGER_ATS = "scheduled_trigger_at_by_fingerprint"
     private const val KEY_SENT = "sent_fingerprints"
     private const val WORK_PREFIX = "kinetic-local-reminder-"
     private const val WORK_TAG = "kinetic-local-reminders"
@@ -73,6 +74,10 @@ internal object LocalReminderScheduler {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val oldFingerprints = prefs.getStringSet(KEY_IDS, emptySet())?.toSet() ?: emptySet()
         val sentFingerprints = prefs.getStringSet(KEY_SENT, emptySet())?.toSet() ?: emptySet()
+        val previousTriggerAt = runCatching {
+            val json = JSONObject(prefs.getString(KEY_TRIGGER_ATS, "{}") ?: "{}")
+            buildMap { json.keys().forEach { key -> put(key, json.optLong(key)) } }
+        }.getOrDefault(emptyMap())
         val manager = WorkManager.getInstance(app)
 
         val permissionGranted = Build.VERSION.SDK_INT < 33 ||
@@ -88,6 +93,7 @@ internal object LocalReminderScheduler {
 
         val pending = schedules.filterNot { it.fingerprint in sentFingerprints }
         val newFingerprints = pending.map { it.fingerprint }.toSet()
+        val changedTriggerAt = changedTriggerFingerprints(previousTriggerAt, pending)
         (oldFingerprints - newFingerprints).forEach { manager.cancelUniqueWork(WORK_PREFIX + it) }
         val enqueueOperations = pending.map { spec ->
             val delay = (spec.triggerAt - System.currentTimeMillis()).coerceAtLeast(5_000L)
@@ -102,17 +108,29 @@ internal object LocalReminderScheduler {
                 .setInputData(data)
                 .addTag(WORK_TAG)
                 .build()
-            manager.enqueueUniqueWork(WORK_PREFIX + spec.fingerprint, ExistingWorkPolicy.KEEP, request)
+            val policy = if (spec.fingerprint in changedTriggerAt) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+            manager.enqueueUniqueWork(WORK_PREFIX + spec.fingerprint, policy, request)
         }
         // Do not report a successful sync until WorkManager has persisted each enqueue operation.
         enqueueOperations.forEach { it.result.get(15, TimeUnit.SECONDS) }
+        val triggerAtJson = JSONObject()
+        pending.forEach { triggerAtJson.put(it.fingerprint, it.triggerAt) }
         prefs.edit().putStringSet(KEY_IDS, newFingerprints)
+            .putString(KEY_TRIGGER_ATS, triggerAtJson.toString())
             .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
             .putString(KEY_LAST_SYNC_STATE, "scheduled")
             .putInt(KEY_LAST_SYNC_COUNT, pending.size).apply()
         return JSONObject().put("ok", true).put("status", "scheduled")
             .put("scheduled", pending.size).toString()
     }
+
+    internal fun changedTriggerFingerprints(
+        previous: Map<String, Long>,
+        current: List<LocalReminderSpec>
+    ): Set<String> = current.asSequence()
+        .filter { previous[it.fingerprint] != it.triggerAt }
+        .map { it.fingerprint }
+        .toSet()
 
     fun diagnostics(context: Context): String {
         val app = context.applicationContext
