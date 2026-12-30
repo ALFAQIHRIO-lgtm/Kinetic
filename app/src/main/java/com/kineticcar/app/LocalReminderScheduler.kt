@@ -333,7 +333,6 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
                 start()
             }
             completed.await(12, TimeUnit.SECONDS)
-            true
         } catch (_: Exception) {
             false
         } finally {
