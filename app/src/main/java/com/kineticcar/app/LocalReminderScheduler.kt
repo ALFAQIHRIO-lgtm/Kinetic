@@ -25,7 +25,8 @@ internal data class LocalReminderSpec(
     val fingerprint: String,
     val category: String,
     val triggerAt: Long,
-    val arabic: Boolean
+    val arabic: Boolean,
+    val notificationMode: String = "visual_sound"
 )
 
 /** Persists only random event IDs and one-way fingerprints; never accepts vehicle data. */
@@ -43,6 +44,7 @@ internal object LocalReminderScheduler {
     private const val KEY_LAST_WORKER_STATE = "last_worker_state"
     private const val KEY_LAST_WORKER_CATEGORY = "last_worker_category"
     private val categories = setOf("maintenance", "oil", "documents")
+    private val notificationModes = setOf("visual_sound", "visual_silent", "sound_only")
 
     fun parseSchedules(payload: String, now: Long = System.currentTimeMillis()): List<LocalReminderSpec> {
         require(payload.length <= 256 * 1024) { "payload_too_large" }
@@ -58,10 +60,12 @@ internal object LocalReminderScheduler {
             require(id.matches(Regex("lr-[a-f0-9]{32}"))) { "invalid_id" }
             require(fingerprint.matches(Regex("rf-[a-f0-9]{24}"))) { "invalid_fingerprint" }
             require(category in categories) { "invalid_category" }
+            val notificationMode = item.optString("notificationMode", "visual_sound")
+            require(notificationMode in notificationModes) { "invalid_notification_mode" }
             require(triggerAt >= now - TimeUnit.DAYS.toMillis(1) &&
                 triggerAt <= now + TimeUnit.DAYS.toMillis(365 * 5L)) { "invalid_trigger" }
             unique[fingerprint] = LocalReminderSpec(
-                id, fingerprint, category, triggerAt, item.optBoolean("arabic", true)
+                id, fingerprint, category, triggerAt, item.optBoolean("arabic", true), notificationMode
             )
         }
         return unique.values.toList()
@@ -102,6 +106,7 @@ internal object LocalReminderScheduler {
                 .putString("reminder_fingerprint", spec.fingerprint)
                 .putString("category", spec.category)
                 .putBoolean("arabic", spec.arabic)
+                .putString("notification_mode", spec.notificationMode)
                 .build()
             val request = OneTimeWorkRequestBuilder<LocalReminderWorker>()
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS)
@@ -215,6 +220,8 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
         if (!id.matches(Regex("lr-[a-f0-9]{32}")) ||
             !fingerprint.matches(Regex("rf-[a-f0-9]{24}"))) return Result.failure()
         val arabic = inputData.getBoolean("arabic", true)
+        val notificationMode = inputData.getString("notification_mode") ?: "visual_sound"
+        if (notificationMode !in setOf("visual_sound", "visual_silent", "sound_only")) return Result.failure()
         val diagnosticTest = inputData.getBoolean("diagnostic_test", false)
         if (diagnosticTest) {
             val permissionGranted = Build.VERSION.SDK_INT < 33 ||
@@ -254,6 +261,15 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
                 else "Document reminder" to "A vehicle document date is approaching. Open Kinetic Car to review it."
             else -> return Result.failure()
         }
+        if (notificationMode == "sound_only") {
+            val played = playNotificationSound()
+            if (played) rememberSentFingerprint(fingerprint)
+            LocalReminderScheduler.recordWorkerState(
+                applicationContext, if (played) "sound_played" else "sound_play_failed", category
+            )
+            return if (played) Result.success() else Result.retry()
+        }
+
         val permissionGranted = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (!permissionGranted) {
@@ -262,11 +278,16 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
         }
 
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        val channelId = if (notificationMode == "visual_silent") SILENT_CHANNEL_ID else SOUND_CHANNEL_ID
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(
-                CHANNEL_ID, if (arabic) "تنبيهات المركبة" else "Vehicle reminders",
+            val channel = NotificationChannel(
+                channelId, if (arabic) "تنبيهات المركبة" else "Vehicle reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = if (arabic) "تذكيرات محلية للصيانة والزيت والوثائق" else "Local maintenance, oil, and document reminders" })
+            ).apply {
+                description = if (arabic) "تذكيرات محلية للصيانة والزيت والوثائق" else "Local maintenance, oil, and document reminders"
+                if (notificationMode == "visual_silent") setSound(null, null)
+            }
+            manager.createNotificationChannel(channel)
         }
         val stored = KineticNotificationStore.add(applicationContext, title, body, category, "notifications")
         applicationContext.sendBroadcast(Intent(KineticNotificationStore.ACTION).setPackage(applicationContext.packageName))
@@ -280,7 +301,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
             PendingIntent.getActivity(applicationContext, notificationId, it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
-        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(applicationContext, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
@@ -292,6 +313,33 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
         rememberSentFingerprint(fingerprint)
         LocalReminderScheduler.recordWorkerState(applicationContext, "posted", category)
         return Result.success()
+    }
+
+    private fun playNotificationSound(): Boolean {
+        val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            ?: return false
+        val completed = java.util.concurrent.CountDownLatch(1)
+        var player: android.media.MediaPlayer? = null
+        return try {
+            player = android.media.MediaPlayer().apply {
+                setAudioAttributes(android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build())
+                setDataSource(applicationContext, uri)
+                setOnCompletionListener { completed.countDown() }
+                setOnErrorListener { _, _, _ -> completed.countDown(); true }
+                prepare()
+                start()
+            }
+            completed.await(12, TimeUnit.SECONDS)
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            try { player?.stop() } catch (_: Exception) { }
+            try { player?.release() } catch (_: Exception) { }
+        }
     }
 
     private fun rememberSentFingerprint(fingerprint: String) {
@@ -308,5 +356,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
 
     companion object {
         private const val CHANNEL_ID = "kinetic_local_reminders"
+        private const val SOUND_CHANNEL_ID = "kinetic_local_reminders_sound"
+        private const val SILENT_CHANNEL_ID = "kinetic_local_reminders_silent"
     }
 }
