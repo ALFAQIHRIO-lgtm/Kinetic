@@ -60,6 +60,33 @@ class LocalReminderSchedulerTest {
     }
 
     @Test
+    fun parsesAllSupportedNotificationDeliveryModes() {
+        val modes = listOf("visual_sound", "visual_silent", "sound_only")
+        modes.forEachIndexed { index, mode ->
+            val payload = JSONArray().put(JSONObject()
+                .put("id", "lr-" + index.toString(16).padStart(32, '0'))
+                .put("fingerprint", "rf-" + index.toString(16).padStart(24, '0'))
+                .put("category", "maintenance")
+                .put("at", 2_000_000_000_000L)
+                .put("notificationMode", mode)).toString()
+            assertEquals(mode, LocalReminderScheduler.parseSchedules(payload, 1_900_000_000_000L).single().notificationMode)
+        }
+    }
+
+    @Test
+    fun rejectsUnknownNotificationDeliveryMode() {
+        val payload = JSONArray().put(JSONObject()
+            .put("id", "lr-0123456789abcdef0123456789abcdef")
+            .put("fingerprint", "rf-0123456789abcdef01234567")
+            .put("category", "maintenance")
+            .put("at", 2_000_000_000_000L)
+            .put("notificationMode", "hidden_notification")).toString()
+        assertThrows(IllegalArgumentException::class.java) {
+            LocalReminderScheduler.parseSchedules(payload, 1_900_000_000_000L)
+        }
+    }
+
+    @Test
     fun rejectsVehicleIdentifiersAndUnknownCategories() {
         val raw = JSONArray().put(JSONObject()
             .put("id", "vehicle-123")
