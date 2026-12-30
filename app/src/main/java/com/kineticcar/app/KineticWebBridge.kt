@@ -84,6 +84,13 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
+    fun scheduleLocalReminderDiagnosticTest(): String = try {
+        LocalReminderScheduler.scheduleDiagnosticTest(activity.applicationContext)
+    } catch (_: Exception) {
+        errorJson("LOCAL_REMINDER_DIAGNOSTIC_TEST_FAILED")
+    }
+
+    @JavascriptInterface
     fun showNotification(title: String, body: String, notificationId: String): String {
         if (title.isBlank() || body.isBlank() || title.length > 100 || body.length > 500) return "rejected"
         if (Build.VERSION.SDK_INT >= 33 &&
