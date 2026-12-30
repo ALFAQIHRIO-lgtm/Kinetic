@@ -875,18 +875,16 @@ details.group[open] summary::after{transform:rotate(180deg)}
 .menu-row .m-ico,
 .veh-thumb,
 .log-ico,
-.kc-home-action-icon,
 .kc-obd-engine-icon,
 .kc-obd-action-icon,
 .kc-home-nav-icon,
 .kc-obd-metric-icon,
 .kc-obd-action-arrow,
-.kc-home-stat-icon,
 .kc-home-backup-icon,
 .kc-home-empty-icon,
 .empty-state .e-ico,
 .kc-home-chevron{
-  border:1.5px solid var(--icon-gold-soft);
+  border:0;
   border-radius:50%;
   padding:4px;
   box-shadow:inset 0 0 0 1px rgba(255,232,170,.10),0 2px 8px rgba(0,0,0,.14);
@@ -1008,7 +1006,7 @@ main.home-layout>.topbar .brand-sub{font-size:10px}
 .kc-home-vehicle-thumb img{width:100%;height:100%;object-fit:contain}
 .kc-home-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:20px;border:1px solid #b8d7f044;border-radius:22px;background:linear-gradient(120deg,#263d59,#14263c);text-align:center;color:#fff}
 .kc-home-empty-icon{font-size:32px}.kc-home-empty small{font-size:12px;color:#c2d3e3}
-.kc-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:2px;margin-bottom:8px}
+.kc-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:2px;margin-bottom:12px}
 .kc-home-action{width:100%;min-width:0;min-height:70px;display:flex;align-items:center;gap:7px;padding:8px;border:1.5px solid var(--icon-gold-soft);border-radius:17px;background:linear-gradient(105deg,#263c57,#14273e);color:#f5f8ff;text-align:start;box-shadow:0 6px 15px #0003}
 .kc-home-action.is-featured{border-color:#67b9e16e;background:linear-gradient(105deg,#315575,#172e49);box-shadow:0 7px 18px #0004}
 .kc-home-action-number{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:#0b1b2e;color:#e5f1ff;font:900 13px var(--brand);border:1px solid #ffffff20}
@@ -3093,11 +3091,9 @@ function home() {
   actionRows.forEach(item => {
     const b = el('button', null, actions, 'kc-home-action' + (item.hot ? ' is-featured' : ''));
     b.type = 'button'; b.onclick = item.fn;
-    el('span', item.n, b, 'kc-home-action-number');
     const tx = el('span', null, b, 'kc-home-action-copy');
     el('b', item.title, tx); el('small', item.sub, tx);
     el('span', item.icon, b, 'kc-home-action-icon');
-    el('span', '‹', b, 'kc-home-chevron');
   });
 
   const utilities = el('section', null, app, 'kc-home-utilities');
