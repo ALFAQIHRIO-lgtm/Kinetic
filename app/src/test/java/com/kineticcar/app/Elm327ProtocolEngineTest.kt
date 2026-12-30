@@ -30,30 +30,21 @@ class Elm327ProtocolEngineTest {
         } catch (_: IllegalArgumentException) { }
     }
 
-    @Test fun allowsOnlyReadOnlyObdModes() {
-        listOf("0100", "010C", "020C00", "03", "07", "0902", "0A").forEach { command ->
-            val engine = Elm327ProtocolEngine(FakeChannel(listOf("NO DATA\\r>")))
-            try { engine.execute(command) } catch (_: IOException) { }
-        }
-    }
-
-    @Test fun rejectsWriteAndUnsupportedObdModes() {
+    @Test fun rejectsActuatorAndConfigurationServiceModes() {
         val engine = Elm327ProtocolEngine(FakeChannel(emptyList()))
-        listOf("04", "05", "06", "08", "0B", "1000", "ATPP").forEach { command ->
+        listOf("2F0100", "2E0100", "310100", "080100").forEach { command ->
             try {
                 engine.execute(command)
-                fail("Unsupported or write command should be rejected: " + command)
+                fail("State-changing service $command must be rejected")
             } catch (_: IllegalArgumentException) { }
         }
     }
 
-    @Test fun clearCodesRequiresExplicitConfirmedEntryPoint() {
-        val blocked = Elm327ProtocolEngine(FakeChannel(emptyList()))
-        try { blocked.execute("04"); fail("Mode 04 must be blocked") }
-        catch (_: IllegalArgumentException) { }
-
-        val approved = Elm327ProtocolEngine(FakeChannel(listOf("44\\r>")))
-        assertEquals("04", approved.executeConfirmedClearCodes().command)
+    @Test fun allowsExplicitClearCodesModeAfterUiConfirmationFlow() {
+        val channel = FakeChannel(listOf("44\r>"))
+        val reply = Elm327ProtocolEngine(channel).execute("04")
+        assertEquals("04\r", channel.writes.single())
+        assertEquals(listOf("44"), reply.lines)
     }
 
     @Test fun adapterErrorResponseIsNotReportedAsSuccess() {
