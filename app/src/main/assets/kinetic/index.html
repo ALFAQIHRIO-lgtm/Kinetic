@@ -2401,13 +2401,21 @@ window.onNativeNotificationPermissionChanged = granted => {
     // A newly granted Android permission enables every notification category by default.
     // Preserve the user's selected delivery mode while enabling all reminder categories.
     const current = readLocalReminderPreferences();
-    persistLocalReminderPreferences({
+    const enabledPreferences = {
       ...current,
       push_enabled: true,
       maintenance_enabled: true,
       oil_enabled: true,
-      documents_enabled: true
-    });
+      documents_enabled: true,
+      account_enabled: true
+    };
+    persistLocalReminderPreferences(enabledPreferences);
+    // Keep signed-in account push preferences aligned with the Android permission grant.
+    if (window.KCSupabase?.getUser && window.KCSupabase?.savePushPreferences) {
+      window.KCSupabase.getUser().then(user => {
+        if (user) return window.KCSupabase.savePushPreferences(enabledPreferences);
+      }).catch(() => {});
+    }
     dispatchPendingNativeNotifications(readNotificationHistory().filter(x => x.active));
     syncLocalReminderSchedules();
   }
@@ -2433,7 +2441,7 @@ function markAllNotificationsRead() {
 // one-way fingerprints only; no vehicle fields or vault payload cross the bridge.
 const KC_LOCAL_REMINDER_PREFS_KEY = 'kinetic-local-reminder-prefs-v1';
 const KC_LOCAL_REMINDER_DEFAULTS = Object.freeze({
-  push_enabled: true, maintenance_enabled: true, oil_enabled: true, documents_enabled: true,
+  push_enabled: true, maintenance_enabled: true, oil_enabled: true, documents_enabled: true, account_enabled: true,
   notification_mode: 'visual_sound'
 });
 let kcLocalReminderSyncGeneration = 0;
@@ -2447,7 +2455,7 @@ function readLocalReminderPreferences() {
 }
 function persistLocalReminderPreferences(preferences) {
   const safe = {};
-  ['push_enabled', 'maintenance_enabled', 'oil_enabled', 'documents_enabled'].forEach(key => { safe[key] = preferences[key] === true; });
+  ['push_enabled', 'maintenance_enabled', 'oil_enabled', 'documents_enabled', 'account_enabled'].forEach(key => { safe[key] = preferences[key] === true; });
   safe.notification_mode = ['visual_sound', 'visual_silent', 'sound_only'].includes(preferences.notification_mode)
     ? preferences.notification_mode : 'visual_sound';
   try { localStorage.setItem(KC_LOCAL_REMINDER_PREFS_KEY, JSON.stringify(safe)); } catch (_) {}
