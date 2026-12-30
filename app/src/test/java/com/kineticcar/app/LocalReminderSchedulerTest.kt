@@ -94,6 +94,13 @@ class LocalReminderSchedulerTest {
     }
 
     @Test
+    fun soundPlaybackSucceedsOnlyAfterCompletionWithoutErrors() {
+        assertEquals(true, LocalReminderScheduler.playbackSucceeded(finished = true, failed = false))
+        assertEquals(false, LocalReminderScheduler.playbackSucceeded(finished = true, failed = true))
+        assertEquals(false, LocalReminderScheduler.playbackSucceeded(finished = false, failed = false))
+    }
+
+    @Test
     fun rejectsUnknownNotificationDeliveryMode() {
         val payload = JSONArray().put(JSONObject()
             .put("id", "lr-0123456789abcdef0123456789abcdef")
