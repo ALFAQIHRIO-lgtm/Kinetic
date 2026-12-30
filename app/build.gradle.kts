@@ -10,8 +10,8 @@ android {
         applicationId = "com.kineticcar.app.preview574.test165"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "5.7.7-android-preview-test165"
+        versionCode = 10
+        versionName = "5.7.8-android-release-test165"
     }
     signingConfigs {
         val stableStorePath = System.getenv("KINETIC_ANDROID_KEYSTORE_PATH")
@@ -23,7 +23,7 @@ android {
             !stableKeyAlias.isNullOrBlank() &&
             !stableKeyPassword.isNullOrBlank()
         ) {
-            create("stableDebug") {
+            create("stableSigning") {
                 storeFile = file(stableStorePath)
                 storePassword = stableStorePassword
                 keyAlias = stableKeyAlias
@@ -34,9 +34,17 @@ android {
 
     buildTypes {
         getByName("debug") {
-            if (signingConfigs.findByName("stableDebug") != null) {
-                signingConfig = signingConfigs.getByName("stableDebug")
+            if (signingConfigs.findByName("stableSigning") != null) {
+                signingConfig = signingConfigs.getByName("stableSigning")
             }
+        }
+        getByName("release") {
+            isDebuggable = false
+            isMinifyEnabled = false
+            check(signingConfigs.findByName("stableSigning") != null) {
+                "Stable Android release signing credentials are required"
+            }
+            signingConfig = signingConfigs.getByName("stableSigning")
         }
     }
 
