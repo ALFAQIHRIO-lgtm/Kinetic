@@ -1,6 +1,7 @@
 package com.kineticcar.app
 
 import android.Manifest
+import android.app.AlertDialog
 import android.app.Activity
 import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
@@ -21,8 +22,10 @@ class KineticWebBridge(
     private val activity: Activity,
     private val session: DiagnosticSessionController,
     private val requestBackupSave: (String, String) -> Boolean = { _, _ -> false },
-    private val requestBackupOpen: () -> Boolean = { false }
+    private val requestBackupOpen: () -> Boolean = { false },
+    private val onClearCodesConfirmation: (Boolean) -> Unit = { _ -> }
 ) {
+    @Volatile private var clearCodesApprovalExpiresAt = 0L
     private val discovery by lazy { AndroidObdDeviceDiscovery(activity) }
     private val protocolWorker = Executors.newSingleThreadExecutor()
     @Volatile private var manager: DiagnosticConnectionManager? = null
@@ -60,6 +63,34 @@ class KineticWebBridge(
             )
         }
         return "requested"
+    }
+
+    /**
+     * Receives only opaque reminder IDs, category, trigger timestamp, and language.
+     * No vehicle name, odometer, document number, or vault payload crosses this bridge.
+     */
+    @JavascriptInterface
+    fun syncLocalReminders(payload: String): String {
+        if (payload.length > 256 * 1024) return errorJson("LOCAL_REMINDER_PAYLOAD_TOO_LARGE")
+        return try {
+            LocalReminderScheduler.sync(activity.applicationContext, payload)
+        } catch (_: Exception) {
+            errorJson("LOCAL_REMINDER_SYNC_FAILED")
+        }
+    }
+
+    @JavascriptInterface
+    fun getLocalReminderDiagnostics(): String = try {
+        LocalReminderScheduler.diagnostics(activity.applicationContext)
+    } catch (_: Exception) {
+        errorJson("LOCAL_REMINDER_DIAGNOSTICS_FAILED")
+    }
+
+    @JavascriptInterface
+    fun scheduleLocalReminderDiagnosticTest(): String = try {
+        LocalReminderScheduler.scheduleDiagnosticTest(activity.applicationContext)
+    } catch (_: Exception) {
+        errorJson("LOCAL_REMINDER_DIAGNOSTIC_TEST_FAILED")
     }
 
     @JavascriptInterface
@@ -292,10 +323,41 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
+    fun requestClearCodesConfirmation(): String {
+        clearCodesApprovalExpiresAt = 0L
+        activity.runOnUiThread {
+            AlertDialog.Builder(activity)
+                .setTitle("تأكيد مسح أكواد الأعطال")
+                .setMessage("سيُرسل أمر Mode 04 إلى وحدة التحكم وقد يمسح Freeze Frame وبيانات الجاهزية. هل تريد المتابعة؟")
+                .setNegativeButton("إلغاء") { _, _ -> onClearCodesConfirmation(false) }
+                .setPositiveButton("تأكيد المسح") { _, _ ->
+                    clearCodesApprovalExpiresAt = System.currentTimeMillis() + 60_000L
+                    onClearCodesConfirmation(true)
+                }
+                .setOnCancelListener { onClearCodesConfirmation(false) }
+                .show()
+        }
+        return "requested"
+    }
+
+    @JavascriptInterface
+    fun consumeClearCodesApproval(): String = synchronized(this) {
+        val approved = clearCodesApprovalExpiresAt >= System.currentTimeMillis()
+        clearCodesApprovalExpiresAt = 0L
+        if (approved) "approved" else "denied"
+    }
+
+    @JavascriptInterface
     fun executeDiagnosticCommand(command: String): String {
         if (!session.canSendDiagnosticCommands) return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
         return try {
-            val reply = engine?.execute(command) ?: return errorJson("DIAGNOSTIC_ENGINE_UNAVAILABLE")
+            val normalized = command.trim().uppercase()
+            val reply = if (normalized == "04") {
+                if (consumeClearCodesApproval() != "approved") return errorJson("NATIVE_CONFIRMATION_REQUIRED")
+                engine?.executeConfirmedClearCodes() ?: return errorJson("DIAGNOSTIC_ENGINE_UNAVAILABLE")
+            } else {
+                engine?.execute(command) ?: return errorJson("DIAGNOSTIC_ENGINE_UNAVAILABLE")
+            }
             JSONObject().put("ok", true).put("command", reply.command)
                 .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
         } catch (error: Exception) {

@@ -13,6 +13,9 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.WindowManager
 import android.os.Build
 import android.window.OnBackInvokedCallback
 import android.view.View
@@ -40,6 +43,15 @@ class MainActivity : FragmentActivity() {
     private var pendingNotificationTitle: String? = null
     private var pendingNotificationBody: String? = null
     private var pendingNotificationType: String? = null
+
+    private val vaultLockHandler = Handler(Looper.getMainLooper())
+    private val lockVaultRunnable = Runnable {
+        if (!isFinishing) {
+            webView?.evaluateJavascript(
+                "window.kcLockVaultFromNative && window.kcLockVaultFromNative()", null
+            )
+        }
+    }
     private val notificationReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             webView?.post {
@@ -55,6 +67,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         ensureNotificationChannel()
         pendingNotificationRoute = intent?.getStringExtra("kinetic_notification_route")
         pendingNotificationId = intent?.getStringExtra("kinetic_notification_id")
@@ -95,12 +108,8 @@ class MainActivity : FragmentActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == KineticWebBridge.REQUEST_NOTIFICATION_PERMISSION) {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-            webView?.post {
-                webView?.evaluateJavascript(
-                    "window.onNativeNotificationPermissionChanged && window.onNativeNotificationPermissionChanged($granted)",
-                    null
-                )
-            }
+            notificationPermissionPrefs().edit().putBoolean(KEY_LAST_PERMISSION_GRANTED, granted).apply()
+            notifyWebNotificationPermission(granted)
         }
     }
 
@@ -189,6 +198,7 @@ class MainActivity : FragmentActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 dispatchPendingNotificationRoute()
+                handleNotificationPermissionOnPageReady()
             }
 
             override fun onReceivedError(
@@ -209,7 +219,18 @@ class MainActivity : FragmentActivity() {
         }
 
         // Install before the first trusted document executes; all other navigation is denied.
-        nativeBridge = KineticWebBridge(this, session, { filename, content -> requestBackupSave(filename, content) }, { requestBackupOpen() })
+        nativeBridge = KineticWebBridge(
+            this, session,
+            { filename, content -> requestBackupSave(filename, content) },
+            { requestBackupOpen() },
+            { approved ->
+                webView?.post {
+                    webView?.evaluateJavascript(
+                        "window.onNativeClearCodesConfirmation && window.onNativeClearCodesConfirmation($approved)", null
+                    )
+                }
+            }
+        )
         view.addJavascriptInterface(nativeBridge!!, KineticWebBridge.BRIDGE_NAME)
         biometricBridge = KineticBiometricBridge(this, view)
         view.addJavascriptInterface(biometricBridge!!, KineticBiometricBridge.BRIDGE_NAME)
@@ -378,7 +399,77 @@ class MainActivity : FragmentActivity() {
         setContentView(fallback)
     }
 
+    override fun onPause() {
+        vaultLockHandler.removeCallbacks(lockVaultRunnable)
+        vaultLockHandler.postDelayed(lockVaultRunnable, 60_000L)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        vaultLockHandler.removeCallbacks(lockVaultRunnable)
+        // Detect permission changes made from Android App Info settings.
+        if (webView?.progress == 100) syncNotificationPermissionFromSystem()
+    }
+
+    private fun notificationPermissionPrefs() =
+        getSharedPreferences("kinetic_notification_permission", MODE_PRIVATE)
+
+    private fun hasNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun handleNotificationPermissionOnPageReady() {
+        if (Build.VERSION.SDK_INT < 33) {
+            syncNotificationPermissionFromSystem()
+            return
+        }
+        if (hasNotificationPermission()) {
+            syncNotificationPermissionFromSystem()
+            return
+        }
+        @Suppress("DEPRECATION")
+        val version = if (Build.VERSION.SDK_INT >= 28) packageManager.getPackageInfo(packageName, 0).longVersionCode
+            else packageManager.getPackageInfo(packageName, 0).versionCode.toLong()
+        val prefs = notificationPermissionPrefs()
+        if (prefs.getLong(KEY_PERMISSION_PROMPT_VERSION, -1L) == version) {
+            prefs.edit().putBoolean(KEY_LAST_PERMISSION_GRANTED, false).apply()
+            return
+        }
+        // Ask once on the first app launch for each installed app version.
+        prefs.edit().putLong(KEY_PERMISSION_PROMPT_VERSION, version)
+            .putBoolean(KEY_LAST_PERMISSION_GRANTED, false).apply()
+        requestPermissions(
+            arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+            KineticWebBridge.REQUEST_NOTIFICATION_PERMISSION
+        )
+    }
+
+    private fun syncNotificationPermissionFromSystem() {
+        val granted = hasNotificationPermission()
+        val prefs = notificationPermissionPrefs()
+        val wasGranted = prefs.getBoolean(KEY_LAST_PERMISSION_GRANTED, false)
+        prefs.edit().putBoolean(KEY_LAST_PERMISSION_GRANTED, granted).apply()
+        if (granted && !wasGranted) notifyWebNotificationPermission(true)
+    }
+
+    private fun notifyWebNotificationPermission(granted: Boolean) {
+        webView?.post {
+            webView?.evaluateJavascript(
+                "window.onNativeNotificationPermissionChanged && window.onNativeNotificationPermissionChanged($granted)",
+                null
+            )
+        }
+    }
+
+    companion object {
+        private const val KEY_PERMISSION_PROMPT_VERSION = "prompted_app_version"
+        private const val KEY_LAST_PERMISSION_GRANTED = "last_permission_granted"
+    }
+
     override fun onDestroy() {
+        vaultLockHandler.removeCallbacks(lockVaultRunnable)
         try { unregisterReceiver(notificationReceiver) } catch (_: Exception) { }
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null

@@ -63,17 +63,31 @@ jobs:
           echo "KINETIC_ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
           echo "Persistent Android signing keystore configured."
 
-      - name: Assemble debug APK
+      - name: Assemble signed release APK
         env:
           KINETIC_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEYSTORE_PASSWORD }}
           KINETIC_ANDROID_KEY_ALIAS: ${{ secrets.KINETIC_ANDROID_KEY_ALIAS }}
           KINETIC_ANDROID_KEY_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEY_PASSWORD }}
-        run: gradle :app:assembleDebug
+        run: gradle :app:assembleRelease
 
-      - name: Upload debug APK
+      - name: Verify release APK signature and manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -F "versionCode='11' versionName='5.7.9-android-release-test165'"
+          if echo "$BADGING" | grep -q "application-debuggable"; then
+            echo "Release APK must not be debuggable"
+            exit 1
+          fi
+
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: KineticCar-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: KineticCar-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14

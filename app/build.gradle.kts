@@ -10,8 +10,8 @@ android {
         applicationId = "com.kineticcar.app.preview574.test165"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "5.7.5-android-preview-test165"
+        versionCode = 11
+        versionName = "5.7.9-android-release-test165"
     }
     signingConfigs {
         val stableStorePath = System.getenv("KINETIC_ANDROID_KEYSTORE_PATH")
@@ -23,7 +23,7 @@ android {
             !stableKeyAlias.isNullOrBlank() &&
             !stableKeyPassword.isNullOrBlank()
         ) {
-            create("stableDebug") {
+            create("stableSigning") {
                 storeFile = file(stableStorePath)
                 storePassword = stableStorePassword
                 keyAlias = stableKeyAlias
@@ -34,8 +34,15 @@ android {
 
     buildTypes {
         getByName("debug") {
-            if (signingConfigs.findByName("stableDebug") != null) {
-                signingConfig = signingConfigs.getByName("stableDebug")
+            if (signingConfigs.findByName("stableSigning") != null) {
+                signingConfig = signingConfigs.getByName("stableSigning")
+            }
+        }
+        getByName("release") {
+            isDebuggable = false
+            isMinifyEnabled = false
+            if (signingConfigs.findByName("stableSigning") != null) {
+                signingConfig = signingConfigs.getByName("stableSigning")
             }
         }
     }
@@ -62,6 +69,7 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
     implementation("com.google.firebase:firebase-messaging")
 }
