@@ -118,6 +118,11 @@ internal object LocalReminderScheduler {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val states = JSONObject()
+        val notificationManager = app.getSystemService(NotificationManager::class.java)
+        val notificationsEnabled = notificationManager.areNotificationsEnabled()
+        val channelImportance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            notificationManager.getNotificationChannel("kinetic_local_reminders")?.importance ?: -1
+        } else -1
         try {
             val infos = WorkManager.getInstance(app).getWorkInfosByTag(WORK_TAG).get(5, TimeUnit.SECONDS)
             infos.groupingBy { it.state.name }.eachCount().forEach { (state, count) ->
@@ -133,6 +138,9 @@ internal object LocalReminderScheduler {
             .put("lastWorkerAt", prefs.getLong(KEY_LAST_WORKER_AT, 0L))
             .put("lastWorkerState", prefs.getString(KEY_LAST_WORKER_STATE, "never") ?: "never")
             .put("lastWorkerCategory", prefs.getString(KEY_LAST_WORKER_CATEGORY, "") ?: "")
+            .put("notificationsEnabled", notificationsEnabled)
+            .put("channelImportance", channelImportance)
+            .put("lastDiagnosticScheduledAt", prefs.getLong("last_diagnostic_scheduled_at", 0L))
             .put("workStates", states).toString()
     }
 
