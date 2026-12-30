@@ -2,7 +2,7 @@ name: Android build
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/gold-icon-borders-update-test]
     paths:
       - "app/**"
       - "*.gradle.kts"
