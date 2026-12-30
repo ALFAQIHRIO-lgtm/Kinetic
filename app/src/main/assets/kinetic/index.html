@@ -1284,6 +1284,52 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
 .kc-date-part{display:flex;flex-direction:column;gap:6px;min-width:0}
 .kc-date-part-label{font-size:12px;font-weight:700;color:var(--ink-soft);text-align:center}
 .kc-date-part-input{width:100%;min-width:0;text-align:center;direction:ltr;font-variant-numeric:lining-nums tabular-nums;letter-spacing:.04em}
+
+/* Home dashboard gold frames and circular icon badges — requested refinement */
+main.home-layout .kc-home-stat,
+main.home-layout .kc-home-vehicle,
+main.home-layout .kc-home-action,
+main.home-layout .kc-home-utilities .menu-tile,
+main.home-layout .kc-home-backup{
+  border:1.5px solid var(--icon-gold-soft);
+}
+main.home-layout .kc-home-stat:hover,
+main.home-layout .kc-home-vehicle:hover,
+main.home-layout .kc-home-action:hover,
+main.home-layout .kc-home-utilities .menu-tile:hover,
+main.home-layout .kc-home-backup:hover{
+  border-color:var(--icon-gold);
+}
+/* All icon containers are circular; top-bar controls are the deliberate exception. */
+.menu-tile .m-ico,
+.menu-row .m-ico,
+.veh-thumb,
+.log-ico,
+.kc-home-action-icon,
+.kc-obd-engine-icon,
+.kc-obd-action-icon,
+.kc-home-nav-icon,
+.kc-obd-metric-icon,
+.kc-obd-action-arrow,
+.kc-home-stat-icon,
+.kc-home-backup-icon,
+.kc-home-empty-icon,
+.empty-state .e-ico,
+.kc-home-chevron{
+  border-radius:50%;
+  padding:0;
+  display:inline-grid;
+  place-items:center;
+}
+.kc-home-nav-icon{
+  width:36px;
+  height:36px;
+}
+.icon-btn,
+.icon-btn.lang-btn{
+  border:1.5px solid var(--icon-gold-soft);
+  border-radius:10px;
+}
 </style>
 </head>
 <body>
