@@ -1191,6 +1191,26 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
   color:#ffffff;box-shadow:0 0 14px rgba(8,127,145,.22)
 }
 
+
+/* Approved Build #287 visual refinements — ported selectively onto main. */
+:root{
+  --icon-gold:#d8b65c;
+  --icon-gold-soft:rgba(216,182,92,.72);
+}
+/* Keep the top-bar notification/settings/language controls unchanged. */
+.kc-home-actions .kc-home-action{
+  border:1.5px solid var(--icon-gold-soft);
+}
+.kc-home-bottom-nav .kc-home-nav-icon{
+  border:1.5px solid var(--icon-gold-soft);
+  border-radius:50%;
+  box-sizing:border-box;
+}
+main.home-layout .kc-home-stats,
+main.home-layout .kc-home-vehicle{
+  border:1.5px solid var(--icon-gold-soft);
+}
+
 </style>
 </head>
 <body>
