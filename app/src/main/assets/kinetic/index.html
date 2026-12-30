@@ -2913,12 +2913,12 @@ function addMainNavigation(activeKey) {
   mainNav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
   app.classList.add('main-nav-visible');
   [
-    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:home},
-    {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:pick},
+    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => { home(); addMainNavigation('home'); }},
+    {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => { pick(); addMainNavigation('vehicles'); }},
     {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => { reportsScreen(); addMainNavigation('reports'); }},
-    {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:notices},
-    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:maintCatalog},
-    {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:settings}
+    {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => { notices(); addMainNavigation('notifications'); }},
+    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:() => { maintCatalog(); addMainNavigation('services'); }},
+    {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:() => { settings(); addMainNavigation('settings'); }}
   ].forEach(item => {
     const b = el('button', null, mainNav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
     b.type = 'button'; b.onclick = item.fn;
