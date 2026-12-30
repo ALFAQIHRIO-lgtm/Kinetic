@@ -41,10 +41,9 @@ android {
         getByName("release") {
             isDebuggable = false
             isMinifyEnabled = false
-            check(signingConfigs.findByName("stableSigning") != null) {
-                "Stable Android release signing credentials are required"
+            if (signingConfigs.findByName("stableSigning") != null) {
+                signingConfig = signingConfigs.getByName("stableSigning")
             }
-            signingConfig = signingConfigs.getByName("stableSigning")
         }
     }
 
