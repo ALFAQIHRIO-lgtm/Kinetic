@@ -2398,6 +2398,16 @@ function dispatchPendingNativeNotifications(items) {
 }
 window.onNativeNotificationPermissionChanged = granted => {
   if (granted) {
+    // A newly granted Android permission enables every notification category by default.
+    // Preserve the user's selected delivery mode while enabling all reminder categories.
+    const current = readLocalReminderPreferences();
+    persistLocalReminderPreferences({
+      ...current,
+      push_enabled: true,
+      maintenance_enabled: true,
+      oil_enabled: true,
+      documents_enabled: true
+    });
     dispatchPendingNativeNotifications(readNotificationHistory().filter(x => x.active));
     syncLocalReminderSchedules();
   }
