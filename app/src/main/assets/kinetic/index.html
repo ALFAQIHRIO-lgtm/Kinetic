@@ -4534,7 +4534,7 @@ function notices(returnTo = home) {
       body.style.display = expanded ? 'block' : '-webkit-box';
       if (!expanded) {
         body.style.webkitBoxOrient = 'vertical';
-        body.style.webkitLineClamp = '2';
+        body.style.webkitLineClamp = '1';
         body.style.overflow = 'hidden';
       }
       const needsExpand = !expanded && body.scrollHeight > body.clientHeight + 2;
