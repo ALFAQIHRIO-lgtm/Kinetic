@@ -200,6 +200,7 @@ class Elm327ProtocolEngineTest {
         val firstReadEntered = java.util.concurrent.CountDownLatch(1)
         val releaseFirstRead = java.util.concurrent.CountDownLatch(1)
         val secondStarted = java.util.concurrent.CountDownLatch(1)
+        val secondThread = java.util.concurrent.atomic.AtomicReference<Thread?>()
         val readCount = java.util.concurrent.atomic.AtomicInteger()
         val writes = java.util.Collections.synchronizedList(mutableListOf<String>())
         val channel = object : Elm327Channel {
@@ -230,10 +231,18 @@ class Elm327ProtocolEngineTest {
             assertTrue(firstReadEntered.await(2, java.util.concurrent.TimeUnit.SECONDS))
 
             val second = executor.submit<Elm327Reply> {
+                secondThread.set(Thread.currentThread())
                 secondStarted.countDown()
                 engine.execute("010D")
             }
             assertTrue(secondStarted.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            val blockedDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(2)
+            while (secondThread.get()?.state != Thread.State.BLOCKED &&
+                System.nanoTime() < blockedDeadline
+            ) {
+                Thread.yield()
+            }
+            assertEquals("Second command must be blocked on the engine monitor", Thread.State.BLOCKED, secondThread.get()?.state)
 
             // While the first response is outstanding, the second command must not
             // reach the transport or consume bytes belonging to the first response.
