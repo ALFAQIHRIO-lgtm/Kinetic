@@ -129,6 +129,15 @@ class KineticWebBridge(
         }
     }
 
+    /** Stores the user's device-level delivery mode for incoming FCM messages. */
+    @JavascriptInterface
+    fun setNotificationDeliveryMode(mode: String): String {
+        if (mode !in setOf("visual_sound", "visual_silent", "sound_only")) return "rejected"
+        activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+            .edit().putString("notification_delivery_mode", mode).apply()
+        return "saved"
+    }
+
     @JavascriptInterface
     fun getRemoteNotifications(): String =
         KineticNotificationStore.list(activity.applicationContext).toString()
