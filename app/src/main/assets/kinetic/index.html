@@ -6629,8 +6629,9 @@ function obd2Screen(v, back = () => carScreen(v)) {
       toast(message);
     },1500);
   }
-  function connectedUI(r){led.classList.add('is-on');statusText.textContent=L('متصل · اجتاز اختبار OBD-II','Connected · OBD-II handshake passed');adapter.textContent=(r?.name||KC_OBD2.state.adapterName||'OBD-II')+' · '+(r?.transport||KC_OBD2.state.transport);connectBtn.disabled=true;disconnectBtn.disabled=false;resultBadge.textContent=L('متصل','Connected');startClassicSessionMonitor();}
-  function disconnectedUI(message){stopClassicSessionMonitor();led.classList.remove('is-on');statusText.textContent=message||L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect');adapter.textContent=L('لم يتم اختيار قارئ بعد','No adapter selected');connectBtn.disabled=false;disconnectBtn.disabled=true;resultBadge.textContent=L('غير متصل','Offline');}
+  function setTransportControlsLocked(locked){deviceMode.disabled=locked;pairedDeviceSelect.disabled=locked;}
+  function connectedUI(r){setTransportControlsLocked(true);led.classList.add('is-on');statusText.textContent=L('متصل · اجتاز اختبار OBD-II','Connected · OBD-II handshake passed');adapter.textContent=(r?.name||KC_OBD2.state.adapterName||'OBD-II')+' · '+(r?.transport||KC_OBD2.state.transport);connectBtn.disabled=true;disconnectBtn.disabled=false;resultBadge.textContent=L('متصل','Connected');startClassicSessionMonitor();}
+  function disconnectedUI(message){stopClassicSessionMonitor();setTransportControlsLocked(false);led.classList.remove('is-on');statusText.textContent=message||L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect');adapter.textContent=L('لم يتم اختيار قارئ بعد','No adapter selected');connectBtn.disabled=false;disconnectBtn.disabled=true;rpmValue.textContent='—';speedValue.textContent='—';coolantValue.textContent='—';resultBody.textContent='';el('div',L('اتصل بقارئ OBD2 ثم ابدأ بفحص الأكواد أو قراءة البيانات الحية.','Connect an OBD2 adapter, then scan fault codes or read live data.'),resultBody,'kc-obd-empty');resultBadge.textContent=L('غير متصل','Offline');}
   function saveHistory(item){v.obd2History=Array.isArray(v.obd2History)?v.obd2History:[];v.obd2History.unshift(Object.assign({date:new Date().toISOString(),odometer:Number(v.current)||0},item));v.obd2History=v.obd2History.slice(0,30);save();}
   function showCodes(r){
     resultBody.textContent='';
@@ -6676,6 +6677,7 @@ function obd2Screen(v, back = () => carScreen(v)) {
   };
   connectBtn.onclick=async()=>{
     connectBtn.disabled=true;
+    setTransportControlsLocked(true);
     try{
       let r;
       if(deviceMode.value==='classic'){
