@@ -2686,14 +2686,22 @@ function appendMicIcon(parent, strokeWidth = '2') {
 }
 
 function renderTopBar(titleText, back, { isHome = false } = {}) {
-  // Android system back (including left/right edge gestures) follows the same
-  // screen callback as the visible in-app back button.
+  // Keep Android system-back behavior aligned with the visible in-app back button.
+  // Edge navigation has a narrowly-scoped home rule for the two primary sections.
+  window.__kineticEdgeHomeSection = false;
   window.__kineticBackHandler = typeof back === 'function' ? back : null;
   window.__kineticHandleSystemBack = () => {
     const handler = window.__kineticBackHandler;
     if (typeof handler !== 'function') return false;
     handler();
     return true;
+  };
+  window.__kineticHandleEdgeBack = () => {
+    if (window.__kineticEdgeHomeSection) {
+      const homeItem = document.querySelector('.kc-home-nav-item[data-main-section="home"]');
+      if (homeItem) { homeItem.click(); return true; }
+    }
+    return window.__kineticHandleSystemBack();
   };
   app.classList.toggle('home-layout', isHome);
   // Hide the persistent navigation on secondary screens without destroying it.
@@ -2905,6 +2913,7 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
 
 function addMainNavigation(activeKey) {
   // Persistent six-section navigation shared by all primary screens.
+  window.__kineticEdgeHomeSection = activeKey === 'reports' || activeKey === 'services';
   mainNav.replaceChildren();
   mainNav.hidden = false;
   mainNav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
@@ -2918,7 +2927,9 @@ function addMainNavigation(activeKey) {
     {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:() => { settings(); addMainNavigation('settings'); }}
   ].forEach(item => {
     const b = el('button', null, mainNav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
-    b.type = 'button'; b.onclick = item.fn;
+    b.type = 'button';
+    b.setAttribute('data-main-section', item.key);
+    b.onclick = item.fn;
     el('span', item.icon, b, 'kc-home-nav-icon');
     el('small', item.label, b);
     if (item.key === activeKey) b.setAttribute('aria-current', 'page');
