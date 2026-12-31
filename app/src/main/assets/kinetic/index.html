@@ -1221,7 +1221,7 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
 .kc-date-part-label{font-size:12px;font-weight:700;color:var(--ink-soft);text-align:center}
 .kc-date-part-input{width:100%;min-width:0;text-align:center;direction:ltr;font-variant-numeric:lining-nums tabular-nums;letter-spacing:.04em}
 
-/* Build #275 approved polish: gold outer card frames and six-item navigation. */
+/* Build #302 menu organization: gold outer card frames and five-item navigation. */
 .kc-home-stats,
 .kc-home-vehicle{
   border:1.5px solid var(--icon-gold-soft);
@@ -1235,9 +1235,10 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
 .kc-home-nav-item.active .kc-home-nav-icon{
   outline:1.5px solid var(--icon-gold);outline-offset:2px;
 }
-.kc-home-bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
-.kc-home-nav-item{min-width:0}
+.kc-home-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.kc-home-nav-item{min-width:0;position:relative}
 .kc-home-nav-item small{font-size:9px;white-space:nowrap}
+.kc-home-nav-badge{position:absolute;top:0;inset-inline-start:calc(50% + 8px);min-width:15px;height:15px;padding:0 3px;border-radius:99px;background:#e05252;color:#fff;font-size:9px;font-weight:900;line-height:15px;text-align:center;box-shadow:0 1px 5px #0005}
 @media(max-width:360px){
   .kc-home-bottom-nav{padding-inline:5px}
   .kc-home-nav-item small{font-size:8px}
@@ -1883,6 +1884,7 @@ const RESTORE_SNAPSHOT_KEY = KEY + '-pre-restore';
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 const LANG_KEY = 'kia-garage-lang';
 const THEME_KEY = 'kia-garage-theme';
+const ACTIVE_VEHICLE_KEY = 'kinetic-active-vehicle-id';
 const DAY = 864e5;
 const KM_PER_MI = 1.609344;
 const app = document.getElementById('app');
@@ -2685,7 +2687,7 @@ function appendMicIcon(parent, strokeWidth = '2') {
   return svg;
 }
 
-function renderTopBar(titleText, back, { isHome = false } = {}) {
+function renderTopBar(titleText, back, { isHome = false, showSettings = isHome } = {}) {
   // Keep Android system-back behavior aligned with the visible in-app back button.
   // Edge navigation has a narrowly-scoped home rule for the two primary sections.
   window.__kineticEdgeHomeSection = false;
@@ -2731,17 +2733,13 @@ function renderTopBar(titleText, back, { isHome = false } = {}) {
       setDir();
       home();
     };
+  }
+  if (showSettings && titleText !== L('الإعدادات', 'Settings')) {
     const settingsBtn = el('button', '⚙️', actions, 'icon-btn');
     settingsBtn.type = 'button';
     settingsBtn.title = L('الإعدادات', 'Settings');
     settingsBtn.setAttribute('aria-label', L('الإعدادات', 'Settings'));
-    settingsBtn.onclick = settings;
-    const bellBtn = el('button', '🔔', actions, 'icon-btn');
-    bellBtn.title = L('الإشعارات', 'Notifications');
-    bellBtn.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
-    const count = unreadNotificationCount() + remoteUnreadCount();
-    if (count > 0) el('span', String(count), bellBtn, 'badge-count');
-    bellBtn.onclick = notices;
+    settingsBtn.onclick = () => settings(typeof window.__kineticBackHandler === 'function' ? window.__kineticBackHandler : home);
   }
   return bar;
 }
@@ -2907,47 +2905,91 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
 
 // ---------- SCREENS ----------
 
+function getActiveVehicle() {
+  try {
+    const id = localStorage.getItem(ACTIVE_VEHICLE_KEY);
+    if (id) {
+      const selected = cars.find(v => String(v.id ?? '') === id);
+      if (selected) return selected;
+    }
+  } catch (_) {}
+  const fallback = cars[0] || null;
+  if (fallback && fallback.id != null) {
+    try { localStorage.setItem(ACTIVE_VEHICLE_KEY, String(fallback.id)); } catch (_) {}
+  }
+  return fallback;
+}
+
+function setActiveVehicle(v) {
+  if (!v || v.id == null) return;
+  try { localStorage.setItem(ACTIVE_VEHICLE_KEY, String(v.id)); } catch (_) {}
+}
+
 function openMainVehicleSection(section) {
-  const openFor = v => {
-    if (section === 'reports') reportsScreen(v);
-    else maintCatalog(v, home);
+  const v = getActiveVehicle();
+  if (!v) {
+    app.textContent = '';
+    scrollTo(0, 0);
+    renderTopBar(section === 'reports' ? L('التقارير', 'Reports') : L('الخدمات', 'Services'), home, { showSettings: true });
+    const empty = el('section', null, app, 'card empty-state');
+    el('span', '🚘', empty, 'e-ico');
+    el('h3', L('أضف مركبة أولاً', 'Add a vehicle first'), empty);
+    el('p', L('أضف سيارة حتى تتمكن من عرض تقاريرها واستخدام خدماتها.', 'Add a vehicle to view its reports and use its services.'), empty);
+    el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
     addMainNavigation(section);
-  };
-  if (!cars.length) {
-    pick();
     return;
   }
-  if (cars.length === 1) {
-    openFor(cars[0]);
-    return;
-  }
+  if (section === 'reports') reportsScreen(v, 'all', home);
+  else servicesScreen(v);
+}
+
+function servicesScreen(v = getActiveVehicle()) {
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(section === 'reports' ? L('اختر سيارة لعرض السجل','Choose a vehicle for reports') : L('اختر سيارة لعرض الخدمات','Choose a vehicle for services'), home);
+  renderTopBar(L('الخدمات', 'Services'), home, { showSettings: true });
+
+  if (!v) {
+    const empty = el('section', null, app, 'card empty-state');
+    el('span', '🧰', empty, 'e-ico');
+    el('h3', L('لا توجد مركبة محددة', 'No vehicle selected'), empty);
+    el('p', L('أضف مركبة أولاً للوصول إلى خدمات الصيانة والتشخيص.', 'Add a vehicle to access maintenance and diagnostic services.'), empty);
+    el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
+    addMainNavigation('services');
+    return;
+  }
+
+  const context = el('section', null, app, 'card');
+  const contextHead = el('div', null, context, 'card-title');
+  el('b', L('المركبة النشطة', 'Active vehicle'), contextHead);
+  el('span', carTitle(v), contextHead);
+  el('p', L('تُفتح الخدمات وتُحفظ نتائجها لهذه المركبة تلقائياً.', 'Services and their results are linked to this vehicle automatically.'), context, 'note-text');
+  const changeVehicle = el('button', L('تغيير المركبة النشطة', 'Change active vehicle'), context, 'btn sm ghost');
+  changeVehicle.type = 'button';
+  changeVehicle.onclick = () => pick();
+
   const list = el('div', null, app, 'menu-list');
-  cars.forEach(v => addMenuRow(list, {
-    icon: '🚘',
-    title: carTitle(v),
-    sub: fmt(v.current) + ' ' + u(v),
-    onclick: () => openFor(v)
-  }));
-  addMainNavigation(section);
+  addMenuRow(list, { icon:'🛠️', title:L('الصيانة الدورية','Maintenance'), sub:L('متابعة بنود الصيانة وتسجيل الاستبدال','Track maintenance items and replacements'), onclick:() => maintGate(v, () => servicesScreen(v)) });
+  addMenuRow(list, { icon:'🔌', title:L('تشخيص الأعطال (OBD2)','OBD2 diagnostics'), sub:L('الاتصال بالقارئ وقراءة الأعطال والبيانات الحية','Connect an adapter and read faults and live data'), onclick:() => obd2Screen(v, () => servicesScreen(v)) });
+  addMenuRow(list, { icon:'🧭', title:L('فحص ما قبل السفر','Pre-trip check'), sub:L('قائمة فحص السلامة والاستعداد للرحلة','Safety and trip-readiness checklist'), onclick:() => preTrip(v, () => servicesScreen(v)) });
+  addMenuRow(list, { icon:'📄', title:L('الوثائق والتأمين','Documents & insurance'), sub:L('متابعة تواريخ انتهاء الوثائق','Track document expiry dates'), onclick:() => docsScreen(v, () => servicesScreen(v)) });
+  addMenuRow(list, { icon:'🔩', title:L('سجل القطع (OEM)','Parts & OEM'), sub:L('إدارة القطع وأرقامها وتكاليفها','Manage parts, OEM numbers and costs'), onclick:() => partsScreen(v, () => servicesScreen(v)) });
+  addMainNavigation('services');
 }
 
 function addMainNavigation(activeKey) {
-  // Persistent six-section navigation shared by all primary screens.
+  // Five primary destinations. Settings stays in the top bar.
   window.__kineticEdgeHomeSection = activeKey === 'reports' || activeKey === 'services';
   mainNav.replaceChildren();
   mainNav.hidden = false;
   mainNav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
   app.classList.add('main-nav-visible');
+  const unread = unreadNotificationCount() + remoteUnreadCount();
   [
-    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => { home(); addMainNavigation('home'); }},
-    {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => { pick(); addMainNavigation('vehicles'); }},
-    {key:'reports',icon:'▥',label:L('السجل والتقارير','History & reports'),fn:() => openMainVehicleSection('reports')},
-    {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => { notices(); addMainNavigation('notifications'); }},
-    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:() => openMainVehicleSection('services')},
-    {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:() => { settings(); addMainNavigation('settings'); }}
+    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
+    {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => pick()},
+    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection('reports')},
+    {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => notices()},
+    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:() => openMainVehicleSection('services')}
   ].forEach(item => {
     const b = el('button', null, mainNav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
     b.type = 'button';
@@ -2955,6 +2997,10 @@ function addMainNavigation(activeKey) {
     b.onclick = item.fn;
     el('span', item.icon, b, 'kc-home-nav-icon');
     el('small', item.label, b);
+    if (item.key === 'notifications' && unread > 0) {
+      const badge = el('span', String(unread > 99 ? '99+' : unread), b, 'kc-home-nav-badge');
+      badge.setAttribute('aria-label', L(unread + ' إشعارات غير مقروءة', unread + ' unread notifications'));
+    }
     if (item.key === activeKey) b.setAttribute('aria-current', 'page');
   });
 }
@@ -2966,7 +3012,7 @@ function home() {
 
   const allAlerts = getAlerts();
   const totalSpend = cars.reduce((sum, v) => sum + totalCost(v), 0);
-  const primary = cars[0] || null;
+  const primary = getActiveVehicle();
 
   // Three live overview metrics
   const stats = el('section', null, app, 'kc-home-stats');
@@ -3026,7 +3072,20 @@ function home() {
     add.onclick = () => editVehicle();
   }
 
-  // Primary actions — compact two-column dashboard grid; OBD2 remains first-level.
+  if (primary) {
+    const trip = el('button', null, app, 'pretrip-btn');
+    trip.type = 'button';
+    trip.onclick = () => preTrip(primary, home);
+    const copy = el('span', null, trip);
+    el('b', L('فحص ما قبل السفر','Pre-trip check'), copy);
+    el('span', L('تأكد من جاهزية مركبتك قبل الانطلاق','Check your vehicle before setting off'), copy);
+    const count = tripCount(primary);
+    el('strong', count + '/' + PT.length, trip, 'pretrip-ring');
+    if (count === PT.length) trip.classList.add('ok');
+  }
+
+  // Quick shortcuts complement, rather than replace, the five primary destinations.
+  el('div', L('اختصارات سريعة', 'Quick shortcuts'), app, 'card-title');
   const actions = el('section', null, app, 'kc-home-actions');
   const actionRows = [
     {icon:'🔌',title:L('تشخيص OBD2','OBD2 Diagnostics'),sub:L('اتصال بالقارئ وقراءة أعطال المحرك','Connect adapter and read engine faults'),fn:openObd2FromHome,hot:true},
@@ -3044,41 +3103,23 @@ function home() {
     el('span', '‹', b, 'kc-home-chevron');
   });
 
-  const utilities = el('section', null, app, 'kc-home-utilities');
-  if (cars.length) addMenuTile(utilities, {icon:'🚘',title:L('إدارة السيارات','Manage vehicles'),sub:vehiclesCountLabel(cars.length),accent:'teal',onclick:pick});
-  addMenuTile(utilities, {icon:'☁️',title:L('النسخ الاحتياطي','Backup'),sub:L('حفظ واستعادة البيانات','Save and restore data'),accent:'green',onclick:()=>backup(home)});
-  addMenuTile(utilities, {icon:'🔐',title:L('الخزنة المشفّرة','Encrypted vault'),sub:L('إدارة الوصول والبصمة','Manage access and biometrics'),accent:'teal',onclick:vaultScreen});
-
   addMainNavigation('home');
   el('p', 'KINETIC CAR • Vehicle care, simplified', app, 'legal');
 }
 
 function openObd2FromHome() {
-  if (!cars.length) {
+  const v = getActiveVehicle();
+  if (!v) {
     app.textContent = '';
     renderTopBar(L('تشخيص OBD2', 'OBD2 Diagnostics'), home);
     const empty = el('section', null, app, 'card empty-state');
     el('span', '🔌', empty, 'e-ico');
     el('h3', L('أضف سيارة أولاً', 'Add a vehicle first'), empty);
-    el('p', L('اختر سيارة مسجلة لربط قارئ OBD2 وحفظ نتائج الفحص ضمن سجلها.', 'Add a vehicle to connect an OBD2 adapter and save scan results to its record.'), empty);
-    const addBtn = el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary');
-    addBtn.onclick = () => editVehicle();
+    el('p', L('أضف سيارة لربط قارئ OBD2 وحفظ نتائج الفحص ضمن سجلها.', 'Add a vehicle to connect an OBD2 adapter and save scan results to its record.'), empty);
+    el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
     return;
   }
-  if (cars.length === 1) {
-    obd2Screen(cars[0], home);
-    return;
-  }
-  app.textContent = '';
-  scrollTo(0, 0);
-  renderTopBar(L('اختر السيارة لفحص OBD2', 'Choose vehicle for OBD2'), home);
-  const list = el('section', null, app, 'menu-list');
-  cars.forEach(v => addMenuRow(list, {
-    icon: '🔌',
-    title: carTitle(v),
-    sub: L('فتح تشخيص OBD2 لهذه السيارة', 'Open OBD2 diagnostics for this vehicle'),
-    onclick: () => obd2Screen(v, home)
-  }));
+  obd2Screen(v, home);
 }
 
 function addDemoVehicle() {
@@ -3124,7 +3165,7 @@ function addDemoVehicle() {
 function pick() {
   if (!cars.length) {
     app.textContent = '';
-    renderTopBar(L('السيارات', 'Vehicles'), home);
+    renderTopBar(L('السيارات', 'Vehicles'), home, { showSettings: true });
     const empty = el('div', null, app, 'card empty-state');
     el('span', '🚘', empty, 'e-ico');
     el('h3', L('لا توجد سيارات مضافة', 'No vehicles yet'), empty);
@@ -3134,7 +3175,7 @@ function pick() {
   }
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('إدارة السيارات', 'Manage vehicles'), home);
+  renderTopBar(L('إدارة السيارات', 'Manage vehicles'), home, { showSettings: true });
   addMainNavigation('vehicles');
 
   const list = el('div', null, app, 'menu-list');
@@ -3143,7 +3184,7 @@ function pick() {
     addMenuRow(list, {
       icon: o.badge,
       title: carTitle(v),
-      sub: `${fmt(v.current)} ${u(v)} · ${o.text}`,
+      sub: `${v === getActiveVehicle() ? L('المركبة النشطة · ', 'Active vehicle · ') : ''}${fmt(v.current)} ${u(v)} · ${o.text}`,
       pillText: `${healthScore(v)}/100`,
       pillClass: o.status,
       onclick: () => carScreen(v)
@@ -3365,6 +3406,7 @@ function attachmentPanel(v, parent) {
 
 // Vehicle Main Dashboard
 function carScreen(v) {
+  setActiveVehicle(v);
   app.textContent = '';
   scrollTo(0, 0);
   const back = () => carScreen(v);
@@ -3571,9 +3613,9 @@ function carScreen(v) {
     onclick: () => partsScreen(v)
   });
   addMenuRow(menu, {
-    icon: '📈', title: L('السجل والتقارير', 'History & reports'),
+    icon: '📈', title: L('التقارير', 'Reports'),
     sub: L(`الإجمالي ${fmt(totalCost(v))} · ${fuelEconomy(v)}`, `Total ${fmt(totalCost(v))} · ${fuelEconomy(v)}`),
-    onclick: () => reportsScreen(v)
+    onclick: () => reportsScreen(v, 'all', back)
   });
   addMenuRow(menu, {
     icon: '📄', title: L('الوثائق والتأمين', 'Documents'),
@@ -3800,7 +3842,7 @@ function maintItem(v, c, back) {
 }
 
 // Pre-trip checklist
-function preTrip(v) {
+function preTrip(v, returnTo = () => carScreen(v)) {
   if (isTripStale(v)) {
     v.preTrip.checked = {};
     v.preTrip.startedAt = null;
@@ -3816,7 +3858,7 @@ function preTrip(v) {
   const n = tripCount(v);
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('فحص ما قبل السفر', 'Pre-trip check'), () => carScreen(v));
+  renderTopBar(L('فحص ما قبل السفر', 'Pre-trip check'), returnTo);
 
   const summary = el('div', null, app, 'card');
   const head = el('div', null, summary, 'card-title');
@@ -3850,11 +3892,11 @@ function preTrip(v) {
 }
 
 // Documents with native date picker, pre-filled edit, and clear option
-function docsScreen(v) {
-  const back = () => docsScreen(v);
+function docsScreen(v, returnTo = () => carScreen(v)) {
+  const back = () => docsScreen(v, returnTo);
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('الوثائق والتأمين', 'Documents'), () => carScreen(v));
+  renderTopBar(L('الوثائق والتأمين', 'Documents'), returnTo);
 
   const docDefs = [
     ['insurance', 'التأمين', 'Insurance', '🛡️'],
@@ -3889,11 +3931,11 @@ function docsScreen(v) {
 }
 
 // OEM Parts Vault (fixes double-tap splice(-1) bug + proper URL validation!)
-function partsScreen(v) {
-  const back = () => partsScreen(v);
+function partsScreen(v, returnTo = () => carScreen(v)) {
+  const back = () => partsScreen(v, returnTo);
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('سجل القطع (OEM)', 'Parts & OEM Vault'), () => carScreen(v));
+  renderTopBar(L('سجل القطع (OEM)', 'Parts & OEM Vault'), returnTo);
 
   const head = el('div', null, app, 'card');
   const grid = el('div', null, head, 'stats-grid');
@@ -3981,12 +4023,16 @@ function partsScreen(v) {
 }
 
 // Combined History & Visual Reports Screen with Filters + Edit/Delete
-function reportsScreen(v, activeTab = 'all') {
-  const back = () => carScreen(v);
-  const refresh = tab => reportsScreen(v, tab);
+function reportsScreen(v, activeTab = 'all', returnTo = () => carScreen(v)) {
+  const back = returnTo;
+  const refresh = tab => reportsScreen(v, tab, returnTo);
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('السجل والتقارير', 'History & reports'), back);
+  renderTopBar(L('التقارير', 'Reports'), back, { showSettings: true });
+  addMainNavigation('reports');
+  const fleetShortcut = el('button', L('📊 تقرير الأسطول', '📊 Fleet report'), app, 'btn ghost');
+  fleetShortcut.type = 'button';
+  fleetShortcut.onclick = () => fleet(() => reportsScreen(v, activeTab, returnTo));
 
   const mSum = sum(v.log), fSum = sum(v.fuelLog), pSum = sum(v.parts), grand = mSum + fSum + pSum;
   const sortedReadings = [...v.readings].sort((a, b) => a.t - b.t);
@@ -4085,10 +4131,10 @@ function reportsScreen(v, activeTab = 'all') {
 }
 
 // Fleet Report
-function fleet() {
+function fleet(returnTo = home) {
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('تقرير الأسطول', 'Fleet report'), home);
+  renderTopBar(L('تقرير الأسطول', 'Fleet report'), returnTo, { showSettings: true });
   addMainNavigation('reports');
 
   if (!cars.length) {
@@ -4146,11 +4192,14 @@ window.onNativeNotificationsChanged = () => {
 window.onNativeNotificationOpened = route => { if (route === 'home') home(); else notices(); };
 
 // Notifications Center — persisted history with read/unread state.
-function notices() {
+function notices(returnTo = home) {
   let list = syncNotificationCenter();
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('الإشعارات', 'Notifications'), home);
+  renderTopBar(L('الإشعارات', 'Notifications'), returnTo, { showSettings: true });
+  addMainNavigation('notifications');
+  const reminderMenu = el('div', null, app, 'menu-list');
+  addMenuRow(reminderMenu, { icon:'📅', title:L('التنبيهات والتقويم','Reminders & calendar'), sub:L('المواعيد القادمة وتصديرها إلى تقويم الهاتف','Upcoming reminders and phone calendar export'), onclick:() => reminders(() => notices(returnTo)) });
 
   const remote = readRemoteNotifications().sort((a, b) => (+b.receivedAt || 0) - (+a.receivedAt || 0));
   const remoteCard = el('section', null, app, 'card');
@@ -4159,7 +4208,7 @@ function notices() {
   if (remote.some(x => !x.read) && window.KineticNative && typeof KineticNative.markAllRemoteNotificationsRead === 'function') {
     const readAllRemote = el('button', L('تحديد الكل كمقروء', 'Mark all read'), remoteHead, 'btn sm ghost');
     readAllRemote.type = 'button';
-    readAllRemote.onclick = () => { try { KineticNative.markAllRemoteNotificationsRead(); } catch (_) {} notices(); };
+    readAllRemote.onclick = () => { try { KineticNative.markAllRemoteNotificationsRead(); } catch (_) {} notices(returnTo); };
   }
   if (!remote.length) {
     el('p', L('لا توجد إشعارات حساب جديدة.', 'No account notifications yet.'), remoteCard, 'note-text');
@@ -4176,7 +4225,7 @@ function notices() {
       if (!x.read && window.KineticNative && typeof KineticNative.markRemoteNotificationRead === 'function') {
         const markRemote = el('button', L('تحديد كمقروء', 'Mark as read'), item, 'btn sm ghost');
         markRemote.type = 'button';
-        markRemote.onclick = () => { try { KineticNative.markRemoteNotificationRead(String(x.id || '')); } catch (_) {} notices(); };
+        markRemote.onclick = () => { try { KineticNative.markRemoteNotificationRead(String(x.id || '')); } catch (_) {} notices(returnTo); };
       }
     });
   }
@@ -4190,7 +4239,7 @@ function notices() {
   const readAll = el('button', L('تحديد الكل كمقروء', 'Mark all as read'), actions, 'btn sm ghost');
   readAll.type = 'button';
   readAll.disabled = unread === 0;
-  readAll.onclick = () => { markAllNotificationsRead(); notices(); };
+  readAll.onclick = () => { markAllNotificationsRead(); notices(returnTo); };
 
   const permissionStatus = (() => {
     try {
@@ -4396,7 +4445,7 @@ function notices() {
       const mark = el('button', item.readAt ? L('مقروء', 'Read') : L('تحديد كمقروء', 'Mark as read'), row, 'btn sm ghost');
       mark.type = 'button';
       mark.disabled = !!item.readAt;
-      mark.onclick = () => { markNotificationRead(item.id); notices(); };
+      mark.onclick = () => { markNotificationRead(item.id); notices(returnTo); };
       const car = cars.find(c => c.id === item.carId);
       if (car) {
         const open = el('button', L('فتح المركبة', 'Open vehicle'), row, 'btn sm ghost');
@@ -4443,10 +4492,10 @@ function buildICS() {
 
 let downloadCalendar = run => run();
 
-function reminders() {
+function reminders(returnTo = home) {
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('التنبيهات والتقويم', 'Reminders & Calendar'), home);
+  renderTopBar(L('التنبيهات والتقويم', 'Reminders & Calendar'), returnTo);
 
   const alerts = getAlerts();
   const card = el('div', null, app, 'card');
@@ -4641,7 +4690,7 @@ function backup(from) {
       el('p', L('لم تُحذف بياناتك. يمكنك الرجوع والمحاولة مرة أخرى.', 'Your data has not been deleted. Go back and try again.'), card, 'note-text');
       el('p', String(error?.message || error).slice(0, 240), card, 'form-error');
       el('button', L('إعادة المحاولة', 'Try again'), card, 'btn primary').onclick = () => backup(from);
-      addMainNavigation('settings');
+      addMainNavigation(null);
     } catch (fallbackError) {
       console.error('Backup fallback render failed', fallbackError);
       app.textContent = L('تعذر عرض شاشة النسخ الاحتياطي. بياناتك المحلية لم تُحذف.', 'Backup screen could not be displayed. Your local data was not deleted.');
@@ -4658,7 +4707,7 @@ function backup(from) {
     requestAnimationFrame(() => {
       try {
         renderBackupScreen(from);
-        addMainNavigation('settings');
+        addMainNavigation(null);
       } catch (error) {
         renderError(error);
       }
@@ -4878,12 +4927,7 @@ function vaultManagementScreen() {
       window.KineticBiometric.enroll(kcVaultSecret);
     };
   }
-  el('p', L('كلمة مرور الخزنة تظل متاحة دائماً كطريقة بديلة. تغيير البصمة أو حذفها من الهاتف لا يحذف بيانات مركباتك.', 'Your vault password always remains available as a fallback. Changing or removing fingerprints on the phone does not delete vehicle data.'), card, 'note-text');
-  const back = el('button', L('العودة إلى الإعدادات', 'Back to settings'), card, 'btn ghost');
-  back.type = 'button'; back.style.width = '100%'; back.style.marginTop = '10px';
-  back.onclick = () => { kcVaultManagementScreenActive = false; settings(); };
-}
-function renderPushPreferencesCard() {
+  el('p', L('كلمة مرور function renderPushPreferencesCard() {
   const card = el('section', null, app, 'card settings-compact-card push-notification-settings-card');
   el('h3', L('تفضيلات الإشعارات', 'Notification preferences'), card, 'card-title');
   el('p', L('تحكم في إشعارات الحساب وتنبيهات الصيانة المحلية على Android. تبقى بيانات المركبات داخل الخزنة المشفّرة.', 'Control account notifications and Android-local maintenance reminders. Vehicle data stays inside the encrypted vault.'), card, 'note-text');
@@ -4900,59 +4944,6 @@ function renderPushPreferencesCard() {
   let signedIn = false;
   let saving = false;
   const status = el('p', L('جارٍ تحميل تفضيلات الإشعارات…', 'Loading notification preferences…'), card, 'note-text');
-  const reminderDiagnostics = el('p', L('تشخيص التنبيهات المحلية لم يُشغّل بعد.', 'Local reminder diagnostics have not been checked yet.'), card, 'note-text');
-  const diagnosticsButton = el('button', L('فحص تنفيذ التنبيهات المحلية', 'Check local reminder execution'), card, 'btn secondary');
-  diagnosticsButton.type = 'button';
-  const backgroundTestButton = el('button', L('اختبار إشعار بالخلفية بعد 45 ثانية', 'Schedule a 45-second background notification test'), card, 'btn secondary');
-  backgroundTestButton.type = 'button';
-  backgroundTestButton.style.width = '100%';
-  backgroundTestButton.style.marginTop = '8px';
-  backgroundTestButton.onclick = () => {
-    try {
-      if (!window.KineticNative || typeof window.KineticNative.scheduleLocalReminderDiagnosticTest !== 'function') {
-        reminderDiagnostics.textContent = L('يتطلب هذا الاختبار إصدار Android Preview المحدّث.', 'This test requires the updated Android Preview build.');
-        return;
-      }
-      const result = JSON.parse(window.KineticNative.scheduleLocalReminderDiagnosticTest());
-      if (result.status === 'scheduled') {
-        reminderDiagnostics.textContent = L(
-          'تمت جدولة اختبار مستقل بعد 45 ثانية. اخرج الآن إلى الشاشة الرئيسية ثم اترك التطبيق في الخلفية، ولا تفتحه حتى يمرّت دقيقة.',
-          'A standalone test is scheduled for 45 seconds. Return to the home screen and leave the app in the background; do not reopen it for one minute.'
-        );
-      } else if (result.status === 'permission_required') {
-        reminderDiagnostics.textContent = L('إذن إشعارات Android غير ممنوح. فعّله أولاً ثم أعد الاختبار.', 'Android notification permission is not granted. Enable it, then retry.');
-      } else if (result.status === 'notifications_disabled') {
-        reminderDiagnostics.textContent = L('إشعارات التطبيق معطّلة من إعدادات Android.', 'App notifications are disabled in Android settings.');
-      } else {
-        reminderDiagnostics.textContent = L('تعذرت جدولة الاختبار: ', 'Could not schedule test: ') + result.status;
-      }
-    } catch (error) {
-      reminderDiagnostics.textContent = L('تعذر بدء الاختبار: ', 'Could not start test: ') + String(error?.message || error).slice(0, 100);
-    }
-  };
-  diagnosticsButton.onclick = () => {
-    try {
-      if (!window.KineticNative || typeof window.KineticNative.getLocalReminderDiagnostics !== 'function') {
-        reminderDiagnostics.textContent = L('يتطلب هذا الفحص إصدار Android Preview المحدّث.', 'This check requires the updated Android Preview build.');
-        return;
-      }
-      const d = JSON.parse(window.KineticNative.getLocalReminderDiagnostics());
-      const when = value => value ? new Date(value).toLocaleString() : L('لا يوجد', 'None');
-      const states = Object.entries(d.workStates || {}).map(([key, value]) => key + ': ' + value).join('، ') || L('لا توجد مهام مسجلة', 'No recorded work');
-      reminderDiagnostics.textContent = L(
-        'آخر مزامنة: ' + when(d.lastSyncAt) + '؛ الحالة: ' + d.lastSyncState + '؛ المهام: ' + d.scheduledCount +
-        '. آخر تنفيذ: ' + when(d.lastWorkerAt) + '؛ النتيجة: ' + d.lastWorkerState + '؛ الحالات: ' + states +
-        '؛ إشعارات النظام مفعّلة: ' + d.notificationsEnabled + '؛ أهمية القناة: ' + d.channelImportance +
-        '؛ آخر اختبار مجدول: ' + when(d.lastDiagnosticScheduledAt),
-        'Last sync: ' + when(d.lastSyncAt) + '; state: ' + d.lastSyncState + '; scheduled: ' + d.scheduledCount +
-        '. Last worker: ' + when(d.lastWorkerAt) + '; result: ' + d.lastWorkerState + '; work states: ' + states +
-        '; notifications enabled: ' + d.notificationsEnabled + '; channel importance: ' + d.channelImportance +
-        '; diagnostic test scheduled: ' + when(d.lastDiagnosticScheduledAt)
-      );
-    } catch (error) {
-      reminderDiagnostics.textContent = L('تعذر قراءة تشخيص التنبيهات: ', 'Could not read reminder diagnostics: ') + String(error?.message || error).slice(0, 100);
-    }
-  };
   const controls = [];
 
   const addToggle = (key, label, master = false) => {
@@ -4971,19 +4962,6 @@ function renderPushPreferencesCard() {
   addToggle('oil_enabled', L('تنبيهات تغيير الزيت', 'Oil change reminders'));
   addToggle('documents_enabled', L('تنبيهات انتهاء الوثائق', 'Document expiry reminders'));
   addToggle('account_enabled', L('تنبيهات الحساب والإشعارات العامة', 'Account and general notifications'));
-
-  const modeLabel = el('label', L('طريقة وصول تنبيهات الصيانة المحلية', 'Local reminder delivery mode'), card, 'form-label');
-  modeLabel.style.display = 'block'; modeLabel.style.marginTop = '12px';
-  const modeSelect = el('select', null, card, 'form-control');
-  modeSelect.style.width = '100%'; modeSelect.style.marginTop = '6px';
-  [
-    ['visual_sound', L('إشعار من أعلى الشاشة مع صوت', 'Visible notification with sound')],
-    ['visual_silent', L('إشعار من أعلى الشاشة بدون صوت', 'Visible silent notification')],
-    ['sound_only', L('صوت فقط دون إشعار مرئي', 'Sound only, no visible notification')]
-  ].forEach(([value, label]) => { const option = document.createElement('option'); option.value = value; option.textContent = label; modeSelect.append(option); });
-  modeSelect.value = preferences.notification_mode || 'visual_sound';
-  modeSelect.onchange = () => { preferences.notification_mode = modeSelect.value; };
-  controls.push({ key: 'notification_mode', input: modeSelect, master: false, isSelect: true });
 
   const saveButton = el('button', L('حفظ التفضيلات', 'Save preferences'), card, 'btn primary');
   saveButton.type = 'button';
@@ -5032,148 +5010,226 @@ function renderPushPreferencesCard() {
   });
 }
 
-function settings() {
+extContent = L('تُطبّق هذه الإعدادات على إشعارات الحساب والتنبيهات المحلية على Android. إشعارات الاختبار لا تتأثر بها.', 'These settings apply to account pushes and Android-local reminders. Test notifications are not affected.');
+    syncControls();
+  }).catch(error => {
+    status.textContent = L('تعذر تحميل التفضيلات. تحقق من الاتصال ثم أعد فتح الإعدادات. ', 'Could not load preferences. Check the connection and reopen Settings. ') + String(error?.message || error).slice(0, 120);
+    syncControls();
+  });
+}
+
+function settings(returnTo = home) {
   kcVaultManagementScreenActive = false;
   kcVaultManageAfterUnlock = false;
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('الإعدادات', 'Settings'), home);
-
+  renderTopBar(L('الإعدادات', 'Settings'), returnTo);
+  el('p', L('اختر القسم الذي تريد إدارته.', 'Choose the settings category you want to manage.'), app, 'note-text');
   const list = el('div', null, app, 'menu-list');
-  addMenuRow(list, {
-    icon: '🌐', title: L('تغيير اللغة', 'Language'), sub: AR ? 'العربية' : 'English',
-    onclick: () => {
+  addMenuRow(list, { icon:'⚙️', title:L('عام','General'), sub:L('حول التطبيق واللغة والمظهر والخصوصية','App info, language, appearance and privacy'), onclick:() => settingsGeneral(returnTo) });
+  addMenuRow(list, { icon:'🔐', title:L('الأمان والخزنة','Security & Vault'), sub:L('إدارة الخزنة والدخول بالبصمة','Manage the vault and biometric unlock'), onclick:() => settingsSecurity(returnTo) });
+  addMenuRow(list, { icon:'🔔', title:L('الإشعارات','Notifications'), sub:L('طريقة الوصول والتفضيلات والاختبارات','Delivery, preferences and diagnostics'), onclick:() => settingsNotifications(returnTo) });
+  addMenuRow(list, { icon:'💾', title:L('التخزين','Storage'), sub:L('الاتصال السحابي والنسخ الاحتياطي','Cloud connection and backup'), onclick:() => settingsStorage(returnTo) });
+  addMainNavigation(null);
+}
+
+function settingsSubpage(title, returnTo, render) {
+  app.textContent = '';
+  scrollTo(0, 0);
+  renderTopBar(title, () => settings(returnTo));
+  render();
+  addMainNavigation(null);
+}
+
+function settingsGeneral(returnTo = home) {
+  settingsSubpage(L('عام','General'), returnTo, () => {
+    const list = el('div', null, app, 'menu-list');
+    addMenuRow(list, { icon:'ℹ️', title:L('حول التطبيق','About'), sub:L('الإصدار ومعلومات التحديث','Version and update information'), onclick:() => settingsAbout(returnTo) });
+    addMenuRow(list, { icon:'🌐', title:L('اللغة','Language'), sub:AR ? 'العربية' : 'English', onclick:() => {
       AR = !AR;
       try { localStorage.setItem(LANG_KEY, AR ? 'ar' : 'en'); } catch {}
       setDir();
-      settings();
-    }
-  });
-  addMenuRow(list, {
-    icon: THEME === 'dark' ? '🌙' : '☀️', title: L('المظهر', 'Appearance'), sub: THEME === 'dark' ? L('داكن', 'Dark') : L('فاتح', 'Light'),
-    onclick: () => {
+      settingsGeneral(returnTo);
+    }});
+    addMenuRow(list, { icon:THEME === 'dark' ? '🌙' : '☀️', title:L('المظهر','Appearance'), sub:THEME === 'dark' ? L('داكن','Dark') : L('فاتح','Light'), onclick:() => {
       THEME = THEME === 'dark' ? 'light' : 'dark';
       try { localStorage.setItem(THEME_KEY, THEME); } catch {}
       setDir();
-      settings();
-    }
+      settingsGeneral(returnTo);
+    }});
+    addMenuRow(list, { icon:'🛡️', title:L('الخصوصية والبيانات','Privacy & data'), sub:L('مكان حفظ البيانات وكيفية حمايتها','Where data is stored and how it is protected'), onclick:() => settingsPrivacy(returnTo) });
+    renderPhoneAccountCard(() => settingsGeneral(returnTo));
   });
-  // Vault access and biometric controls are managed from Settings after the first unlock.
-  const vaultSettings = el('div', null, app, 'card settings-compact-card vault-settings-card');
-  el('h3', L('الخزنة والبصمة', 'Vault & biometrics'), vaultSettings, 'card-title');
-  const vaultStatus = kcVault.status();
-  const biometricStatus = (() => {
-    if (!window.KineticBiometric) return { available: false, enabled: false };
-    try { return JSON.parse(window.KineticBiometric.getStatus()); } catch (_) { return { available: false, enabled: false }; }
-  })();
-  el('p', vaultStatus.initialized
-    ? L('الخزنة المشفّرة: مفعّلة على هذا الجهاز.', 'Encrypted vault: active on this device.')
-    : L('الخزنة المشفّرة: لم تُنشأ بعد.', 'Encrypted vault: not created yet.'), vaultSettings, 'note-text');
-  el('p', !biometricStatus.available
-    ? (biometricStatus.enabled
-      ? L('الدخول بالبصمة محفوظ، لكنه غير متاح حالياً. يمكنك استخدام كلمة المرور.', 'Biometric unlock is configured but temporarily unavailable. You can use your password.')
-      : L('البصمة غير متاحة حالياً على هذا الجهاز أو في هذه البيئة.', 'Biometrics are not currently available on this device or runtime.'))
-    : biometricStatus.enabled
-      ? L('الدخول بالبصمة: مفعّل. لإدارته، أعد التحقق من هويتك.', 'Biometric unlock: enabled. Re-authenticate to manage it.')
-      : L('الدخول بالبصمة: غير مفعّل. يمكنك تفعيله بعد التحقق من كلمة مرور الخزنة.', 'Biometric unlock: disabled. You can enable it after verifying your vault password.'), vaultSettings, 'note-text');
-  const manageVault = el('button', L('إدارة الخزنة والبصمة', 'Manage vault & biometrics'), vaultSettings, 'btn primary');
-  manageVault.type = 'button';
-  manageVault.style.width = '100%';
-  manageVault.onclick = () => {
-    kcVaultManageAfterUnlock = true;
-    if (kcVault.unlocked) kcVault.lock();
-    kcVaultReady = false; kcVaultSecret = null; kcVaultMethod = 'password';
-    cars = []; logged = false;
-    kcVaultGate();
-  };
+}
 
-  // Phone account is separate from the encrypted local vault; no garage data is uploaded.
-  const accountCard = el('div', null, app, 'card settings-compact-card account-settings-card');
-  el('h3', L('حساب الهاتف', 'Phone account'), accountCard, 'card-title');
-  const accountStatus = el('p', L('جارٍ التحقق من حالة الحساب…', 'Checking account status…'), accountCard, 'note-text');
-  const accountPhoneAction = el('button', L('إضافة هاتف', 'Add phone'), accountCard, 'btn primary');
-  accountPhoneAction.type = 'button'; accountPhoneAction.style.width = '100%';
-  const accountSignOut = el('button', L('تسجيل الخروج من الحساب', 'Sign out of account'), accountCard, 'btn ghost');
-  accountSignOut.type = 'button'; accountSignOut.style.width = '100%'; accountSignOut.hidden = true;
-  accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'sign-in' });
-  accountSignOut.onclick = async () => {
-    accountSignOut.disabled = true;
-    try { await KCSupabase.signOut(); toast(L('تم تسجيل الخروج. بيانات الخزنة المحلية لم تتغير.', 'Signed out. The local vault was not changed.')); }
-    catch (e) { toast(L('تعذر تسجيل الخروج: ', 'Sign-out failed: ') + String(e?.message || e).slice(0, 180)); }
-    finally { settings(); }
+function settingsAbout(returnTo = home) {
+  settingsSubpage(L('حول التطبيق','About'), returnTo, () => {
+    const card = el('div', null, app, 'card settings-compact-card about-settings-card');
+    el('p', 'KINETIC CAR', card, 'about-brand');
+    el('p', L('إدارة وصيانة السيارات — نسخة تجريبية.','Vehicle management & maintenance — beta.'), card, 'note-text');
+    el('p', L('رقم إصدار التطبيق: ','App version: ') + APP_VERSION, card, 'note-text');
+    el('p', L('التحديثات: ستظهر التحديثات عند توفر إصدار أحدث عبر قناة توزيع نسخة التطبيق.','Updates: a newer release will be provided through the app distribution channel when available.'), card, 'note-text');
+    el('p', L('تسجيل الدخول برقم الهاتف متاح؛ الاشتراكات والدفع غير مفعّلة.','Phone sign-in is available; subscriptions and payments are not enabled.'), card, 'note-text');
+  });
+}
+
+function settingsPrivacy(returnTo = home) {
+  settingsSubpage(L('الخصوصية والبيانات','Privacy & data'), returnTo, () => {
+    const card = el('div', null, app, 'card settings-compact-card privacy-settings-card');
+    el('p', L('بيانات المركبات وسجلاتها محفوظة داخل الخزنة المشفّرة على هذا الجهاز. المزامنة السحابية غير مفعّلة في هذه النسخة.','Vehicle records are stored in the encrypted vault on this device. Cloud sync is not enabled in this build.'), card, 'note-text');
+    const points = el('div', null, card, 'privacy-points');
+    [
+      L('لا تُرفع بيانات المركبات إلى Supabase عند اختبار الاتصال السحابي.','Vehicle data is not uploaded to Supabase when testing the cloud connection.'),
+      L('تصدير النسخة الاحتياطية ينشئ ملفاً مشفّراً يمكنك حفظه خارج الجهاز.','Exporting a backup creates an encrypted file that you can store outside this device.'),
+      L('احتفظ بنسخة احتياطية قبل تغيير الهاتف أو حذف بيانات التطبيق.','Keep a backup before changing phones or clearing app data.'),
+      L('لا تشارك كلمة مرور الخزنة أو مفتاح الاسترداد مع أي شخص.','Do not share your vault password or recovery key.')
+    ].forEach(line => { const p = el('p', '• ' + line, points, 'note-text'); p.style.marginTop = '7px'; });
+  });
+}
+
+function renderPhoneAccountCard(back) {
+  const card = el('div', null, app, 'card settings-compact-card account-settings-card');
+  el('h3', L('حساب الهاتف','Phone account'), card, 'card-title');
+  const status = el('p', L('جارٍ التحقق من حالة الحساب…','Checking account status…'), card, 'note-text');
+  const phoneAction = el('button', L('إضافة هاتف','Add phone'), card, 'btn primary');
+  phoneAction.type = 'button'; phoneAction.style.width = '100%';
+  const signOut = el('button', L('تسجيل الخروج من الحساب','Sign out of account'), card, 'btn ghost');
+  signOut.type = 'button'; signOut.style.width = '100%'; signOut.hidden = true;
+  phoneAction.onclick = () => phoneAuthScreen(back, { mode:'sign-in' });
+  signOut.onclick = async () => {
+    signOut.disabled = true;
+    try { await KCSupabase.signOut(); toast(L('تم تسجيل الخروج. بيانات الخزنة المحلية لم تتغير.','Signed out. The local vault was not changed.')); }
+    catch (e) { toast(L('تعذر تسجيل الخروج: ','Sign-out failed: ') + String(e?.message || e).slice(0,180)); }
+    finally { back(); }
   };
   KCSupabase.getUser().then(user => {
     if (user) {
-      const phoneVerified = !!(user.phone && user.phone_confirmed_at);
-      if (phoneVerified) {
-        accountStatus.textContent = L('رقم الهاتف الموثّق: ', 'Verified phone: ') + user.phone;
-        accountPhoneAction.textContent = L('تعديل رقم الهاتف', 'Change phone number');
-        accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'change', currentPhone: user.phone });
-      } else {
-        accountStatus.textContent = L('الحساب متصل، ويمكنك إضافة رقم هاتف.', 'Account connected. You can add a phone number.');
-        accountPhoneAction.textContent = L('إضافة هاتف', 'Add phone');
-        accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'add', currentPhone: user.phone || '' });
-      }
-      accountSignOut.hidden = false;
+      const verified = !!(user.phone && user.phone_confirmed_at);
+      status.textContent = verified ? L('رقم الهاتف الموثّق: ','Verified phone: ') + user.phone : L('الحساب متصل، ويمكنك إضافة رقم هاتف.','Account connected. You can add a phone number.');
+      phoneAction.textContent = verified ? L('تعديل رقم الهاتف','Change phone number') : L('إضافة هاتف','Add phone');
+      phoneAction.onclick = () => phoneAuthScreen(back, { mode:verified ? 'change' : 'add', currentPhone:user.phone || '' });
+      signOut.hidden = false;
     } else {
-      accountStatus.textContent = L('لا يوجد حساب هاتف مسجّل حالياً.', 'No phone account is currently signed in.');
-      accountPhoneAction.textContent = L('إضافة هاتف', 'Add phone');
-      accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'sign-in' });
-      accountSignOut.hidden = true;
+      status.textContent = L('لا يوجد حساب هاتف مسجّل حالياً.','No phone account is currently signed in.');
+      phoneAction.textContent = L('إضافة هاتف','Add phone');
+      phoneAction.onclick = () => phoneAuthScreen(back, { mode:'sign-in' });
+      signOut.hidden = true;
     }
-  }).catch(() => {
-    accountStatus.textContent = L('تعذر التحقق من الحساب حالياً. يمكنك إعادة المحاولة عند توفر الإنترنت.', 'Could not check the account status. Try again when internet is available.');
+  }).catch(() => { status.textContent = L('تعذر التحقق من الحساب حالياً.','Could not check the account status right now.'); });
+  el('p', L('الحساب اختياري لخدمات الحساب. سياراتك ونسخك الاحتياطية تبقى داخل الخزنة المشفّرة على الجهاز.','The account is optional. Your vehicles and backups remain in the encrypted vault on this device.'), card, 'note-text');
+}
+
+function settingsSecurity(returnTo = home) {
+  settingsSubpage(L('الأمان والخزنة','Security & Vault'), returnTo, () => {
+    const card = el('div', null, app, 'card settings-compact-card vault-settings-card');
+    const vault = kcVault.status();
+    let biometric = { available:false, enabled:false };
+    if (window.KineticBiometric) { try { biometric = JSON.parse(window.KineticBiometric.getStatus()); } catch (_) {} }
+    el('h3', L('الخزنة المشفّرة','Encrypted vault'), card, 'card-title');
+    el('p', vault.initialized ? L('الخزنة المشفّرة مفعّلة على هذا الجهاز.','Encrypted vault is active on this device.') : L('لم تُنشأ الخزنة المشفّرة بعد.','The encrypted vault has not been created yet.'), card, 'note-text');
+    el('p', !biometric.available ? (biometric.enabled ? L('إعداد البصمة محفوظ لكنه غير متاح حالياً؛ يمكنك استخدام كلمة المرور.','Biometric unlock is configured but temporarily unavailable; use your password.') : L('البصمة غير متاحة حالياً على هذا الجهاز أو في هذه البيئة.','Biometrics are not currently available on this device or runtime.')) : biometric.enabled ? L('الدخول بالبصمة مفعّل. أعد التحقق من هويتك لإدارته.','Biometric unlock is enabled. Re-authenticate to manage it.') : L('الدخول بالبصمة غير مفعّل. يمكنك تفعيله بعد التحقق من كلمة مرور الخزنة.','Biometric unlock is disabled. You can enable it after verifying your vault password.'), card, 'note-text');
+    const manage = el('button', L('إدارة الخزنة والبصمة','Manage vault & biometrics'), card, 'btn primary');
+    manage.type = 'button'; manage.style.width = '100%';
+    manage.onclick = () => {
+      kcVaultManageAfterUnlock = true;
+      if (kcVault.unlocked) kcVault.lock();
+      kcVaultReady = false; kcVaultSecret = null; kcVaultMethod = 'password';
+      cars = []; logged = false;
+      kcVaultGate();
+    };
+    el('p', L('كلمة مرور الخزنة تظل متاحة كطريقة بديلة. تغيير البصمة أو حذفها من الهاتف لا يحذف بيانات مركباتك.','The vault password remains available as a fallback. Changing or removing fingerprints on the phone does not delete vehicle data.'), card, 'note-text');
   });
-  el('p', L('الحساب اختياري للوصول إلى خدمات الحساب. سياراتك ونسخك الاحتياطية تبقى داخل الخزنة المشفّرة على الجهاز.', 'The account is optional for account services. Your vehicles and backups remain in the encrypted vault on this device.'), accountCard, 'note-text');
+}
 
-  renderPushPreferencesCard();
+function settingsNotifications(returnTo = home) {
+  settingsSubpage(L('الإشعارات','Notifications'), returnTo, () => {
+    const list = el('div', null, app, 'menu-list');
+    addMenuRow(list, { icon:'🔊', title:L('طريقة وصول الإشعارات','Notification delivery'), sub:L('إشعار بصوت أو بدون صوت أو صوت فقط','Visible with sound, silent, or sound only'), onclick:() => settingsNotificationDelivery(returnTo) });
+    addMenuRow(list, { icon:'🎚️', title:L('التفضيلات وحفظها','Preferences & saving'), sub:L('اختيار أنواع التنبيهات وحفظها للحساب والجهاز','Choose notification types and save them'), onclick:() => settingsNotificationPreferences(returnTo) });
+    addMenuRow(list, { icon:'🧪', title:L('فحص تنفيذ التنبيهات المحلية','Local notification diagnostics'), sub:L('فحص حالة الجدولة والتنفيذ واختبار الخلفية','Check scheduling, execution and background test'), onclick:() => settingsNotificationDiagnostics(returnTo) });
+  });
+}
 
-  const cloudCard = el('div', null, app, 'card settings-compact-card cloud-settings-card');
-  el('h3', L('الاتصال السحابي', 'Cloud connection'), cloudCard, 'card-title');
-  el('p', L('فحص اتصال Supabase فقط؛ دون رفع بيانات أو تغيير حسابك.', 'Checks Supabase only. No data upload, sync, or account changes.'), cloudCard, 'note-text');
-  const cloudStatus = el('p', L('الحالة: جاهز', 'Status: ready'), cloudCard, 'note-text');
-  const cloudBtn = el('button', L('اختبار الاتصال السحابي', 'Test cloud connection'), cloudCard, 'btn primary');
-  cloudBtn.type = 'button';
-  cloudBtn.onclick = async () => {
-    if (!KCSupabase.isConfigured()) {
-      cloudStatus.textContent = L('الإعداد غير مكتمل. لم يتم إجراء اتصال.', 'Configuration incomplete. No connection was made.');
-      return;
-    }
-    cloudBtn.disabled = true;
-    cloudStatus.textContent = L('جارٍ فحص الاتصال…', 'Checking connection…');
-    try {
-      await KCSupabase.testConnection();
-      cloudStatus.textContent = L('✓ الاتصال بخدمة Supabase ناجح. لم تُنقل أي بيانات.', '✓ Supabase connection succeeded. No data was transferred.');
-    } catch (err) {
-      cloudStatus.textContent = L('تعذّر الاتصال: ', 'Connection failed: ') + String(err?.message || err).slice(0, 220);
-    } finally {
-      cloudBtn.disabled = false;
-    }
-  };
-  const cloudHint = el('p', L('الفحص لا يشمل الدخول أو قاعدة البيانات أو نقل البيانات.', 'Does not test sign-in, database access, or data transfer.'), cloudCard, 'note-text');
-  cloudHint.style.marginTop = '10px';
+function settingsNotificationDelivery(returnTo = home) {
+  settingsSubpage(L('طريقة وصول الإشعارات','Notification delivery'), returnTo, () => {
+    const card = el('div', null, app, 'card');
+    el('p', L('اختر طريقة وصول التنبيهات المحلية. لن تتغير تفضيلات أنواع التنبيهات.','Choose how local reminders are delivered. Notification-category preferences will not change.'), card, 'note-text');
+    const stored = readLocalReminderPreferences();
+    const select = el('select', null, card, 'form-control');
+    select.style.width = '100%'; select.style.marginTop = '10px';
+    [
+      ['visual_sound',L('إشعار من أعلى الشاشة مع صوت','Top notification with sound')],
+      ['visual_silent',L('إشعار من أعلى الشاشة بدون صوت','Top notification without sound')],
+      ['sound_only',L('صوت فقط دون إشعار مرئي','Sound only, no visible notification')]
+    ].forEach(([value,label]) => { const option=document.createElement('option'); option.value=value; option.textContent=label; select.append(option); });
+    select.value = stored.notification_mode || 'visual_sound';
+    const status = el('p', L('الإعداد الحالي محفوظ محلياً على هذا الجهاز.','The current setting is stored locally on this device.'), card, 'note-text');
+    const save = el('button', L('حفظ طريقة الوصول','Save delivery method'), card, 'btn primary');
+    save.type='button'; save.style.width='100%'; save.onclick=() => {
+      try {
+        persistLocalReminderPreferences({ ...readLocalReminderPreferences(), notification_mode:select.value });
+        status.textContent = L('✓ تم حفظ طريقة وصول الإشعارات على هذا الجهاز.','✓ Notification delivery method saved on this device.');
+      } catch (error) { status.textContent = L('تعذر حفظ الإعداد: ','Could not save setting: ') + String(error?.message || error); }
+    };
+  });
+}
 
-  // Sprint 7 — local-first data transparency. Informational; no data is transmitted.
-  const privacyCard = el('div', null, app, 'card settings-compact-card privacy-settings-card');
-  el('h3', L('الخصوصية والبيانات', 'Privacy & data'), privacyCard, 'card-title');
-  el('p', L('بياناتك محفوظة على الجهاز. المزامنة السحابية غير مفعّلة.', 'Your data stays on this device. Cloud sync is off.'), privacyCard, 'note-text');
-  const privacyList = el('div', null, privacyCard, 'privacy-points');
-  [
-    L('صدّر نسخة احتياطية من قسم النسخ.', 'Export a backup from Backup & Restore.'),
-    L('احتفظ بنسخة خارجية قبل تغيير الهاتف أو المتصفح.', 'Keep an external backup before changing phones or browsers.'),
-    L('مسح بيانات التطبيق قد يفقدك بياناتك دون نسخة احتياطية.', 'Clearing app data may erase records without a backup.'),
-    L('لن تُرفع بياناتك إلى Supabase دون تفعيل المزامنة.', 'Your data is not uploaded to Supabase while sync is off.')
-  ].forEach(line => { const p = el('p', '• ' + line, privacyList, 'note-text'); p.style.marginTop = '7px'; });
-  const aboutCard = el('div', null, app, 'card settings-compact-card about-settings-card');
-  el('h3', L('حول Kinetic Car', 'About Kinetic Car'), aboutCard, 'card-title');
-  el('p', 'KINETIC CAR', aboutCard, 'about-brand');
-  el('p', L('إدارة وصيانة السيارات — نسخة تجريبية.', 'Vehicle management & maintenance — beta.'), aboutCard, 'note-text');
-  el('p', L('الإصدار: ', 'Version: ') + APP_VERSION, aboutCard, 'note-text');
-  el('p', L('تسجيل الدخول برقم الهاتف متاح؛ الاشتراكات والدفع غير مفعّلة.', 'Phone sign-in is available; subscriptions and payments are not enabled.'), aboutCard, 'note-text');
+function settingsNotificationPreferences(returnTo = home) {
+  settingsSubpage(L('التفضيلات وحفظها','Preferences & saving'), returnTo, () => {
+    el('p', L('حدد أنواع الإشعارات التي تريد استقبالها ثم احفظها.','Choose the notification types you want to receive, then save them.'), app, 'note-text');
+    renderPushPreferencesCard();
+  });
+}
 
-  addMenuRow(list, { icon: '💾', title: L('النسخ الاحتياطي والاستعادة', 'Backup & Restore'), onclick: () => backup(settings) });
-  addMenuRow(list, { icon: '✅', title: L('حفظ جميع البيانات الآن', 'Save data now'), onclick: () => save() });
-  addMainNavigation('settings');
+function settingsNotificationDiagnostics(returnTo = home) {
+  settingsSubpage(L('فحص التنبيهات المحلية','Local notification diagnostics'), returnTo, () => {
+    const card = el('div', null, app, 'card');
+    el('p', L('يعرض الفحص حالة جدولة التنبيهات وآخر تنفيذ مسجل. اختبار الخلفية يرسل إشعاراً تجريبياً مستقلاً بعد 45 ثانية إذا سمح Android بذلك.','This check reports reminder scheduling and the latest recorded execution. The background test schedules a separate test notification after 45 seconds when Android permits it.'), card, 'note-text');
+    const status = el('p', L('لم يتم تشغيل الفحص بعد.','Diagnostics have not been run yet.'), card, 'note-text');
+    const check = el('button', L('فحص تنفيذ التنبيهات المحلية','Check local reminder execution'), card, 'btn secondary');
+    check.type='button'; check.style.width='100%';
+    check.onclick = () => {
+      try {
+        if (!window.KineticNative || typeof window.KineticNative.getLocalReminderDiagnostics !== 'function') throw new Error(L('يتطلب هذا الفحص إصدار Android Preview المحدّث.','This check requires the updated Android Preview build.'));
+        const d = JSON.parse(window.KineticNative.getLocalReminderDiagnostics());
+        const when = value => value ? new Date(value).toLocaleString() : L('لا يوجد','None');
+        const states = Object.entries(d.workStates || {}).map(([key,value]) => key + ': ' + value).join('، ') || L('لا توجد مهام مسجلة','No recorded work');
+        status.textContent = L('آخر مزامنة: '+when(d.lastSyncAt)+'؛ الحالة: '+d.lastSyncState+'؛ المهام: '+d.scheduledCount+'. آخر تنفيذ: '+when(d.lastWorkerAt)+'؛ النتيجة: '+d.lastWorkerState+'؛ الحالات: '+states+'؛ إشعارات النظام مفعّلة: '+d.notificationsEnabled+'؛ أهمية القناة: '+d.channelImportance+'؛ آخر اختبار مجدول: '+when(d.lastDiagnosticScheduledAt),'Last sync: '+when(d.lastSyncAt)+'; state: '+d.lastSyncState+'; scheduled: '+d.scheduledCount+'. Last worker: '+when(d.lastWorkerAt)+'; result: '+d.lastWorkerState+'; work states: '+states+'; notifications enabled: '+d.notificationsEnabled+'; channel importance: '+d.channelImportance+'; last diagnostic scheduled: '+when(d.lastDiagnosticScheduledAt));
+      } catch(error) { status.textContent = L('تعذر قراءة تشخيص التنبيهات: ','Could not read reminder diagnostics: ') + String(error?.message || error).slice(0,140); }
+    };
+    const test = el('button', L('اختبار إشعارات الخلفية — 45 ثانية','Background notification test — 45 seconds'), card, 'btn secondary');
+    test.type='button'; test.style.width='100%'; test.style.marginTop='8px';
+    test.onclick = () => {
+      try {
+        if (!window.KineticNative || typeof window.KineticNative.scheduleLocalReminderDiagnosticTest !== 'function') throw new Error(L('يتطلب هذا الاختبار إصدار Android Preview المحدّث.','This test requires the updated Android Preview build.'));
+        const result = JSON.parse(window.KineticNative.scheduleLocalReminderDiagnosticTest());
+        if (result.status === 'scheduled') status.textContent = L('تمت جدولة اختبار مستقل بعد 45 ثانية. اخرج إلى الشاشة الرئيسية واترك التطبيق في الخلفية حتى يصل الإشعار. قد تؤثر قيود Android أو أذونات النظام في التنفيذ.','A standalone test is scheduled for 45 seconds. Return to the home screen and leave the app in the background until it arrives. Android restrictions or system permissions may affect delivery.');
+        else if (result.status === 'permission_required') status.textContent = L('إذن إشعارات Android غير ممنوح. فعّله ثم أعد الاختبار.','Android notification permission is not granted. Enable it and retry.');
+        else if (result.status === 'notifications_disabled') status.textContent = L('إشعارات التطبيق معطّلة من إعدادات Android.','App notifications are disabled in Android settings.');
+        else status.textContent = L('تعذرت جدولة الاختبار: ','Could not schedule test: ') + String(result.status || 'unknown');
+      } catch(error) { status.textContent = L('تعذر بدء الاختبار: ','Could not start test: ') + String(error?.message || error).slice(0,140); }
+    };
+  });
+}
+
+function settingsStorage(returnTo = home) {
+  settingsSubpage(L('التخزين','Storage'), returnTo, () => {
+    const cloud = el('div', null, app, 'card settings-compact-card cloud-settings-card');
+    el('h3', L('الاتصال السحابي','Cloud connection'), cloud, 'card-title');
+    el('p', L('اختبار اتصال Supabase فقط؛ لا يرفع بيانات المركبات ولا يفعّل المزامنة.','Tests Supabase connectivity only; it does not upload vehicle data or enable sync.'), cloud, 'note-text');
+    const status = el('p', L('الحالة: جاهز','Status: ready'), cloud, 'note-text');
+    const test = el('button', L('اختبار الاتصال السحابي','Test cloud connection'), cloud, 'btn primary');
+    test.type='button'; test.style.width='100%';
+    test.onclick = async () => {
+      if (!KCSupabase.isConfigured()) { status.textContent=L('الإعداد غير مكتمل؛ لم يتم إجراء اتصال.','Configuration incomplete; no connection was made.'); return; }
+      test.disabled=true; status.textContent=L('جارٍ فحص الاتصال…','Checking connection…');
+      try { await KCSupabase.testConnection(); status.textContent=L('✓ الاتصال ناجح. لم تُنقل أي بيانات.','✓ Connection succeeded. No data was transferred.'); }
+      catch(error) { status.textContent=L('تعذر الاتصال: ','Connection failed: ')+String(error?.message || error).slice(0,180); }
+      finally { test.disabled=false; }
+    };
+    const list = el('div', null, app, 'menu-list');
+    addMenuRow(list, { icon:'💾', title:L('النسخ الاحتياطي والاستعادة','Backup & Restore'), sub:L('تصدير نسخة مشفّرة أو استعادة نسخة سابقة','Export an encrypted backup or restore an earlier one'), onclick:() => backup(() => settingsStorage(returnTo)) });
+  });
 }
 
 // Voice Entry (Fixed debug label, fixed duplicate textarea, improved Arabic parsing!)
