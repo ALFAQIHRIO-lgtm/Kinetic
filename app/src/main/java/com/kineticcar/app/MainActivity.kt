@@ -355,6 +355,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun dispatchEdgeBack() {
+        // Keep this path separate from onBackPressed and the visible back button.
         val view = webView ?: return
         // Edge swipes use a dedicated web handler so Reports/Services can return
         // to Home without changing the hardware/visible back-button behavior.
