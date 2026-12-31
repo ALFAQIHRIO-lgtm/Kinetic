@@ -5733,6 +5733,42 @@ function renderFcmConnectionDiagnostics(parent = app) {
     }
   }
 
+  const rotateFcm = el('button', L('اختبار تدوير رمز FCM', 'Run FCM token rotation test'), controls, 'btn sm ghost');
+  rotateFcm.type = 'button';
+  const rotateFcmStatus = el('p', L('هذا الاختبار يلغي تسجيل الرمز الحالي لدى Firebase ويطلب رمزاً جديداً، ثم يعيد ربطه بحسابك. لا تحذف بيانات التطبيق.', 'This test revokes the current Firebase token and requests a fresh one, then re-registers it to your account. App data is not cleared.'), controls, 'note-text');
+  rotateFcm.onclick = async () => {
+    if (fcmRegistrationBusy || !window.KineticNative?.rotateFcmTokenForDiagnostics) {
+      rotateFcmStatus.textContent = L('ميزة الاختبار غير متاحة في هذه النسخة.', 'Rotation test is unavailable in this build.');
+      return;
+    }
+    if (!window.confirm(L('سيتم إبطال رمز FCM الحالي وطلب رمز جديد. سيعاد تسجيل الجهاز تلقائياً. هل تريد المتابعة؟', 'The current FCM token will be revoked and a new one requested. Device registration will be restored automatically. Continue?'))) return;
+    rotateFcm.disabled = true;
+    retryFcm.disabled = true;
+    rotateFcmStatus.textContent = L('جارٍ تدوير الرمز… لا تغلق التطبيق.', 'Rotating token… keep the app open.');
+    try {
+      const before = readNativeFcmStatus();
+      const result = window.KineticNative.rotateFcmTokenForDiagnostics();
+      if (result !== 'requested') throw new Error('تعذر بدء تدوير رمز FCM.');
+      let after = before;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        after = readNativeFcmStatus();
+        if (after.available && after.token && after.updatedAt > (before.updatedAt || 0)) break;
+      }
+      if (!after.available || !after.token || after.updatedAt <= (before.updatedAt || 0)) {
+        throw new Error(after.error || 'انتهت مهلة انتظار الرمز الجديد.');
+      }
+      updateFcmTokenDisplay(after);
+      await checkAndRegisterFcmDevice();
+      if (!fcmDeviceRegistered) throw new Error('تم إنشاء الرمز لكن تعذر تأكيد تسجيله بالحساب.');
+      rotateFcmStatus.textContent = L('نجح تدوير الرمز وإعادة ربط الجهاز بالحساب.', 'Token rotation and account re-registration succeeded.');
+    } catch (error) {
+      rotateFcmStatus.textContent = L('فشل الاختبار: ', 'Test failed: ') + String(error?.message || error).slice(0, 160);
+    } finally {
+      rotateFcm.disabled = false;
+      retryFcm.disabled = false;
+    }
+  };
   retryFcm.onclick = checkAndRegisterFcmDevice;
   checkAndRegisterFcmDevice();
 }
