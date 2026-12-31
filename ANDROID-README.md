@@ -45,7 +45,7 @@ In the preview, open **Settings → Phone account** to register or sign in. The 
 
 ## Build and automated verification
 
-GitHub Actions runs JVM unit tests, assembles the debug APK and uploads the artifact.
+GitHub Actions runs JVM unit tests, assembles the signed release APK, verifies its signature and manifest, and uploads the release artifact.
 
 Latest user-tested build: **Build #317**, commit `b9ceb8916955de2283108aa538b55df1329a0a2c`; Android CI, signed APK, signature and manifest verification succeeded. The user confirmed successful physical-device testing of the OBD2 UI. [Build #317 workflow](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52986814796). Unit tests use fake transports and pure policy tests; they do not establish physical A30M interoperability or real-device WebView behavior.
 
