@@ -96,6 +96,7 @@ class Elm327ProtocolEngineTest {
             channel.writes
         )
         assertTrue(reply.lines.any { it.replace(" ", "").startsWith("4100") })
+        assertEquals("0", engine.verifiedProtocol)
     }
 
     @Test fun rejectsAdapterVerificationWhenVehicleDoesNotReturnSupportedPidBitmap() {
@@ -145,7 +146,7 @@ class Elm327ProtocolEngineTest {
         val channel = FakeChannel(listOf(
             "ELM327 v1.5\r>",
             "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
-            "OK\r>", "NO DATA\r>",
+            "NO DATA\r>",
             "OK\r>", "41 00 BE 3E B8 13\r>"
         ))
         val engine = Elm327ProtocolEngine(channel)
@@ -164,7 +165,7 @@ class Elm327ProtocolEngineTest {
         val channel = FakeChannel(listOf(
             "ELM327 v1.5\r>",
             "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
-            "OK\r>", "41 00 BE 3E B8 13\r>"
+            "41 00 BE 3E B8 13\r>"
         ))
         val engine = Elm327ProtocolEngine(channel)
 
