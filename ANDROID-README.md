@@ -1,12 +1,12 @@
-# Kinetic Car — Android foundation preview
+# Kinetic Car — Android application engineering guide
 
 This repository contains the existing Kinetic Car web application and an additive native Android application module.
 
 ## Approved baseline
 
-- Product baseline: **Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX)**.
-- Android preview version: `5.7.4-android-preview` (versionCode `4`).
-- Preview application ID: `com.kineticcar.app.preview574` (installs beside the existing app to avoid debug-signature update conflicts).
+- Current user-tested Android UI baseline: **Build #317** (`b9ceb8916955de2283108aa538b55df1329a0a2c`).
+- Android version: `V6.0.0 beta android- release- test167` (versionCode `15`).
+- Configured application ID: `com.kineticcar.app.preview574.test165` (verify package identity before treating an APK as an in-place production update).
 - The Android work is additive; it does not replace or rewrite the approved root web application.
 
 ## Android implementation
@@ -14,9 +14,9 @@ This repository contains the existing Kinetic Car web application and an additiv
 - Native Android launcher hosting the packaged web application through AndroidX `WebViewAssetLoader`.
 - Android package omits references to absent PWA manifest/icon assets; PWA installability and service-worker behavior are not claimed.
 - Strict WebView URL policy: local app-assets origin for navigation; configured Supabase HTTPS origin for remote API resources only.
-- Read-only `KineticNative` bridge v1 for bridge version, diagnostic session status and capability metadata.
+- Version 3 `KineticNative` bridge for notification permission and history, local reminder scheduling, backup file selection, paired Classic Bluetooth discovery/connection, protocol-gated ELM327 commands, and diagnostic session/capability status.
 - Main-frame load and renderer-failure cleanup, with a native fallback screen.
-- Generic Bluetooth Classic RFCOMM transport abstraction requiring an explicitly supplied service UUID.
+- Native Bluetooth Classic SPP transport with protocol verification through the ELM327 engine; this is not verified XTOOL A30M support.
 - Asynchronous connection manager with timeout, cancellation, transport cleanup and stale-callback protections.
 - Diagnostic session state controller with a strict protocol-verification / session-ready command gate.
 - JVM unit tests and GitHub Actions Android build.
@@ -45,12 +45,9 @@ In the preview, open **Settings → Phone account** to register or sign in. The 
 
 ## Build and automated verification
 
-GitHub Actions runs JVM unit tests, assembles the debug APK and uploads the artifact.
+GitHub Actions runs JVM unit tests, assembles the signed release APK, verifies its signature and manifest, and uploads the release artifact.
 
-Latest verified build before the current WebView-policy hardening:
-[Android build #42](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52185668616) — success for commit `008a7aeb61c92f58c2bdc27fdb0373401ada4ce7`.
-
-The latest WebView-policy changes are awaiting their own CI run. Unit tests use fake transports and pure policy tests; they do not establish physical A30M interoperability or real-device WebView behavior.
+Latest user-tested build: **Build #317**, commit `b9ceb8916955de2283108aa538b55df1329a0a2c`; Android CI, signed APK, signature and manifest verification succeeded. The user confirmed successful physical-device testing of the OBD2 UI. [Build #317 workflow](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52986814796). Unit tests use fake transports and pure policy tests; they do not establish physical A30M interoperability or real-device WebView behavior.
 
 ## Engineering documentation
 
@@ -66,4 +63,4 @@ The latest WebView-policy changes are awaiting their own CI run. Unit tests use 
 3. Test the Supabase phone OTP request through the enabled HTTPS Send SMS Hook in Sandbox, then complete a real OTP verification only after live SMS delivery is explicitly approved and verified.
 4. Confirm exact A30M hardware and firmware identifiers.
 5. Obtain a vendor SDK/API or authorized protocol specification for that hardware revision.
-6. Verify transport and read-only ECU behavior on physical hardware before implementing any device-specific diagnostic capability.
+6. Verify transport and read-only ECU behavior on physical hardware before enabling broader or vehicle-specific diagnostic capabilities.
