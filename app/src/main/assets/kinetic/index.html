@@ -6453,7 +6453,7 @@ const KC_OBD2 = (() => {
       const pid=await queued('0100',4500);
       const first=parseSupportedPids(pid,0);
       if(!/41\s*00/i.test(pid) || !first.length) throw new Error('لم تصل استجابة دعم OBD-II صحيحة من كمبيوتر السيارة.');
-      await discoverSupportedPids();
+      const supported=await discoverSupportedPids();
       state.protocol='Automatic OBD-II';
       return {name:state.adapterName,handshake:at,pids:pid,supportedPids:[...supported].sort((a,b)=>a-b),transport:state.transport};
     } catch(e) { disconnect(); throw e; }
