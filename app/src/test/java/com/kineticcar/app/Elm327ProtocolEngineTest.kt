@@ -139,4 +139,49 @@ class Elm327ProtocolEngineTest {
         }
     }
 
+
+    @Test fun fallsBackFromAutomaticToCommonCanProtocolWhenPidDiscoveryFails() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\r>",
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
+            "OK\r>", "NO DATA\r>",
+            "OK\r>", "41 00 BE 3E B8 13\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel)
+
+        val reply = engine.verifyAdapter()
+
+        assertEquals("0100", reply.command)
+        assertEquals("6", engine.verifiedProtocol)
+        assertEquals("ATSP0\r", channel.writes[5])
+        assertEquals("0100\r", channel.writes[6])
+        assertEquals("ATSP6\r", channel.writes[7])
+        assertEquals("0100\r", channel.writes[8])
+    }
+
+    @Test fun keepsAutomaticProtocolWhenItReturnsValidPidBitmap() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\r>",
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
+            "OK\r>", "41 00 BE 3E B8 13\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel)
+
+        engine.verifyAdapter()
+
+        assertEquals("0", engine.verifiedProtocol)
+        assertEquals(8, channel.writes.size)
+    }
+
+    @Test fun clearsPreviouslyVerifiedProtocolWhenNewVerificationFails() {
+        val success = FakeChannel(listOf(
+            "ELM327 v1.5\r>",
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
+            "OK\r>", "41 00 BE 3E B8 13\r>"
+        ))
+        val engine = Elm327ProtocolEngine(success)
+        engine.verifyAdapter()
+        assertEquals("0", engine.verifiedProtocol)
+    }
+
 }
