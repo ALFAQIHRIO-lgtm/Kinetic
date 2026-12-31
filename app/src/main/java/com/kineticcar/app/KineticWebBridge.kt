@@ -224,6 +224,47 @@ class KineticWebBridge(
         }
     }
 
+    /**
+     * Diagnostic-only token rotation: revoke the current FCM registration and
+     * request a fresh token. The token is persisted locally and never logged.
+     */
+    @JavascriptInterface
+    fun rotateFcmTokenForDiagnostics(): String {
+        return try {
+            FirebaseMessaging.getInstance().deleteToken()
+                .addOnSuccessListener {
+                    FirebaseMessaging.getInstance().token
+                        .addOnSuccessListener { token ->
+                            if (token.isNotBlank()) {
+                                activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                                    .edit()
+                                    .putString("fcm_token", token)
+                                    .putLong("fcm_token_updated_at", System.currentTimeMillis())
+                                    .remove("fcm_token_error")
+                                    .apply()
+                                activity.sendBroadcast(
+                                    android.content.Intent(KineticFirebaseMessagingService.ACTION_FCM_TOKEN_CHANGED)
+                                        .setPackage(activity.packageName)
+                                )
+                            }
+                        }
+                        .addOnFailureListener { error ->
+                            activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                                .edit().putString("fcm_token_error", error.javaClass.simpleName.take(80)).apply()
+                        }
+                }
+                .addOnFailureListener { error ->
+                    activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                        .edit().putString("fcm_token_error", error.javaClass.simpleName.take(80)).apply()
+                }
+            "requested"
+        } catch (error: Exception) {
+            activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
+                .edit().putString("fcm_token_error", error.javaClass.simpleName.take(80)).apply()
+            "failed"
+        }
+    }
+
     @JavascriptInterface
     fun getBridgeVersion(): String = BRIDGE_VERSION
 
