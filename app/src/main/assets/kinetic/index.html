@@ -941,16 +941,16 @@ main.home-layout>.topbar .brand-sub{font-size:10px}
 .kc-home-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:20px;border:1px solid #b8d7f044;border-radius:22px;background:linear-gradient(120deg,#263d59,#14263c);text-align:center;color:#fff}
 .kc-home-empty-icon{font-size:32px}.kc-home-empty small{font-size:12px;color:#c2d3e3}
 .kc-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:2px;margin-bottom:10px}
-.kc-home-action{width:100%;min-width:0;min-height:70px;display:flex;align-items:center;gap:7px;padding:8px;border:1px solid #b6d4ef32;border-radius:17px;background:linear-gradient(105deg,#263c57,#14273e);color:#f5f8ff;text-align:start;box-shadow:0 6px 15px #0003}
-.kc-home-action.is-featured{border-color:#67b9e16e;background:linear-gradient(105deg,#315575,#172e49);box-shadow:0 7px 18px #0004}
-.kc-home-action-number{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:50%;background:#0b1b2e;color:#e5f1ff;font:900 13px var(--brand);border:1px solid #ffffff20}
+.kc-home-action{width:100%;min-width:0;min-height:70px;display:flex;align-items:center;gap:7px;padding:8px;border:1.5px solid var(--icon-gold-soft);border-radius:17px;background:linear-gradient(105deg,#263c57,#14273e);color:#f5f8ff;text-align:start;box-shadow:0 6px 15px #0003}
+.kc-home-action.is-featured{border-color:var(--icon-gold-soft);background:linear-gradient(105deg,#315575,#172e49);box-shadow:0 7px 18px #0004}
+
 .kc-home-action-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
 .kc-home-action-copy b{font-size:12px;line-height:1.25;overflow-wrap:anywhere}
 .kc-home-action-copy small{font-size:9px;line-height:1.3;color:#b5c7da}
 .kc-home-action-icon{width:36px;height:36px;flex:none;border-radius:12px;background:linear-gradient(145deg,#f3f7fd,#c8d7e9);display:grid;place-items:center;font-size:19px;color:#15283e}
 .kc-home-chevron{display:none}
 .kc-home-utilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.kc-home-utilities .menu-tile{min-width:0;min-height:72px;flex-direction:row;align-items:center;justify-content:flex-start;padding:10px;border-radius:18px;background:linear-gradient(120deg,#263d58,#15283f);border-color:#b7d4ed30}
+.kc-home-utilities .menu-tile{min-width:0;min-height:72px;flex-direction:row;align-items:center;justify-content:flex-start;padding:10px;border-radius:18px;background:linear-gradient(120deg,#263d58,#15283f);border:1.5px solid var(--icon-gold-soft);box-shadow:inset 0 0 0 1px rgba(255,232,170,.08),0 6px 15px #0003}
 .kc-home-utilities .menu-tile .m-ico{width:34px;height:34px;flex:none;background:#ffffff14;border:0}
 .kc-home-utilities .menu-tile b{font-size:11px}.kc-home-utilities .menu-tile small{font-size:9px}
 .main-nav-visible{padding-bottom:110px!important}
@@ -1189,9 +1189,6 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
 [data-theme="light"] .kc-home-action.is-featured{
   background:linear-gradient(110deg,#e5f4f7 0%,#d8edf2 100%);
   border-color:#9fcbd5;box-shadow:0 6px 16px rgba(34,104,121,.12)
-}
-[data-theme="light"] .kc-home-action-number{
-  background:#e1edf1;color:#294e5d;border-color:#c8dce3
 }
 [data-theme="light"] .kc-home-action-copy small{color:#607d8b}
 [data-theme="light"] .kc-home-action-icon{
@@ -2915,7 +2912,7 @@ function addMainNavigation(activeKey) {
   [
     {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => { home(); addMainNavigation('home'); }},
     {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => { pick(); addMainNavigation('vehicles'); }},
-    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => { reportsScreen(); addMainNavigation('reports'); }},
+    {key:'reports',icon:'▥',label:L('السجل والتقارير','History & reports'),fn:() => { reportsScreen(); addMainNavigation('reports'); }},
     {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => { notices(); addMainNavigation('notifications'); }},
     {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:() => { maintCatalog(); addMainNavigation('services'); }},
     {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:() => { settings(); addMainNavigation('settings'); }}
@@ -2998,15 +2995,15 @@ function home() {
   // Primary actions — compact two-column dashboard grid; OBD2 remains first-level.
   const actions = el('section', null, app, 'kc-home-actions');
   const actionRows = [
-    {n:'01',icon:'🔌',title:L('تشخيص OBD2','OBD2 Diagnostics'),sub:L('اتصال بالقارئ وقراءة أعطال المحرك','Connect adapter and read engine faults'),fn:openObd2FromHome,hot:true},
-    {n:'02',icon:'＋',title:L('إضافة سيارة','Add vehicle'),sub:L('تسجيل مركبة جديدة','Register a new vehicle'),fn:()=>editVehicle()},
-    {n:'03',icon:'📅',title:L('التنبيهات والتقويم','Reminders & calendar'),sub:L('مواعيد الصيانة والتنبيهات','Maintenance schedule and alerts'),fn:reminders},
-    {n:'04',icon:'📈',title:L('تقرير الأسطول','Fleet report'),sub:L('تحليل المصاريف والأداء','Costs and performance overview'),fn:fleet}
+    {icon:'🔌',title:L('تشخيص OBD2','OBD2 Diagnostics'),sub:L('اتصال بالقارئ وقراءة أعطال المحرك','Connect adapter and read engine faults'),fn:openObd2FromHome,hot:true},
+    {icon:'＋',title:L('إضافة سيارة','Add vehicle'),sub:L('تسجيل مركبة جديدة','Register a new vehicle'),fn:()=>editVehicle()},
+    {icon:'📅',title:L('التنبيهات والتقويم','Reminders & calendar'),sub:L('مواعيد الصيانة والتنبيهات','Maintenance schedule and alerts'),fn:reminders},
+    {icon:'📈',title:L('تقرير الأسطول','Fleet report'),sub:L('تحليل المصاريف والأداء','Costs and performance overview'),fn:fleet}
   ];
   actionRows.forEach(item => {
     const b = el('button', null, actions, 'kc-home-action' + (item.hot ? ' is-featured' : ''));
     b.type = 'button'; b.onclick = item.fn;
-    el('span', item.n, b, 'kc-home-action-number');
+
     const tx = el('span', null, b, 'kc-home-action-copy');
     el('b', item.title, tx); el('small', item.sub, tx);
     el('span', item.icon, b, 'kc-home-action-icon');
