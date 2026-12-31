@@ -75,4 +75,68 @@ class Elm327ProtocolEngineTest {
             assertTrue(error.message!!.contains("مهلة"))
         }
     }
+
+    @Test fun verifiesAdapterOnlyAfterValidVehiclePidResponse() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "41 00 BE 3E B8 13\\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel)
+
+        val reply = engine.verifyAdapter()
+
+        assertEquals("0100", reply.command)
+        assertEquals(
+            listOf("ATZ\\r", "ATE0\\r", "ATL0\\r", "ATS0\\r", "ATH0\\r", "ATSP0\\r", "0100\\r"),
+            channel.writes
+        )
+        assertTrue(reply.lines.any { it.replace(" ", "").startsWith("4100") })
+    }
+
+    @Test fun rejectsAdapterVerificationWhenVehicleDoesNotReturnSupportedPidBitmap() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "NO DATA\\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel)
+
+        try {
+            engine.verifyAdapter()
+            fail("A Bluetooth connection without a valid ECU PID response must not become ready")
+        } catch (error: IOException) {
+            assertTrue(error.message!!.contains("لم يتم التحقق"))
+        }
+        assertEquals("0100\\r", channel.writes.last())
+    }
+
+    @Test fun rejectsMalformedPidBitmapDuringAdapterVerification() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "41 00 12 34\\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel)
+
+        try {
+            engine.verifyAdapter()
+            fail("A truncated PID bitmap must not mark the diagnostic session ready")
+        } catch (error: IOException) {
+            assertTrue(error.message!!.contains("لم يتم التحقق"))
+        }
+    }
+
 }
