@@ -367,28 +367,21 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun dispatchSystemBack(allowFinish: Boolean = true) {
-        val view = webView
-        if (view == null) {
-            finish()
-            return
-        }
-        // The app is a single-Activity SPA. Let its current screen handler run first;
-        // finish the Activity only when the user is already on the home screen.
+        val view = webView ?: return
+        // A WebView callback failure is never permission to terminate the Activity.
+        // The page explicitly returns HOME only when its actual home screen is active.
         view.evaluateJavascript(
-            "(function(){try{return window.__kineticHandleSystemBack ? window.__kineticHandleSystemBack() : false;}catch(e){return false;}})()"
+            "(function(){try{if(window.__kineticHandleSystemBack){var r=window.__kineticHandleSystemBack();if(r===true)return true;if(r==='HOME')return 'HOME';}return window.__kineticIsHome===true?'HOME':false;}catch(e){return false;}})()"
         ) { result ->
-            if (result != "true" && !isFinishing) {
-                if (allowFinish) {
-                    finish()
-                } else {
-                    // Edge gestures must never close the single-Activity app.
-                    // If a root section has no valid in-page back handler, return
-                    // to the first-level Home destination through the persistent nav.
-                    view.evaluateJavascript(
-                        "(function(){var home=document.querySelector('.kc-home-nav-item');if(home){home.click();return true;}return false;})()",
-                        null
-                    )
-                }
+            if (isFinishing || result == "true") return@evaluateJavascript
+            if (allowFinish && result == "\"HOME\"") {
+                finish()
+            } else {
+                // A failed/missing page handler must return safely to the SPA root.
+                view.evaluateJavascript(
+                    "(function(){var home=document.querySelector('.kc-home-nav-item[data-main-section=home]');if(home){home.click();return true;}if(typeof window.home==='function'){window.home();return true;}return false;})()",
+                    null
+                )
             }
         }
     }
