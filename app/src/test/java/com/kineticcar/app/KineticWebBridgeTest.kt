@@ -41,6 +41,7 @@ class KineticWebBridgeTest {
             val initial = JSONObject(bridge.getDiagnosticStatus())
             assertEquals("IDLE", initial.getString("state"))
             assertTrue(!initial.getBoolean("canSendDiagnosticCommands"))
+            assertEquals("", initial.getString("lastError"))
             assertEquals("", initial.getString("verifiedProtocol"))
 
             session.fail("Bluetooth transport disconnected")
@@ -48,11 +49,14 @@ class KineticWebBridgeTest {
             assertEquals("ERROR", failed.getString("state"))
             assertEquals("Bluetooth transport disconnected", failed.getString("lastError"))
             assertTrue(!failed.getBoolean("canSendDiagnosticCommands"))
+            assertEquals("", failed.getString("verifiedProtocol"))
 
             session.reset()
             val reset = JSONObject(bridge.getDiagnosticStatus())
             assertEquals("IDLE", reset.getString("state"))
+            assertEquals("", reset.getString("lastError"))
             assertTrue(!reset.getBoolean("canSendDiagnosticCommands"))
+            assertEquals("", reset.getString("verifiedProtocol"))
         } finally {
             bridge.close()
         }
