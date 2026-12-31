@@ -278,6 +278,7 @@ class KineticWebBridge(
         .put("state", session.state.name)
         .put("canSendDiagnosticCommands", session.canSendDiagnosticCommands)
         .put("lastError", session.lastError)
+        .put("verifiedProtocol", engine?.verifiedProtocol ?: "")
         .toString()
 
     @JavascriptInterface
@@ -424,14 +425,12 @@ class KineticWebBridge(
                                 current.close()
                             }
                         } catch (error: Exception) {
-                            synchronized(diagnosticCommandLock) {
-                                if (engine === protocol && diagnosticGeneration.get() == attempt) engine = null
-                                if (diagnosticGeneration.get() == attempt &&
-                                    session.state == DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED) {
-                                    session.fail(error.message ?: "فشل التحقق من بروتوكول OBD-II.")
-                                }
-                            }
-                            try { protocol?.close() } catch (_: Exception) { }
+                            failDiagnosticAttempt(
+                                attempt,
+                                transport,
+                                protocol,
+                                error.message ?: "فشل التحقق من بروتوكول OBD-II."
+                            )
                         }
                     }
                 }
@@ -533,6 +532,26 @@ class KineticWebBridge(
             try { activeTransport?.close() } catch (_: Exception) { }
             activeTransport = null
             session.reset()
+        }
+    }
+
+    /** Close every resource owned by a failed protocol-verification attempt. */
+    private fun failDiagnosticAttempt(
+        attempt: Long,
+        transport: AndroidBluetoothClassicTransport,
+        protocol: Elm327ProtocolEngine?,
+        message: String
+    ) {
+        synchronized(diagnosticCommandLock) {
+            if (diagnosticGeneration.get() != attempt || activeTransport !== transport) return
+            diagnosticGeneration.incrementAndGet()
+            if (engine === protocol) engine = null
+            try { protocol?.close() } catch (_: Exception) { }
+            manager?.close()
+            manager = null
+            try { transport.close() } catch (_: Exception) { }
+            if (activeTransport === transport) activeTransport = null
+            session.fail(message.take(180).ifBlank { "فشل التحقق من بروتوكول OBD-II." })
         }
     }
 
