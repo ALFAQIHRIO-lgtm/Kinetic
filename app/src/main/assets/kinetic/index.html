@@ -6289,6 +6289,23 @@ const KC_OBD2 = (() => {
     for(let bit=0;bit<32;bit++) if(mask & (1 << (31-bit))) out.push(base+bit+1);
     return out;
   }
+  async function discoverSupportedPids() {
+    const supported=new Set();
+    const first=await queued('0100',4500);
+    parseSupportedPids(first,0).forEach(pid=>supported.add(pid));
+    let base=0x20;
+    while(supported.has(base) && base<=0x60) {
+      let response;
+      try { response=await queued('01'+base.toString(16).padStart(2,'0').toUpperCase(),3500); }
+      catch { break; }
+      const next=parseSupportedPids(response,base);
+      next.forEach(pid=>supported.add(pid));
+      if(!next.length) break;
+      base+=0x20;
+    }
+    state.supportedPids=supported;
+    return supported;
+  }
   const common = {
     P0100:['خلل في دائرة حساس تدفق الهواء MAF','متوسطة','الحساس أو الأسلاك أو تسريب هواء.'],
     P0101:['نطاق/أداء حساس تدفق الهواء MAF','متوسطة','اتساخ الحساس أو تسريب هواء أو مشكلة سحب.'],
@@ -6394,7 +6411,9 @@ const KC_OBD2 = (() => {
       const status=JSON.parse(window.KineticNative.getDiagnosticStatus());
       if(status.state==='SESSION_READY') {
         state.native=true; state.connected=true; state.adapterName=displayName||'ELM327'; state.transport='Android Native · Bluetooth Classic SPP';
-        state.protocol='Automatic OBD-II'; return {name:state.adapterName,transport:state.transport};
+        state.protocol='Automatic OBD-II';
+        try { await discoverSupportedPids(); } catch { state.supportedPids.clear(); }
+        return {name:state.adapterName,transport:state.transport};
       }
       if(status.state==='ERROR') throw new Error(status.lastError||'فشل التحقق من اتصال OBD-II.');
       await new Promise(resolve=>setTimeout(resolve,350));
@@ -6434,16 +6453,7 @@ const KC_OBD2 = (() => {
       const pid=await queued('0100',4500);
       const first=parseSupportedPids(pid,0);
       if(!/41\s*00/i.test(pid) || !first.length) throw new Error('لم تصل استجابة دعم OBD-II صحيحة من كمبيوتر السيارة.');
-      const supported=new Set(first);
-      let base=0x20;
-      while(supported.has(base)) {
-        const r=await queued('01'+base.toString(16).padStart(2,'0').toUpperCase(),3500);
-        const next=parseSupportedPids(r,base);
-        next.forEach(x=>supported.add(x));
-        if(!next.length) break;
-        base+=0x20; if(base>0x60) break;
-      }
-      state.supportedPids=supported;
+      const supported=await discoverSupportedPids();
       state.protocol='Automatic OBD-II';
       return {name:state.adapterName,handshake:at,pids:pid,supportedPids:[...supported].sort((a,b)=>a-b),transport:state.transport};
     } catch(e) { disconnect(); throw e; }
