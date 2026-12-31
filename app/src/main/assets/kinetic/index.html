@@ -2697,13 +2697,8 @@ function renderTopBar(titleText, back, { isHome = false } = {}) {
     handler();
     return true;
   };
-  window.__kineticHandleEdgeBack = () => {
-    if (window.__kineticEdgeHomeSection) {
-      const homeItem = document.querySelector('.kc-home-nav-item[data-main-section="home"]');
-      if (homeItem) { homeItem.click(); return true; }
-    }
-    return window.__kineticHandleSystemBack();
-  };
+  // Edge-swipe and Android system-back share the same screen-level handler.
+  window.__kineticHandleEdgeBack = () => window.__kineticHandleSystemBack();
   app.classList.toggle('home-layout', isHome);
   // Hide the persistent navigation on secondary screens without destroying it.
   mainNav.hidden = true;
