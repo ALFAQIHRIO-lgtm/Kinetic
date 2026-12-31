@@ -259,4 +259,61 @@ class Elm327ProtocolEngineTest {
         }
     }
 
+    @Test fun acceptsSuccessfulBusInitialisation() {
+        val engine = Elm327ProtocolEngine(FakeChannel(listOf("BUS INIT: ...OK\r41 0C 1A F8\r>")))
+        assertEquals("010C", engine.execute("010C").command)
+    }
+
+    @Test(expected = IOException::class) fun rejectsFailedBusInitialisation() {
+        Elm327ProtocolEngine(FakeChannel(listOf("BUS INIT: ...ERROR\r>"))).execute("010C")
+    }
+
+    @Test fun noDataOnDtcReadsIsNotASessionError() {
+        listOf("03", "07", "0A").forEach { command ->
+            val engine = Elm327ProtocolEngine(FakeChannel(listOf("NO DATA\r>")))
+            assertEquals(listOf("NO DATA"), engine.execute(command).lines)
+        }
+    }
+
+    @Test fun doesNotSendNextCommandUntilLateReplyPromptArrives() {
+        val queue = ConcurrentLinkedQueue<ByteArray>()
+        val writes = mutableListOf<String>()
+        val channel = object : Elm327Channel {
+            override fun write(bytes: ByteArray) {
+                val command = String(bytes, Charsets.US_ASCII)
+                writes.add(command)
+                if (command == "010D\r") queue.add("41 0D 2A\r>".toByteArray(Charsets.US_ASCII))
+            }
+            override fun readAvailable(timeoutMs: Long): ByteArray = queue.poll() ?: ByteArray(0)
+            override fun close() = Unit
+        }
+        val engine = Elm327ProtocolEngine(channel, responseTimeoutMs = 250)
+        try { engine.execute("010C"); fail("Expected timeout") } catch (_: IOException) { }
+        try {
+            engine.execute("010D")
+            fail("A new command must not be sent before the previous prompt arrives")
+        } catch (_: IOException) { }
+        assertEquals(listOf("010C\r"), writes)
+
+        queue.add("41 0C 1A F8\r>".toByteArray(Charsets.US_ASCII))
+        assertEquals(listOf("41 0D 2A"), engine.execute("010D").lines)
+        assertEquals(listOf("010C\r", "010D\r"), writes)
+    }
+
+    @Test fun lateReplyIsNotReadAsTheNextAnswer() {
+        val queue = java.util.ArrayDeque<String>()
+        val channel = object : Elm327Channel {
+            var writes = 0
+            override fun write(bytes: ByteArray) {
+                if (++writes == 2) queue.add("41 0D 2A\r>")
+            }
+            override fun readAvailable(timeoutMs: Long): ByteArray =
+                queue.poll()?.toByteArray(Charsets.US_ASCII) ?: ByteArray(0)
+            override fun close() = Unit
+        }
+        val engine = Elm327ProtocolEngine(channel, responseTimeoutMs = 250)
+        try { engine.execute("010C"); fail("Expected timeout") } catch (_: IOException) { }
+        queue.add("41 0C 1A F8\r>")
+        assertEquals(listOf("41 0D 2A"), engine.execute("010D").lines)
+    }
 }

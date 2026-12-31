@@ -4955,21 +4955,42 @@ const KC_OBD2 = (() => {
     return (compact.match(/[0-9A-F]{2}/g)||[]).map(x=>parseInt(x,16)).filter(Number.isFinite);
   }
   function cleanResponse(s) {
-    return String(s||'').replace(/SEARCHING\.\.\./gi,'').replace(/[\r\n]/g,' ').replace(/>/g,' ').replace(/\s+/g,' ').trim();
+    return String(s||'').replace(/SEARCHING\.\.\./gi,'').replace(/>/g,' ').replace(/[\r\n]+/g,'\n').replace(/[^\S\n]+/g,' ').trim();
   }
   function decodeDtc(a,b) {
     if (a===0 && b===0) return null;
     const type=['P','C','B','U'][(a>>6)&3];
     return type+((a>>4)&3)+(a&15).toString(16).toUpperCase()+((b>>4)&15).toString(16).toUpperCase()+(b&15).toString(16).toUpperCase();
   }
-  function decodeDtcResponse(raw, mode) {
-    const bytes=parseHex(raw), marker=0x40+mode, idx=bytes.indexOf(marker), codes=[];
-    if(idx<0) return {raw,codes,positive:false};
-    for(let i=idx+1;i+1<bytes.length;i+=2) {
-      const code=decodeDtc(bytes[i],bytes[i+1]);
-      if(code && !codes.includes(code)) codes.push(code);
+  function dtcMessages(raw) {
+    // One entry per ECU reply; numbered lines are pieces of one long CAN reply.
+    const out=[]; let multi=null;
+    const flush=()=>{ if(multi){ out.push(multi.bytes.slice(0,multi.length)); multi=null; } };
+    for(const line of String(raw||'').toUpperCase().split(/[\r\n]+/)) {
+      const text=line.replace(/SEARCHING\.\.\.|BUS INIT:[ .]*OK|>/g,'').replace(/\s+/g,'');
+      if(/^[0-9A-F]{3}$/.test(text)) { flush(); multi={length:parseInt(text,16),bytes:[]}; continue; }
+      const part=text.match(/^[0-9A-F]:([0-9A-F]+)$/);
+      if(part && multi) { multi.bytes.push(...parseHex(part[1])); continue; }
+      flush();
+      if(/^([0-9A-F]{2})+$/.test(text)) out.push(parseHex(text));
     }
-    return {raw,codes,positive:true};
+    flush();
+    return out;
+  }
+  function decodeDtcResponse(raw, mode) {
+    const marker=0x40+mode, codes=[]; let positive=false;
+    for(const bytes of dtcMessages(raw)) {
+      if(bytes[0]!==marker) continue;
+      positive=true;
+      let data=bytes.slice(1);
+      // CAN replies carry a count byte (odd length); K-line/J1850 frames do not.
+      if(data.length%2===1) data=data.slice(1,1+data[0]*2);
+      for(let i=0;i+1<data.length;i+=2) {
+        const code=decodeDtc(data[i],data[i+1]);
+        if(code && !codes.includes(code)) codes.push(code);
+      }
+    }
+    return {raw,codes,positive};
   }
   function parsePidResponse(raw, mode, pid, count) {
     const bytes=parseHex(raw), marker=0x40+mode;
@@ -5142,7 +5163,10 @@ const KC_OBD2 = (() => {
   }
   async function readCodes() { const r=await readDtcMode(3); state.lastCodes=r.codes; return r; }
   async function readAllCodes() {
-    const [stored,pending,permanent]=await Promise.all([readDtcMode(3),readDtcMode(7),readDtcMode(10)]);
+    const stored=await readDtcMode(3);
+    // Pending/permanent are optional on many cars and must not discard stored codes.
+    const optional=async mode=>{try{return await readDtcMode(mode);}catch(e){if(!state.connected)throw e;return {raw:String(e.message||e),codes:[],positive:false};}};
+    const pending=await optional(7), permanent=await optional(10);
     state.lastCodes=[...new Set([...stored.codes,...pending.codes,...permanent.codes])];
     return {stored,pending,permanent,codes:state.lastCodes};
   }

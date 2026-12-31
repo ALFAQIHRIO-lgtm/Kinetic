@@ -11,6 +11,8 @@ import java.util.concurrent.TimeUnit
 interface Elm327Channel : Closeable {
     @Throws(IOException::class) fun write(bytes: ByteArray)
     @Throws(IOException::class) fun readAvailable(timeoutMs: Long): ByteArray
+    /** Drops buffered bytes that belong to an earlier command. */
+    fun discardPending() {}
 }
 
 data class Elm327Reply(val command: String, val raw: String, val lines: List<String>)
@@ -20,6 +22,7 @@ class Elm327ProtocolEngine(
     private val responseTimeoutMs: Long = DEFAULT_RESPONSE_TIMEOUT_MS
 ) : Closeable {
     private val commandLock = Any()
+    private var staleResponsePossible = false
 
     /** Selected ELM protocol after a valid ECU PID response; null until verified. */
     @Volatile var verifiedProtocol: String? = null
@@ -47,6 +50,7 @@ class Elm327ProtocolEngine(
         timeoutMs: Long = responseTimeoutMs
     ): Elm327Reply {
         val normalized = validateCommand(command, allowClearCodes)
+        if (staleResponsePossible) resynchronize()
         channel.write((normalized + "\r").toByteArray(Charsets.US_ASCII))
         require(timeoutMs in 250L..30_000L) { "Response timeout is out of range" }
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
@@ -55,7 +59,10 @@ class Elm327ProtocolEngine(
 
         while (!promptSeen) {
             val remainingNanos = deadline - System.nanoTime()
-            if (remainingNanos <= 0L) throw IOException("انتهت مهلة استجابة قارئ OBD2.")
+            if (remainingNanos <= 0L) {
+                staleResponsePossible = true
+                throw IOException("انتهت مهلة استجابة قارئ OBD2.")
+            }
             val waitMs = (TimeUnit.NANOSECONDS.toMillis(remainingNanos)).coerceAtLeast(1L)
             val chunk = channel.readAvailable(waitMs)
             if (chunk.isEmpty()) continue
@@ -76,16 +83,39 @@ class Elm327ProtocolEngine(
         val lines = raw.split(Regex("[\\r\\n]+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.equals(normalized, ignoreCase = true) }
+        // For DTC reads, NO DATA means "no answer", not a broken session.
+        if (normalized in DTC_MODES && lines.any { it.equals("NO DATA", ignoreCase = true) }) {
+            return Elm327Reply(normalized, raw, lines)
+        }
         if (lines.any {
                 it.equals("?", ignoreCase = true) ||
                     it.equals("NO DATA", ignoreCase = true) ||
                     it.contains("UNABLE TO CONNECT", true) ||
                     it.contains("CAN ERROR", true) ||
-                    it.contains("BUS INIT", true)
+                    (it.contains("BUS INIT", true) && it.contains("ERROR", true)) ||
+                    it.contains("BUS ERROR", true) ||
+                    it.contains("DATA ERROR", true) ||
+                    it.contains("BUFFER FULL", true) ||
+                    it.equals("STOPPED", ignoreCase = true)
             }) {
             throw IOException("قارئ OBD2 لم يقبل الأمر أو تعذر عليه تنفيذ الاتصال: ${lines.joinToString(" ")}")
         }
         return Elm327Reply(normalized, raw, lines)
+    }
+
+    /** After a timeout, consume the late reply up to its prompt before sending again. */
+    private fun resynchronize() {
+        repeat(16) {
+            val chunk = channel.readAvailable(1_000L)
+            if (chunk.contains('>'.code.toByte())) {
+                channel.discardPending()
+                staleResponsePossible = false
+                return
+            }
+        }
+        // Without the previous prompt, never send another command: a delayed
+        // response could otherwise be mistaken for the next command's reply.
+        throw IOException("لم تصل نهاية الاستجابة السابقة؛ افصل قارئ OBD2 وأعد الاتصال.")
     }
 
     /**
@@ -112,7 +142,11 @@ class Elm327ProtocolEngine(
                 val supported = executeValidated(
                     "0100",
                     allowClearCodes = false,
-                    timeoutMs = if (protocol == "0") responseTimeoutMs else FALLBACK_RESPONSE_TIMEOUT_MS
+                    timeoutMs = when (protocol) {
+                        "0" -> maxOf(responseTimeoutMs, AUTO_SEARCH_TIMEOUT_MS)
+                        "3", "4", "5" -> SLOW_INIT_TIMEOUT_MS
+                        else -> FALLBACK_RESPONSE_TIMEOUT_MS
+                    }
                 )
                 if (hasValidSupportedPidBitmap(supported)) {
                     verifiedProtocol = protocol
@@ -156,6 +190,9 @@ class Elm327ProtocolEngine(
         const val MAX_COMMAND_LENGTH = 8
         const val MAX_RESPONSE_CHARS = 8_192
         const val FALLBACK_RESPONSE_TIMEOUT_MS = 2_000L
+        const val AUTO_SEARCH_TIMEOUT_MS = 10_000L
+        const val SLOW_INIT_TIMEOUT_MS = 6_000L
+        private val DTC_MODES = setOf("03", "07", "0A")
         // 0=automatic; 6-9=CAN; 3-5=ISO/KWP variants.
         val PROTOCOL_CANDIDATES = listOf("0", "6", "7", "8", "9", "3", "4", "5")
     }

@@ -38,6 +38,10 @@ class DiagnosticTransportElmChannel(
         }
     }
 
+    override fun discardPending() {
+        chunks.removeIf { it is ReadResult.Data }
+    }
+
     private fun readLoop() {
         val buffer = ByteArray(512)
         try {
@@ -77,5 +81,7 @@ class DiagnosticTransportElmChannel(
         transport.close()
         reader.interrupt()
         chunks.clear()
+        // Wake a command that is still waiting so disconnect is immediate.
+        chunks.offer(ReadResult.Failure(IOException("تم إغلاق اتصال OBD2.")))
     }
 }

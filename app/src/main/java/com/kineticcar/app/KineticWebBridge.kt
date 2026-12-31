@@ -24,11 +24,13 @@ class KineticWebBridge(
     private val session: DiagnosticSessionController,
     private val requestBackupSave: (String, String) -> Boolean = { _, _ -> false },
     private val requestBackupOpen: () -> Boolean = { false },
+    private val onDiagnosticResult: (String, String) -> Unit = { _, _ -> },
     private val onClearCodesConfirmation: (Boolean) -> Unit = { _ -> }
 ) {
     @Volatile private var clearCodesApprovalExpiresAt = 0L
     private val discovery by lazy { AndroidObdDeviceDiscovery(activity) }
     private val protocolWorker = Executors.newSingleThreadExecutor()
+    private val commandWorker = Executors.newSingleThreadExecutor()
     @Volatile private var manager: DiagnosticConnectionManager? = null
     @Volatile private var activeTransport: AndroidBluetoothClassicTransport? = null
     @Volatile private var engine: Elm327ProtocolEngine? = null
@@ -118,7 +120,7 @@ class KineticWebBridge(
                 )
             }
             val notification = android.app.Notification.Builder(activity, NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(com.kineticcar.app.R.mipmap.ic_launcher)
+                .setSmallIcon(com.kineticcar.app.R.drawable.ic_stat_kinetic)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(android.app.Notification.BigTextStyle().bigText(body))
@@ -311,8 +313,8 @@ class KineticWebBridge(
     fun requestBluetoothPermissions() {
         activity.runOnUiThread {
             val requested = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-            } else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
+            } else emptyArray<String>()
             val missing = requested.filter {
                 activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
             }
@@ -489,27 +491,42 @@ class KineticWebBridge(
 
     @JavascriptInterface
     fun executeDiagnosticCommand(command: String): String {
-        val attempt = diagnosticGeneration.get()
-        val commandEngine = engine
-        if (!session.canSendDiagnosticCommands || commandEngine == null) return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
-        return synchronized(diagnosticCommandLock) {
-            if (diagnosticGeneration.get() != attempt ||
-                !session.canSendDiagnosticCommands || engine !== commandEngine) {
-                return@synchronized errorJson("DIAGNOSTIC_SESSION_CHANGED")
+        var attempt = 0L
+        var selected: Elm327ProtocolEngine? = null
+        val clearCodes = command.trim() == "04"
+        // The lock covers state checks only, so disconnect never waits for a slow adapter.
+        synchronized(diagnosticCommandLock) {
+            val current = engine
+            if (!session.canSendDiagnosticCommands || current == null) {
+                return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
             }
-            try {
-                val normalized = command.trim().uppercase()
-                val reply = if (normalized == "04") {
-                    if (consumeClearCodesApproval() != "approved") return@synchronized errorJson("NATIVE_CONFIRMATION_REQUIRED")
-                    if (diagnosticGeneration.get() != attempt || engine !== commandEngine ||
-                        !session.canSendDiagnosticCommands) return@synchronized errorJson("DIAGNOSTIC_SESSION_CHANGED")
-                    commandEngine.executeConfirmedClearCodes()
-                } else commandEngine.execute(command)
-                JSONObject().put("ok", true).put("command", reply.command)
-                    .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
-            } catch (error: Exception) {
-                errorJson(error.message ?: "DIAGNOSTIC_COMMAND_FAILED")
+            if (clearCodes && consumeClearCodesApproval() != "approved") {
+                return errorJson("NATIVE_CONFIRMATION_REQUIRED")
             }
+            attempt = diagnosticGeneration.get()
+            selected = current
+        }
+        val commandEngine = selected ?: return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
+        return try {
+            val reply = if (clearCodes) commandEngine.executeConfirmedClearCodes()
+                else commandEngine.execute(command)
+            if (diagnosticGeneration.get() != attempt) errorJson("DIAGNOSTIC_SESSION_CHANGED")
+            else JSONObject().put("ok", true).put("command", reply.command)
+                .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
+        } catch (error: Exception) {
+            errorJson(error.message ?: "DIAGNOSTIC_COMMAND_FAILED")
+        }
+    }
+
+    /** Non-blocking variant: the result is delivered to window.onNativeDiagnosticResult. */
+    @JavascriptInterface
+    fun executeDiagnosticCommandAsync(requestId: String, command: String): String {
+        if (!requestId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) return "rejected"
+        return try {
+            commandWorker.execute { onDiagnosticResult(requestId, executeDiagnosticCommand(command)) }
+            "accepted"
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            "rejected"
         }
     }
 
@@ -522,11 +539,13 @@ class KineticWebBridge(
     fun close() {
         disconnectInternal()
         protocolWorker.shutdownNow()
+        commandWorker.shutdownNow()
     }
 
     private fun disconnectInternal() {
         synchronized(diagnosticCommandLock) {
             diagnosticGeneration.incrementAndGet()
+            clearCodesApprovalExpiresAt = 0L
             try { engine?.close() } catch (_: Exception) { }
             engine = null
             manager?.close()

@@ -261,7 +261,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
             }
             val notificationId = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
             val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat_kinetic)
                 .setContentTitle("اختبار التنبيهات المحلية")
                 .setContentText("نجح تشغيل مهمة Android في الخلفية.")
                 .setAutoCancel(true)
@@ -325,7 +325,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
         val notification = NotificationCompat.Builder(applicationContext, channelId)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_kinetic)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
