@@ -10,8 +10,8 @@ android {
         applicationId = "com.kineticcar.app.preview574.test165"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "5.7.9-android-release-test165"
+        versionCode = 13
+        versionName = "V6.0.0 beta android- release- test165"
     }
     signingConfigs {
         val stableStorePath = System.getenv("KINETIC_ANDROID_KEYSTORE_PATH")

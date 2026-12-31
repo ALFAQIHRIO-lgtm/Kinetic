@@ -123,10 +123,13 @@ a:hover{text-decoration:underline}
   font-size:11px;
   color:var(--mut);
   font-weight:500;
-  margin-top:1px;
+  margin-top:3px;
   display:flex;
-  align-items:center;
-  gap:6px;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:4px;
+  direction:rtl;
+  text-align:right;
 }
 .ver-pill{
   font-family:var(--brand);
@@ -1033,14 +1036,16 @@ main.home-layout>.topbar .brand-title{
   white-space:nowrap;direction:ltr;text-align:start;
 }
 main.home-layout>.topbar .brand-sub{
-  display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+  display:flex;flex-direction:column;align-items:flex-start;gap:4px;
   font-size:11px;line-height:1.2;color:#b9cbdc;
+  direction:rtl;text-align:right;
 }
-main.home-layout>.topbar .brand-tagline{white-space:nowrap}
+main.home-layout>.topbar .brand-tagline{display:block;white-space:nowrap;text-align:right}
 main.home-layout>.topbar .ver-pill{
-  display:inline-flex;align-items:center;white-space:nowrap;
+  display:inline-flex;align-items:center;align-self:flex-start;white-space:nowrap;
   padding:3px 8px;border-radius:99px;font-size:10px;line-height:1.2;
   background:#19b99a20;border:1px solid #38d4bd55;color:#4ce0cb;
+  direction:ltr;unicode-bidi:isolate;
 }
 main.home-layout>.topbar .topbar-actions{display:flex;align-items:center;gap:7px;flex:none}
 main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
@@ -1923,7 +1928,7 @@ const KCSupabase = (() => {
 })();
 
 
-const APP_VERSION = '5.7.9-android-release-test165';
+const APP_VERSION = 'V6.0.0 beta android- release- test165';
 const DATA_SCHEMA_VERSION = 1; // First explicit schema marker; legacy 5.0.5 data is schema 1.
 const KEY = 'kia-garage-pro';
 const RESTORE_SNAPSHOT_KEY = KEY + '-pre-restore';
@@ -2762,8 +2767,8 @@ function renderTopBar(titleText, back, { isHome = false, showSettings = isHome }
     const wrap = el('div', null, start);
     el('h1', 'KINETIC CAR', wrap, 'brand-title');
     const sub = el('div', null, wrap, 'brand-sub');
-    el('span', L('متابعة وصيانة السيارات', 'Garage & Maintenance'), sub, 'brand-tagline');
-    el('span', 'v' + APP_VERSION, sub, 'ver-pill');
+    el('span', L('متابعة صيانة السيارات', 'Garage & Maintenance'), sub, 'brand-tagline');
+    el('span', APP_VERSION, sub, 'ver-pill');
   } else {
     el('h1', titleText, start, 'page-title');
   }
@@ -5188,7 +5193,7 @@ function settingsAbout(returnTo = home) {
   settingsSubpage(L('حول التطبيق','About'), returnTo, () => {
     const card = el('div', null, app, 'card settings-compact-card about-settings-card');
     el('p', 'KINETIC CAR', card, 'about-brand');
-    el('p', L('إدارة وصيانة السيارات — نسخة تجريبية.','Vehicle management & maintenance — beta.'), card, 'note-text');
+    el('p', L('متابعة صيانة السيارات','Garage & Maintenance'), card, 'note-text');
     el('p', L('رقم إصدار التطبيق: ','App version: ') + APP_VERSION, card, 'note-text');
     el('p', L('التحديثات: ستظهر التحديثات عند توفر إصدار أحدث عبر قناة توزيع نسخة التطبيق.','Updates: a newer release will be provided through the app distribution channel when available.'), card, 'note-text');
     el('p', L('تسجيل الدخول برقم الهاتف متاح؛ الاشتراكات والدفع غير مفعّلة.','Phone sign-in is available; subscriptions and payments are not enabled.'), card, 'note-text');
