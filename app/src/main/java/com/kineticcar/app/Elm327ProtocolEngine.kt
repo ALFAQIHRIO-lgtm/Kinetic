@@ -21,6 +21,10 @@ class Elm327ProtocolEngine(
 ) : Closeable {
     private val commandLock = Any()
 
+    /** Selected ELM protocol after a valid ECU PID response; null until verified. */
+    @Volatile var verifiedProtocol: String? = null
+        private set
+
     init {
         require(responseTimeoutMs in 250L..30_000L) { "Response timeout is out of range" }
     }
@@ -37,10 +41,15 @@ class Elm327ProtocolEngine(
         executeValidated("04", allowClearCodes = true)
     }
 
-    private fun executeValidated(command: String, allowClearCodes: Boolean): Elm327Reply {
+    private fun executeValidated(
+        command: String,
+        allowClearCodes: Boolean,
+        timeoutMs: Long = responseTimeoutMs
+    ): Elm327Reply {
         val normalized = validateCommand(command, allowClearCodes)
         channel.write((normalized + "\r").toByteArray(Charsets.US_ASCII))
-        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(responseTimeoutMs)
+        require(timeoutMs in 250L..30_000L) { "Response timeout is out of range" }
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         val response = StringBuilder()
         var promptSeen = false
 
@@ -79,23 +88,53 @@ class Elm327ProtocolEngine(
         return Elm327Reply(normalized, raw, lines)
     }
 
-    /** A session is considered verified only after the adapter answers the supported-PIDs query. */
+    /**
+     * Initializes the adapter and discovers a working vehicle protocol.
+     *
+     * Automatic protocol selection remains first. If ATSP0 cannot obtain a valid
+     * Mode 01 PID bitmap, try a bounded set of common CAN and ISO/KWP protocols.
+     * The candidate sequence is deliberately finite and uses a shorter response
+     * deadline so a failed automatic search does not stall the UI session.
+     */
     @Throws(IOException::class)
-    fun verifyAdapter(): Elm327Reply {
+    fun verifyAdapter(): Elm327Reply = synchronized(commandLock) {
+        verifiedProtocol = null
         execute("ATZ")
         execute("ATE0")
         execute("ATL0")
         execute("ATS0")
         execute("ATH0")
-        execute("ATSP0")
-        val supported = execute("0100")
-        val normalized = supported.lines.joinToString(" ").replace(" ", "").uppercase()
-        val positivePidResponse = Regex("4100[0-9A-F]{8}").containsMatchIn(normalized)
-        if (!positivePidResponse || normalized.contains("NODATA") ||
-            normalized.contains("UNABLETOCONNECT") || normalized == "?") {
-            throw IOException("لم يتم التحقق من استجابة OBD-II صحيحة من المركبة.")
+
+        var lastFailure: IOException? = null
+        for (protocol in PROTOCOL_CANDIDATES) {
+            try {
+                execute("ATSP$protocol")
+                val supported = executeValidated(
+                    "0100",
+                    allowClearCodes = false,
+                    timeoutMs = if (protocol == "0") responseTimeoutMs else FALLBACK_RESPONSE_TIMEOUT_MS
+                )
+                if (hasValidSupportedPidBitmap(supported)) {
+                    verifiedProtocol = protocol
+                    return@synchronized supported
+                }
+                lastFailure = IOException("لم يتم التحقق من استجابة OBD-II صحيحة من المركبة.")
+            } catch (error: IOException) {
+                lastFailure = error
+            }
         }
-        return supported
+        throw IOException(
+            "تعذر اكتشاف بروتوكول OBD-II صالح بعد تجربة الاختيار التلقائي والبروتوكولات الشائعة.",
+            lastFailure
+        )
+    }
+
+    private fun hasValidSupportedPidBitmap(reply: Elm327Reply): Boolean {
+        val normalized = reply.lines.joinToString(" ").replace(" ", "").uppercase()
+        return Regex("4100[0-9A-F]{8}").containsMatchIn(normalized) &&
+            !normalized.contains("NODATA") &&
+            !normalized.contains("UNABLETOCONNECT") &&
+            normalized != "?"
     }
 
     private fun validateCommand(command: String, allowClearCodes: Boolean): String {
@@ -116,5 +155,8 @@ class Elm327ProtocolEngine(
         const val DEFAULT_RESPONSE_TIMEOUT_MS = 5_000L
         const val MAX_COMMAND_LENGTH = 8
         const val MAX_RESPONSE_CHARS = 8_192
+        const val FALLBACK_RESPONSE_TIMEOUT_MS = 2_000L
+        // 0=automatic; 6-9=CAN; 3-5=ISO/KWP variants.
+        val PROTOCOL_CANDIDATES = listOf("0", "6", "7", "8", "9", "3", "4", "5")
     }
 }
