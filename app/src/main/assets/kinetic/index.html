@@ -3601,7 +3601,7 @@ function carScreen(v) {
     onclick: () => partsScreen(v)
   });
   addMenuRow(menu, {
-    icon: '📈', title: L('السجل والتقارير', 'History & reports'),
+    icon: '📈', title: L('التقارير', 'Reports'),
     sub: L(`الإجمالي ${fmt(totalCost(v))} · ${fuelEconomy(v)}`, `Total ${fmt(totalCost(v))} · ${fuelEconomy(v)}`),
     onclick: () => reportsScreen(v, 'all', back)
   });
@@ -4480,7 +4480,7 @@ function buildICS() {
 
 let downloadCalendar = run => run();
 
-function reminders(returnTo = () => notices()) {
+function reminders(returnTo = home) {
   app.textContent = '';
   scrollTo(0, 0);
   renderTopBar(L('التنبيهات والتقويم', 'Reminders & Calendar'), returnTo);
