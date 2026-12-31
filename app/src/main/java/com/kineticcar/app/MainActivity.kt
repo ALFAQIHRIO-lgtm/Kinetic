@@ -114,11 +114,9 @@ class MainActivity : FragmentActivity() {
     private var pendingBackupContent: String? = null
     private var pendingNotificationRoute: String? = null
     private var pendingNotificationId: String? = null
-    private var pendingNotificationTitle: String? = null
-    private var pendingNotificationBody: String? = null
-    private var pendingNotificationType: String? = null
 
     private val vaultLockHandler = Handler(Looper.getMainLooper())
+    private var backgroundedAt = 0L
     private val lockVaultRunnable = Runnable {
         if (!isFinishing) {
             webView?.evaluateJavascript(
@@ -152,11 +150,6 @@ class MainActivity : FragmentActivity() {
         ensureNotificationChannel()
         pendingNotificationRoute = intent?.getStringExtra("kinetic_notification_route")
         pendingNotificationId = intent?.getStringExtra("kinetic_notification_id")
-        pendingNotificationTitle = intent?.getStringExtra("gcm.n.title")
-            ?: intent?.getStringExtra("gcm.notification.title") ?: intent?.getStringExtra("title")
-        pendingNotificationBody = intent?.getStringExtra("gcm.n.body")
-            ?: intent?.getStringExtra("gcm.notification.body") ?: intent?.getStringExtra("body")
-        pendingNotificationType = intent?.getStringExtra("type")
         val notificationFilter = IntentFilter(KineticNotificationStore.ACTION).apply {
             addAction(KineticFirebaseMessagingService.ACTION_FCM_TOKEN_CHANGED)
         }
@@ -306,7 +299,15 @@ class MainActivity : FragmentActivity() {
             this, session,
             { filename, content -> requestBackupSave(filename, content) },
             { requestBackupOpen() },
-            { approved ->
+            onDiagnosticResult = { requestId, result ->
+                webView?.post {
+                    webView?.evaluateJavascript(
+                        "window.onNativeDiagnosticResult && window.onNativeDiagnosticResult(" +
+                            JSONObject.quote(requestId) + "," + JSONObject.quote(result) + ")", null
+                    )
+                }
+            },
+            onClearCodesConfirmation = { approved ->
                 webView?.post {
                     webView?.evaluateJavascript(
                         "window.onNativeClearCodesConfirmation && window.onNativeClearCodesConfirmation($approved)", null
@@ -326,11 +327,6 @@ class MainActivity : FragmentActivity() {
         setIntent(intent)
         pendingNotificationRoute = intent.getStringExtra("kinetic_notification_route")
         pendingNotificationId = intent.getStringExtra("kinetic_notification_id")
-        pendingNotificationTitle = intent.getStringExtra("gcm.n.title")
-            ?: intent.getStringExtra("gcm.notification.title") ?: intent.getStringExtra("title")
-        pendingNotificationBody = intent.getStringExtra("gcm.n.body")
-            ?: intent.getStringExtra("gcm.notification.body") ?: intent.getStringExtra("body")
-        pendingNotificationType = intent.getStringExtra("type")
         dispatchPendingNotificationRoute()
     }
 
@@ -340,22 +336,10 @@ class MainActivity : FragmentActivity() {
         if (view.progress < 100) return
         pendingNotificationRoute = null
         val notificationId = pendingNotificationId
-        if (notificationId != null) {
-            KineticNotificationStore.markRead(this, notificationId)
-        } else {
-            val title = pendingNotificationTitle
-            val body = pendingNotificationBody
-            if (!title.isNullOrBlank() && !body.isNullOrBlank()) {
-                val saved = KineticNotificationStore.add(
-                    this, title, body, pendingNotificationType ?: "general", route
-                )
-                KineticNotificationStore.markRead(this, saved.optString("id"))
-            }
-        }
+        // Only messages already stored by our own service may appear in the inbox.
+        if (notificationId != null) KineticNotificationStore.markRead(this, notificationId)
         pendingNotificationId = null
-        pendingNotificationTitle = null
-        pendingNotificationBody = null
-        pendingNotificationType = null
+        if (route != "home" && route != "notifications") return
         view.post {
             view.evaluateJavascript(
                 "window.onNativeNotificationOpened && window.onNativeNotificationOpened(" + JSONObject.quote(route) + ")", null
@@ -501,6 +485,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onPause() {
         vaultLockHandler.removeCallbacks(lockVaultRunnable)
+        backgroundedAt = android.os.SystemClock.elapsedRealtime()
         vaultLockHandler.postDelayed(lockVaultRunnable, 60_000L)
         super.onPause()
     }
@@ -509,6 +494,12 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         vaultLockHandler.removeCallbacks(lockVaultRunnable)
+        // Handler delays pause during deep sleep; elapsedRealtime does not.
+        if (backgroundedAt > 0L &&
+            android.os.SystemClock.elapsedRealtime() - backgroundedAt >= 60_000L) {
+            lockVaultRunnable.run()
+        }
+        backgroundedAt = 0L
         // Detect permission changes made from Android App Info settings.
         if (webView?.progress == 100) syncNotificationPermissionFromSystem()
     }

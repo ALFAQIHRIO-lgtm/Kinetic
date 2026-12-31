@@ -99,9 +99,11 @@ class DiagnosticConnectionManager(
             next
         }
         if (listener != null) callbackDispatcher {
-            synchronized(lock) {
-                if (!closed) callbackGeneration.runIfCurrent(token) { listener.onDisconnected() }
+            val shouldNotify = synchronized(lock) {
+                !closed && callbackGeneration.isCurrent(token)
             }
+            // Never invoke external listener code while holding the manager lock.
+            if (shouldNotify) listener.onDisconnected()
         }
     }
 
@@ -126,9 +128,11 @@ class DiagnosticConnectionManager(
 
     private fun postForAttempt(attempt: Attempt, callback: () -> Unit) {
         callbackDispatcher {
-            synchronized(lock) {
-                if (!closed) callbackGeneration.runIfCurrent(attempt.generation) { callback() }
+            val shouldRun = synchronized(lock) {
+                !closed && callbackGeneration.isCurrent(attempt.generation)
             }
+            // Listener callbacks may close this manager; do not call them under its lock.
+            if (shouldRun) callback()
         }
     }
 

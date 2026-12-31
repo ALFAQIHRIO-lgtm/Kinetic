@@ -6257,21 +6257,42 @@ const KC_OBD2 = (() => {
     return (compact.match(/[0-9A-F]{2}/g)||[]).map(x=>parseInt(x,16)).filter(Number.isFinite);
   }
   function cleanResponse(s) {
-    return String(s||'').replace(/SEARCHING\.\.\./gi,'').replace(/[\r\n]/g,' ').replace(/>/g,' ').replace(/\s+/g,' ').trim();
+    return String(s||'').replace(/SEARCHING\.\.\./gi,'').replace(/>/g,' ').replace(/[\r\n]+/g,'\n').replace(/[^\S\n]+/g,' ').trim();
   }
   function decodeDtc(a,b) {
     if (a===0 && b===0) return null;
     const type=['P','C','B','U'][(a>>6)&3];
     return type+((a>>4)&3)+(a&15).toString(16).toUpperCase()+((b>>4)&15).toString(16).toUpperCase()+(b&15).toString(16).toUpperCase();
   }
-  function decodeDtcResponse(raw, mode) {
-    const bytes=parseHex(raw), marker=0x40+mode, idx=bytes.indexOf(marker), codes=[];
-    if(idx<0) return {raw,codes,positive:false};
-    for(let i=idx+1;i+1<bytes.length;i+=2) {
-      const code=decodeDtc(bytes[i],bytes[i+1]);
-      if(code && !codes.includes(code)) codes.push(code);
+  function dtcMessages(raw) {
+    // One entry per ECU reply; numbered lines are pieces of one long CAN reply.
+    const out=[]; let multi=null;
+    const flush=()=>{ if(multi){ out.push(multi.bytes.slice(0,multi.length)); multi=null; } };
+    for(const line of String(raw||'').toUpperCase().split(/[\r\n]+/)) {
+      const text=line.replace(/SEARCHING\.\.\.|BUS INIT:[ .]*OK|>/g,'').replace(/\s+/g,'');
+      if(/^[0-9A-F]{3}$/.test(text)) { flush(); multi={length:parseInt(text,16),bytes:[]}; continue; }
+      const part=text.match(/^[0-9A-F]:([0-9A-F]+)$/);
+      if(part && multi) { multi.bytes.push(...parseHex(part[1])); continue; }
+      flush();
+      if(/^([0-9A-F]{2})+$/.test(text)) out.push(parseHex(text));
     }
-    return {raw,codes,positive:true};
+    flush();
+    return out;
+  }
+  function decodeDtcResponse(raw, mode) {
+    const marker=0x40+mode, codes=[]; let positive=false;
+    for(const bytes of dtcMessages(raw)) {
+      if(bytes[0]!==marker) continue;
+      positive=true;
+      let data=bytes.slice(1);
+      // CAN replies carry a count byte (odd length); K-line/J1850 frames do not.
+      if(data.length%2===1) data=data.slice(1,1+data[0]*2);
+      for(let i=0;i+1<data.length;i+=2) {
+        const code=decodeDtc(data[i],data[i+1]);
+        if(code && !codes.includes(code)) codes.push(code);
+      }
+    }
+    return {raw,codes,positive};
   }
   function parsePidResponse(raw, mode, pid, count) {
     const bytes=parseHex(raw), marker=0x40+mode;
@@ -6288,6 +6309,23 @@ const KC_OBD2 = (() => {
     const out=[];
     for(let bit=0;bit<32;bit++) if(mask & (1 << (31-bit))) out.push(base+bit+1);
     return out;
+  }
+  async function discoverSupportedPids(firstResponse=null) {
+    const supported=new Set();
+    const first=firstResponse ?? await queued('0100',4500);
+    parseSupportedPids(first,0).forEach(pid=>supported.add(pid));
+    let base=0x20;
+    while(supported.has(base) && base<=0x60) {
+      let response;
+      try { response=await queued('01'+base.toString(16).padStart(2,'0').toUpperCase(),3500); }
+      catch { break; }
+      const next=parseSupportedPids(response,base);
+      next.forEach(pid=>supported.add(pid));
+      if(!next.length) break;
+      base+=0x20;
+    }
+    state.supportedPids=supported;
+    return supported;
   }
   const common = {
     P0100:['خلل في دائرة حساس تدفق الهواء MAF','متوسطة','الحساس أو الأسلاك أو تسريب هواء.'],
@@ -6345,6 +6383,19 @@ const KC_OBD2 = (() => {
     else if(c.writeValue) await c.writeValue(data);
     else throw new Error('قناة BLE لا تدعم الكتابة.');
   }
+  const nativeRequests=new Map(); let nativeSequence=0;
+  window.onNativeDiagnosticResult=(id,json)=>{const done=nativeRequests.get(id); if(done){nativeRequests.delete(id); done(json);}};
+  function nativeCommand(command) {
+    const bridge=window.KineticNative;
+    if(typeof bridge.executeDiagnosticCommandAsync!=='function')
+      return Promise.resolve(JSON.parse(bridge.executeDiagnosticCommand(command)));
+    return new Promise((resolve,reject)=>{
+      const id='c'+(++nativeSequence);
+      const timer=setTimeout(()=>{nativeRequests.delete(id);reject(new Error('انتهت مهلة استجابة قارئ OBD2.'));},20000);
+      nativeRequests.set(id,json=>{clearTimeout(timer);try{resolve(JSON.parse(json));}catch(e){reject(e);}});
+      if(bridge.executeDiagnosticCommandAsync(id,command)!=='accepted'){clearTimeout(timer);nativeRequests.delete(id);reject(new Error('تعذر تنفيذ أمر التشخيص.'));}
+    });
+  }
   async function writeCommand(cmd, timeout=2600, allowClearCodes=false) {
     const normalized=String(cmd||'').trim().toUpperCase();
     const adapterCommand=/^AT(?:Z|WS|E[01]|L[01]|S[01]|H[01]|SP[0-9A]|DP|DPN|RV|IGN|CAF[01]|CFC[01])$/.test(normalized);
@@ -6358,7 +6409,7 @@ const KC_OBD2 = (() => {
         throw new Error('يلزم تأكيد Android الأصلي قبل مسح الأكواد.');
     }
     if(state.native) {
-      const result=JSON.parse(window.KineticNative.executeDiagnosticCommand(normalized));
+      const result=await nativeCommand(normalized);
       if(!result.ok) throw new Error(result.error||'تعذر تنفيذ أمر التشخيص.');
       state.lastResponse=result.raw||'';
       return state.lastResponse;
@@ -6387,22 +6438,46 @@ const KC_OBD2 = (() => {
     commandQueue=task.catch(()=>{});
     return task;
   }
-  async function connectClassic(address) {
-    if(!window.KineticNative) throw new Error('الاتصال الأصلي متاح داخل تطبيق Kinetic Android فقط.');
-    const started=JSON.parse(window.KineticNative.connectClassic(address));
-    if(!started.accepted) throw new Error(started.error||'تعذر بدء اتصال Bluetooth Classic.');
-    state.native=true;
+  async function waitForClassicSession(displayName) {
+    state.native=true; state.connected=false; state.supportedPids.clear();
+    state.adapterName=displayName||'ELM327';
+    state.transport='Android Native · Bluetooth Classic SPP';
+    state.protocol='';
     const deadline=Date.now()+40000;
     while(Date.now()<deadline) {
       const status=JSON.parse(window.KineticNative.getDiagnosticStatus());
       if(status.state==='SESSION_READY') {
-        state.native=true; state.connected=true; state.adapterName=address; state.transport='Android Native · Bluetooth Classic SPP';
-        state.protocol='Automatic OBD-II'; return {name:state.adapterName,transport:state.transport};
+        state.native=true; state.connected=true;
+        state.protocol=status.verifiedProtocol ? ('OBD-II protocol '+status.verifiedProtocol) : 'Automatic OBD-II';
+        try { await discoverSupportedPids(); } catch { state.supportedPids.clear(); }
+        return {name:state.adapterName,transport:state.transport,protocol:state.protocol};
       }
-      if(status.state==='ERROR') throw new Error(status.lastError||'فشل التحقق من اتصال OBD-II.');
+      if(status.state==='ERROR') {
+        const message=status.lastError||'فشل التحقق من اتصال OBD-II.';
+        try { window.KineticNative.disconnect(); } catch {}
+        state.native=false; state.connected=false; state.adapterName=''; state.transport=''; state.protocol='';
+        state.supportedPids.clear();
+        throw new Error(message);
+      }
       await new Promise(resolve=>setTimeout(resolve,350));
     }
-    throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic.');
+    try { window.KineticNative.disconnect(); } catch {}
+    state.native=false; state.connected=false; state.adapterName=''; state.transport=''; state.protocol='';
+    state.supportedPids.clear();
+    throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic وتم إيقاف محاولة الاتصال.');
+  }
+  async function connectClassic(address) {
+    if(!window.KineticNative) throw new Error('الاتصال الأصلي متاح داخل تطبيق Kinetic Android فقط.');
+    const started=JSON.parse(window.KineticNative.connectClassic(address));
+    if(!started.accepted) throw new Error(started.error||'تعذر بدء اتصال Bluetooth Classic.');
+    return waitForClassicSession(address);
+  }
+  async function connectPairedClassic(handle, displayName) {
+    if(!window.KineticNative || typeof window.KineticNative.connectPairedClassic!=='function')
+      throw new Error('الاتصال بجهاز مقترن غير متاح في مكوّن Bluetooth الأصلي.');
+    const started=JSON.parse(window.KineticNative.connectPairedClassic(String(handle||'')));
+    if(!started.accepted) throw new Error(started.error||'تعذر بدء الاتصال بالجهاز المقترن.');
+    return waitForClassicSession(displayName);
   }
   async function connect() {
     if(!window.isSecureContext) throw new Error('يلزم فتح التطبيق عبر HTTPS حتى يسمح Android Chrome باتصال Bluetooth.');
@@ -6424,16 +6499,7 @@ const KC_OBD2 = (() => {
       const pid=await queued('0100',4500);
       const first=parseSupportedPids(pid,0);
       if(!/41\s*00/i.test(pid) || !first.length) throw new Error('لم تصل استجابة دعم OBD-II صحيحة من كمبيوتر السيارة.');
-      const supported=new Set(first);
-      let base=0x20;
-      while(supported.has(base)) {
-        const r=await queued('01'+base.toString(16).padStart(2,'0').toUpperCase(),3500);
-        const next=parseSupportedPids(r,base);
-        next.forEach(x=>supported.add(x));
-        if(!next.length) break;
-        base+=0x20; if(base>0x60) break;
-      }
-      state.supportedPids=supported;
+      const supported=await discoverSupportedPids(pid);
       state.protocol='Automatic OBD-II';
       return {name:state.adapterName,handshake:at,pids:pid,supportedPids:[...supported].sort((a,b)=>a-b),transport:state.transport};
     } catch(e) { disconnect(); throw e; }
@@ -6444,7 +6510,10 @@ const KC_OBD2 = (() => {
   }
   async function readCodes() { const r=await readDtcMode(3); state.lastCodes=r.codes; return r; }
   async function readAllCodes() {
-    const [stored,pending,permanent]=await Promise.all([readDtcMode(3),readDtcMode(7),readDtcMode(10)]);
+    const stored=await readDtcMode(3);
+    // Pending/permanent are optional on many cars and must not discard stored codes.
+    const optional=async mode=>{try{return await readDtcMode(mode);}catch(e){if(!state.connected)throw e;return {raw:String(e.message||e),codes:[],positive:false};}};
+    const pending=await optional(7), permanent=await optional(10);
     state.lastCodes=[...new Set([...stored.codes,...pending.codes,...permanent.codes])];
     return {stored,pending,permanent,codes:state.lastCodes};
   }
@@ -6514,7 +6583,7 @@ const KC_OBD2 = (() => {
     state.connected=false; state.server=null; state.characteristic=null; state.notifyChar=null; state.readChar=null;
     state.supportedPids.clear(); rx=''; notifyHandler=null;
   }
-  return {state,connect,connectClassic,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
+  return {state,connect,connectClassic,connectPairedClassic,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
 })();
 
 function obd2Screen(v, back = () => carScreen(v)) {
@@ -6578,15 +6647,35 @@ function obd2Screen(v, back = () => carScreen(v)) {
   if(!entries.length)el('p',L('ستظهر هنا نتائج الفحوصات المحفوظة لهذه السيارة.','Saved scans for this vehicle will appear here.'),history,'kc-obd-history-empty');
   entries.slice(0,8).forEach(x=>{const line=el('div',null,history,'kc-obd-history-row');const d=new Date(x.date);el('b',Number.isNaN(d.getTime())?'—':d.toLocaleString(AR?'ar-LY':'en-US'),line);el('small',L('العداد: ','Odometer: ')+(Number(x.odometer)||0)+' · '+L('الأكواد: ','Codes: ')+((x.codes||[]).join(', ')||L('لا يوجد','None')),line);});
 
-  function connectedUI(r){led.classList.add('is-on');statusText.textContent=L('متصل · اجتاز اختبار OBD-II','Connected · OBD-II handshake passed');adapter.textContent=(r?.name||KC_OBD2.state.adapterName||'OBD-II')+' · '+(r?.transport||KC_OBD2.state.transport);connectBtn.disabled=true;disconnectBtn.disabled=false;resultBadge.textContent=L('متصل','Connected');}
-  function disconnectedUI(message){led.classList.remove('is-on');statusText.textContent=message||L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect');adapter.textContent=L('لم يتم اختيار قارئ بعد','No adapter selected');connectBtn.disabled=false;disconnectBtn.disabled=true;resultBadge.textContent=L('غير متصل','Offline');}
+  let classicSessionMonitor=null;
+  function stopClassicSessionMonitor(){if(classicSessionMonitor!==null){clearInterval(classicSessionMonitor);classicSessionMonitor=null;}}
+  function startClassicSessionMonitor(){
+    stopClassicSessionMonitor();
+    if(!KC_OBD2.state.native||!KC_OBD2.state.connected||!window.KineticNative||typeof window.KineticNative.getDiagnosticStatus!=='function')return;
+    classicSessionMonitor=setInterval(()=>{
+      if(!shell.isConnected){stopClassicSessionMonitor();return;}
+      if(!KC_OBD2.state.native||!KC_OBD2.state.connected){stopClassicSessionMonitor();return;}
+      let status;
+      try{status=JSON.parse(window.KineticNative.getDiagnosticStatus()||'{}');}
+      catch(_){return;}
+      if(status.state==='SESSION_READY')return;
+      const message=status.lastError||L('انقطع اتصال قارئ OBD2. أعد الاتصال للمتابعة.','The OBD2 adapter connection was lost. Reconnect to continue.');
+      stopClassicSessionMonitor();
+      KC_OBD2.disconnect();
+      disconnectedUI(message);
+      toast(message);
+    },1500);
+  }
+  function setTransportControlsLocked(locked){deviceMode.disabled=locked;pairedDeviceSelect.disabled=locked;}
+  function connectedUI(r){setTransportControlsLocked(true);led.classList.add('is-on');statusText.textContent=L('متصل · اجتاز اختبار OBD-II','Connected · OBD-II handshake passed');adapter.textContent=(r?.name||KC_OBD2.state.adapterName||'OBD-II')+' · '+(r?.transport||KC_OBD2.state.transport);connectBtn.disabled=true;disconnectBtn.disabled=false;resultBadge.textContent=L('متصل','Connected');startClassicSessionMonitor();}
+  function disconnectedUI(message){stopClassicSessionMonitor();setTransportControlsLocked(false);led.classList.remove('is-on');statusText.textContent=message||L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect');adapter.textContent=L('لم يتم اختيار قارئ بعد','No adapter selected');connectBtn.disabled=false;disconnectBtn.disabled=true;rpmValue.textContent='—';speedValue.textContent='—';coolantValue.textContent='—';resultBody.textContent='';el('div',L('اتصل بقارئ OBD2 ثم ابدأ بفحص الأكواد أو قراءة البيانات الحية.','Connect an OBD2 adapter, then scan fault codes or read live data.'),resultBody,'kc-obd-empty');resultBadge.textContent=L('غير متصل','Offline');}
   function saveHistory(item){v.obd2History=Array.isArray(v.obd2History)?v.obd2History:[];v.obd2History.unshift(Object.assign({date:new Date().toISOString(),odometer:Number(v.current)||0},item));v.obd2History=v.obd2History.slice(0,30);save();}
   function showCodes(r){
     resultBody.textContent='';
     const groups=[[L('أكواد مخزنة','Stored codes'),r.stored],[L('أكواد معلّقة','Pending codes'),r.pending],[L('أكواد دائمة','Permanent codes'),r.permanent]];
-    const total=r.codes.length;resultBadge.textContent=total?L(total+' كود مسجل',total+' codes found'):L('لا توجد أكواد','No fault codes');
-    if(!total)el('div',L('لم تُرجع وحدة التحكم أي أكواد في الفئات المقروءة. هذا لا يعني فحص جميع وحدات السيارة.','No codes were returned in the supported categories. This does not mean every vehicle module was scanned.'),resultBody,'kc-obd-clean');
-    groups.forEach(([label,g])=>{const group=el('div',null,resultBody,'kc-obd-code-group');el('h4',label+' · '+g.codes.length,group);if(!g.codes.length){el('p',L('لا توجد أكواد أو لم تُرجع الوحدة بيانات.','No codes returned.'),group,'kc-obd-muted');return;}g.codes.forEach(code=>{const d=KC_OBD2.describe(code);const c=el('article',null,group,'kc-obd-code');const top=el('div',null,c,'kc-obd-code-top');el('b',code,top);el('span',d.risk,top,'kc-obd-risk');el('p',d.description,c);el('small',L('أسباب محتملة: ','Possible causes: ')+d.causes,c);});});
+    const total=r.codes.length;resultBadge.textContent=total?L(total+' كود مسجل',total+' codes found'):r.stored.positive?L('لا توجد أكواد','No fault codes'):L('لم يكتمل الفحص','Scan incomplete');
+    if(!total&&r.stored.positive)el('div',L('لم تُرجع وحدة التحكم أي أكواد في الفئات المقروءة. هذا لا يعني فحص جميع وحدات السيارة.','No codes were returned in the supported categories. This does not mean every vehicle module was scanned.'),resultBody,'kc-obd-clean');
+    groups.forEach(([label,g])=>{const group=el('div',null,resultBody,'kc-obd-code-group');el('h4',label+' · '+g.codes.length,group);if(!g.codes.length){el('p',g.positive?L('لا توجد أكواد.','No codes.'):L('لم ترد الوحدة على هذا الفحص.','No answer for this check.'),group,'kc-obd-muted');return;}g.codes.forEach(code=>{const d=KC_OBD2.describe(code);const c=el('article',null,group,'kc-obd-code');const top=el('div',null,c,'kc-obd-code-top');el('b',code,top);el('span',d.risk,top,'kc-obd-risk');el('p',d.description,c);el('small',L('أسباب محتملة: ','Possible causes: ')+d.causes,c);});});
   }
   function showLive(rows){
     resultBody.textContent='';resultBadge.textContent=L(rows.length+' قراءة',rows.length+' readings');
@@ -6608,7 +6697,11 @@ function obd2Screen(v, back = () => carScreen(v)) {
     try{
       const result=JSON.parse(window.KineticNative.getPairedDevices());
       if(!result.ok)throw new Error(result.error);
-      result.devices.forEach(d=>{const option=el('option',d.name+' · '+d.id,pairedDeviceSelect);option.value=d.id;});
+      result.devices.forEach(d=>{
+        if(!d||typeof d.id!=='string'||!d.id) return;
+        const option=el('option',d.name+' · '+(d.transport||'CLASSIC'),pairedDeviceSelect);
+        option.value=d.id;
+      });
       if(!result.devices.length)el('option',L('لا توجد أجهزة مقترنة — اربط القارئ من إعدادات Android','No paired devices — pair your adapter in Android Settings'),pairedDeviceSelect).disabled=true;
     }catch(e){toast(L('تعذر قراءة أجهزة Bluetooth. تحقق من الأذونات.','Could not read Bluetooth devices. Check permissions.'));}
   }
@@ -6621,6 +6714,7 @@ function obd2Screen(v, back = () => carScreen(v)) {
   };
   connectBtn.onclick=async()=>{
     connectBtn.disabled=true;
+    setTransportControlsLocked(true);
     try{
       let r;
       if(deviceMode.value==='classic'){
@@ -6631,7 +6725,9 @@ function obd2Screen(v, back = () => carScreen(v)) {
         const address=pairedDeviceSelect.value;
         if(!address)throw new Error(L('اختر قارئاً مقترناً أولاً.','Select a paired adapter first.'));
         statusText.textContent=L('جارٍ الاتصال والتحقق من بروتوكول OBD-II…','Connecting and verifying OBD-II protocol…');
-        r=await KC_OBD2.connectClassic(address);
+        if(typeof window.KineticNative.connectPairedClassic!=='function')
+          throw new Error(L('يلزم تحديث مكوّن Bluetooth الأصلي.','The native Bluetooth component must be updated.'));
+        r=await KC_OBD2.connectPairedClassic(address,pairedDeviceSelect.options[pairedDeviceSelect.selectedIndex]?.textContent||'ELM327');
       }else{
         statusText.textContent=L('جارٍ البحث عن قارئ BLE…','Searching for BLE adapter…');
         r=await KC_OBD2.connect();

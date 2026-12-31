@@ -1,6 +1,7 @@
 package com.kineticcar.app
 
 import android.app.Activity
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,6 +28,35 @@ class KineticWebBridgeTest {
             assertTrue(capabilities.contains("\"rawTransportAccess\":false"))
             assertTrue(capabilities.contains("\"diagnosticCommandApi\":true"))
             assertTrue(capabilities.contains("\"xtoolA30mProtocolVerified\":false"))
+        } finally {
+            bridge.close()
+        }
+    }
+
+    @Test
+    fun diagnosticStatusReportsStableLifecycleFieldsAcrossFailureAndReset() {
+        val session = DiagnosticSessionController()
+        val bridge = KineticWebBridge(mock(Activity::class.java), session)
+        try {
+            val initial = JSONObject(bridge.getDiagnosticStatus())
+            assertEquals("IDLE", initial.getString("state"))
+            assertTrue(!initial.getBoolean("canSendDiagnosticCommands"))
+            assertEquals("", initial.getString("lastError"))
+            assertEquals("", initial.getString("verifiedProtocol"))
+
+            session.fail("Bluetooth transport disconnected")
+            val failed = JSONObject(bridge.getDiagnosticStatus())
+            assertEquals("ERROR", failed.getString("state"))
+            assertEquals("Bluetooth transport disconnected", failed.getString("lastError"))
+            assertTrue(!failed.getBoolean("canSendDiagnosticCommands"))
+            assertEquals("", failed.getString("verifiedProtocol"))
+
+            session.reset()
+            val reset = JSONObject(bridge.getDiagnosticStatus())
+            assertEquals("IDLE", reset.getString("state"))
+            assertEquals("", reset.getString("lastError"))
+            assertTrue(!reset.getBoolean("canSendDiagnosticCommands"))
+            assertEquals("", reset.getString("verifiedProtocol"))
         } finally {
             bridge.close()
         }

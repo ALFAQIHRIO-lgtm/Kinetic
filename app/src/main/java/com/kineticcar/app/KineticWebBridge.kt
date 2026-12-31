@@ -12,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Privileged bridge for the trusted, app-owned WebView.
@@ -23,14 +24,20 @@ class KineticWebBridge(
     private val session: DiagnosticSessionController,
     private val requestBackupSave: (String, String) -> Boolean = { _, _ -> false },
     private val requestBackupOpen: () -> Boolean = { false },
+    private val onDiagnosticResult: (String, String) -> Unit = { _, _ -> },
     private val onClearCodesConfirmation: (Boolean) -> Unit = { _ -> }
 ) {
     @Volatile private var clearCodesApprovalExpiresAt = 0L
     private val discovery by lazy { AndroidObdDeviceDiscovery(activity) }
     private val protocolWorker = Executors.newSingleThreadExecutor()
+    private val commandWorker = Executors.newSingleThreadExecutor()
     @Volatile private var manager: DiagnosticConnectionManager? = null
     @Volatile private var activeTransport: AndroidBluetoothClassicTransport? = null
     @Volatile private var engine: Elm327ProtocolEngine? = null
+    private val diagnosticGeneration = AtomicLong(0)
+    private val diagnosticCommandLock = Any()
+    // Opaque, short-lived picker handles keep Bluetooth MAC addresses out of the WebView.
+    private val pairedClassicHandles = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     @JavascriptInterface
     fun saveBackupFile(filename: String, content: String): String {
@@ -113,7 +120,7 @@ class KineticWebBridge(
                 )
             }
             val notification = android.app.Notification.Builder(activity, NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(com.kineticcar.app.R.mipmap.ic_launcher)
+                .setSmallIcon(com.kineticcar.app.R.drawable.ic_stat_kinetic)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(android.app.Notification.BigTextStyle().bigText(body))
@@ -272,7 +279,8 @@ class KineticWebBridge(
     fun getDiagnosticStatus(): String = JSONObject()
         .put("state", session.state.name)
         .put("canSendDiagnosticCommands", session.canSendDiagnosticCommands)
-        .put("lastError", session.lastError)
+        .put("lastError", session.lastError ?: "")
+        .put("verifiedProtocol", engine?.verifiedProtocol ?: "")
         .toString()
 
     @JavascriptInterface
@@ -305,8 +313,8 @@ class KineticWebBridge(
     fun requestBluetoothPermissions() {
         activity.runOnUiThread {
             val requested = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-            } else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
+            } else emptyArray<String>()
             val missing = requested.filter {
                 activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
             }
@@ -318,8 +326,17 @@ class KineticWebBridge(
 
     @JavascriptInterface
     fun getPairedDevices(): String = try {
+        pairedClassicHandles.clear()
         val devices = JSONArray()
-        discovery.pairedClassicDevices().forEach { devices.put(it.toJson()) }
+        discovery.pairedClassicDevices().forEach { device ->
+            val handle = UUID.randomUUID().toString()
+            pairedClassicHandles[handle] = device.id
+            devices.put(JSONObject()
+                .put("id", handle)
+                .put("name", device.name)
+                .put("transport", device.transport)
+                .put("bonded", device.bonded))
+        }
         JSONObject().put("ok", true).put("devices", devices).toString()
     } catch (_: SecurityException) {
         JSONObject().put("ok", false).put("error", "BLUETOOTH_PERMISSION_REQUIRED").toString()
@@ -327,19 +344,34 @@ class KineticWebBridge(
         JSONObject().put("ok", false).put("error", "BLUETOOTH_UNAVAILABLE").toString()
     }
 
+    /** Connects only to a device handle issued by the latest native paired-device listing. */
+    @JavascriptInterface
+    fun connectPairedClassic(deviceHandle: String): String {
+        val address = pairedClassicHandles[deviceHandle]
+            ?: return errorJson("PAIRED_DEVICE_SELECTION_EXPIRED")
+        return connectClassic(address)
+    }
+
     /** Starts a Classic SPP connection to a paired device; protocol verification runs off the UI thread. */
     @JavascriptInterface
-    fun connectClassic(deviceAddress: String): String {
-        if (!deviceAddress.matches(Regex("(?i)[0-9A-F]{2}(:[0-9A-F]{2}){5}"))) {
-            return errorJson("INVALID_DEVICE_ADDRESS")
+    fun connectClassic(deviceAddress: String): String = synchronized(diagnosticCommandLock) {
+        // Android's picker normally supplies a colon-separated MAC. Normalize harmless
+        // formatting differences (surrounding whitespace / hyphen separators) before
+        // validation so a valid paired adapter is not rejected by the bridge.
+        val normalizedAddress = deviceAddress.trim().replace('-', ':').uppercase(java.util.Locale.ROOT)
+        if (!normalizedAddress.matches(Regex("[0-9A-F]{2}(:[0-9A-F]{2}){5}"))) {
+            return@synchronized errorJson("INVALID_DEVICE_ADDRESS")
         }
-        return try {
+        try {
             requireConnectPermission()
             val adapter = activity.getSystemService(BluetoothManager::class.java)?.adapter
-                ?: return errorJson("BLUETOOTH_UNAVAILABLE")
-            val device = adapter.bondedDevices.firstOrNull { it.address.equals(deviceAddress, true) }
-                ?: return errorJson("DEVICE_NOT_PAIRED")
+                ?: return@synchronized errorJson("BLUETOOTH_UNAVAILABLE")
+            val device = adapter.bondedDevices.firstOrNull {
+                it.address.equals(normalizedAddress, true)
+            }
+                ?: return@synchronized errorJson("DEVICE_NOT_PAIRED")
             disconnectInternal()
+            val attempt = diagnosticGeneration.incrementAndGet()
             session.reset()
             session.moveTo(DiagnosticSessionState.PERMISSION_GRANTED)
             session.moveTo(DiagnosticSessionState.DEVICE_PAIRED)
@@ -347,45 +379,81 @@ class KineticWebBridge(
 
             val transport = AndroidBluetoothClassicTransport()
             activeTransport = transport
-            val connection = DiagnosticConnectionManager(
-                transportFactory = { transport }
-            )
+            val connection = DiagnosticConnectionManager(transportFactory = { transport })
             manager = connection
             connection.connect(device, SPP_UUID, listener = object : DiagnosticConnectionManager.Listener {
                 override fun onConnecting() = Unit
 
                 override fun onConnected() {
-                    if (!session.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTED)) {
-                        disconnectInternal()
-                        return
+                    val shouldVerify = synchronized(diagnosticCommandLock) {
+                        diagnosticGeneration.get() == attempt &&
+                            session.moveTo(DiagnosticSessionState.TRANSPORT_CONNECTED) &&
+                            session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED)
                     }
-                    session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED)
+                    if (!shouldVerify) return
                     protocolWorker.execute {
+                        var protocol: Elm327ProtocolEngine? = null
                         try {
-                            val protocol = Elm327ProtocolEngine(DiagnosticTransportElmChannel(transport))
-                            engine = protocol
-                            protocol.verifyAdapter()
-                            if (session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFIED)) {
-                                session.moveTo(DiagnosticSessionState.SESSION_READY)
-                            } else {
-                                protocol.close()
-                                session.fail("تعذر تثبيت حالة جلسة التشخيص.")
+                            val current = Elm327ProtocolEngine(
+                                DiagnosticTransportElmChannel(transport) { error ->
+                                    handleDiagnosticTransportFailure(attempt, transport, error)
+                                }
+                            )
+                            protocol = current
+                            val installed = synchronized(diagnosticCommandLock) {
+                                if (diagnosticGeneration.get() == attempt &&
+                                    session.state == DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED &&
+                                    activeTransport === transport) {
+                                    engine = current
+                                    true
+                                } else false
+                            }
+                            if (!installed) {
+                                current.close()
+                                return@execute
+                            }
+                            current.verifyAdapter()
+                            val ready = synchronized(diagnosticCommandLock) {
+                                diagnosticGeneration.get() == attempt &&
+                                    engine === current &&
+                                    session.state == DiagnosticSessionState.PROTOCOL_VERIFICATION_REQUIRED &&
+                                    session.moveTo(DiagnosticSessionState.PROTOCOL_VERIFIED) &&
+                                    session.moveTo(DiagnosticSessionState.SESSION_READY)
+                            }
+                            if (!ready) {
+                                synchronized(diagnosticCommandLock) {
+                                    if (engine === current && diagnosticGeneration.get() == attempt) engine = null
+                                }
+                                current.close()
                             }
                         } catch (error: Exception) {
-                            engine?.close()
-                            engine = null
-                            session.fail(error.message ?: "فشل التحقق من بروتوكول OBD-II.")
+                            failDiagnosticAttempt(
+                                attempt,
+                                transport,
+                                protocol,
+                                error.message ?: "فشل التحقق من بروتوكول OBD-II."
+                            )
                         }
                     }
                 }
 
                 override fun onFailure(message: String) {
-                    session.fail(message)
+                    failDiagnosticAttempt(attempt, transport, null, message)
                 }
 
                 override fun onDisconnected() {
-                    engine = null
-                    session.reset()
+                    synchronized(diagnosticCommandLock) {
+                        if (diagnosticGeneration.get() == attempt && activeTransport === transport) {
+                            diagnosticGeneration.incrementAndGet()
+                            try { engine?.close() } catch (_: Exception) { }
+                            engine = null
+                            manager?.close()
+                            manager = null
+                            try { transport.close() } catch (_: Exception) { }
+                            activeTransport = null
+                            session.reset()
+                        }
+                    }
                 }
             })
             JSONObject().put("accepted", true).put("state", session.state.name).toString()
@@ -423,19 +491,42 @@ class KineticWebBridge(
 
     @JavascriptInterface
     fun executeDiagnosticCommand(command: String): String {
-        if (!session.canSendDiagnosticCommands) return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
-        return try {
-            val normalized = command.trim().uppercase()
-            val reply = if (normalized == "04") {
-                if (consumeClearCodesApproval() != "approved") return errorJson("NATIVE_CONFIRMATION_REQUIRED")
-                engine?.executeConfirmedClearCodes() ?: return errorJson("DIAGNOSTIC_ENGINE_UNAVAILABLE")
-            } else {
-                engine?.execute(command) ?: return errorJson("DIAGNOSTIC_ENGINE_UNAVAILABLE")
+        var attempt = 0L
+        var selected: Elm327ProtocolEngine? = null
+        val clearCodes = command.trim() == "04"
+        // The lock covers state checks only, so disconnect never waits for a slow adapter.
+        synchronized(diagnosticCommandLock) {
+            val current = engine
+            if (!session.canSendDiagnosticCommands || current == null) {
+                return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
             }
-            JSONObject().put("ok", true).put("command", reply.command)
+            if (clearCodes && consumeClearCodesApproval() != "approved") {
+                return errorJson("NATIVE_CONFIRMATION_REQUIRED")
+            }
+            attempt = diagnosticGeneration.get()
+            selected = current
+        }
+        val commandEngine = selected ?: return errorJson("DIAGNOSTIC_SESSION_NOT_READY")
+        return try {
+            val reply = if (clearCodes) commandEngine.executeConfirmedClearCodes()
+                else commandEngine.execute(command)
+            if (diagnosticGeneration.get() != attempt) errorJson("DIAGNOSTIC_SESSION_CHANGED")
+            else JSONObject().put("ok", true).put("command", reply.command)
                 .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
         } catch (error: Exception) {
             errorJson(error.message ?: "DIAGNOSTIC_COMMAND_FAILED")
+        }
+    }
+
+    /** Non-blocking variant: the result is delivered to window.onNativeDiagnosticResult. */
+    @JavascriptInterface
+    fun executeDiagnosticCommandAsync(requestId: String, command: String): String {
+        if (!requestId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) return "rejected"
+        return try {
+            commandWorker.execute { onDiagnosticResult(requestId, executeDiagnosticCommand(command)) }
+            "accepted"
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            "rejected"
         }
     }
 
@@ -448,16 +539,61 @@ class KineticWebBridge(
     fun close() {
         disconnectInternal()
         protocolWorker.shutdownNow()
+        commandWorker.shutdownNow()
     }
 
     private fun disconnectInternal() {
-        try { engine?.close() } catch (_: Exception) { }
-        engine = null
-        manager?.close()
-        manager = null
-        try { activeTransport?.close() } catch (_: Exception) { }
-        activeTransport = null
-        session.reset()
+        synchronized(diagnosticCommandLock) {
+            diagnosticGeneration.incrementAndGet()
+            clearCodesApprovalExpiresAt = 0L
+            try { engine?.close() } catch (_: Exception) { }
+            engine = null
+            manager?.close()
+            manager = null
+            try { activeTransport?.close() } catch (_: Exception) { }
+            activeTransport = null
+            session.reset()
+        }
+    }
+
+    /** Close every resource owned by a failed protocol-verification attempt. */
+    private fun failDiagnosticAttempt(
+        attempt: Long,
+        transport: AndroidBluetoothClassicTransport,
+        protocol: Elm327ProtocolEngine?,
+        message: String
+    ) {
+        synchronized(diagnosticCommandLock) {
+            if (diagnosticGeneration.get() != attempt || activeTransport !== transport) return
+            diagnosticGeneration.incrementAndGet()
+            if (engine === protocol) engine = null
+            try { protocol?.close() } catch (_: Exception) { }
+            manager?.close()
+            manager = null
+            try { transport.close() } catch (_: Exception) { }
+            if (activeTransport === transport) activeTransport = null
+            session.fail(message.take(180).ifBlank { "فشل التحقق من بروتوكول OBD-II." })
+        }
+    }
+
+    private fun handleDiagnosticTransportFailure(
+        attempt: Long,
+        transport: AndroidBluetoothClassicTransport,
+        error: java.io.IOException
+    ) {
+        synchronized(diagnosticCommandLock) {
+            if (diagnosticGeneration.get() != attempt || activeTransport !== transport) return
+            diagnosticGeneration.incrementAndGet()
+            val failedEngine = engine
+            engine = null
+            try { failedEngine?.close() } catch (_: Exception) { }
+            manager?.close()
+            manager = null
+            try { transport.close() } catch (_: Exception) { }
+            if (activeTransport === transport) activeTransport = null
+            session.fail(error.message?.take(180)?.ifBlank { "انقطع اتصال قارئ OBD2." }
+                ?: "انقطع اتصال قارئ OBD2.")
+        }
     }
 
     private fun requireConnectPermission() {
