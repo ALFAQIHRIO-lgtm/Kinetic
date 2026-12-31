@@ -24,9 +24,10 @@ The repository contains an Android Gradle application module:
 - Compile / target SDK: 35
 - Minimum SDK: 26
 - Java toolchain in CI: JDK 17
-- Preview version: `5.7.1-android-preview`
+- Android version: `V6.0.0 beta android- release- test167` (`versionCode` 15)
+- Configured application ID: `com.kineticcar.app.preview574.test165` (`namespace`: `com.kineticcar.app`)
 
-The Android launcher hosts the packaged Kinetic web UI through a restricted WebView. The Android asset copy includes platform-specific cleanup and an OBD2 BLE availability guard; the root web UI remains the approved baseline. Native RFCOMM transport and diagnostic session components remain an additive foundation; they do not yet provide a validated vehicle diagnostic session or XTOOL-specific protocol adapter.
+The Android launcher hosts the packaged Kinetic web UI through a restricted WebView. The Android asset copy is platform-specific and includes Android-specific cleanup and OBD2 integration. Native Bluetooth Classic SPP transport, an ELM327 protocol engine, and a strict diagnostic session gate are implemented. Generic ELM327 operation is not evidence of XTOOL A30M compatibility.
 
 ## 3. Diagnostic architecture
 
@@ -39,9 +40,9 @@ The Android launcher hosts the packaged Kinetic web UI through a restricted WebV
 - byte-oriented read and write;
 - close / resource release.
 
-`AndroidBluetoothClassicTransport` implements Android Bluetooth Classic RFCOMM socket handling. It deliberately does not select a vendor UUID, invent protocol framing, or send diagnostic commands.
+`AndroidBluetoothClassicTransport` implements Android Bluetooth Classic RFCOMM socket handling. The current bridge uses the standard SPP UUID and routes protocol traffic through `Elm327ProtocolEngine` / `DiagnosticTransportElmChannel`.
 
-The UUID must come from verified documentation or an independently validated device-specific specification. A generic SPP UUID must not be treated as the A30M UUID without evidence.
+The standard SPP UUID and generic ELM327 protocol must not be treated as a verified XTOOL A30M UUID or protocol. A30M-specific interoperability remains unverified.
 
 ### 3.2 Connection manager
 
@@ -80,11 +81,11 @@ The controller uses these states:
 - `SESSION_READY`
 - `ERROR`
 
-The command gate is intentionally strict: `canSendDiagnosticCommands` is true only in `SESSION_READY`. The current A30M path has no verified protocol implementation, so it must not be represented as a ready diagnostic session.
+The command gate is intentionally strict: `canSendDiagnosticCommands` is true only in `SESSION_READY`, after the generic ELM327 adapter verification succeeds. This is not an A30M-specific protocol verification and must not be represented as proof of A30M compatibility.
 
 ## 5. Android Bluetooth permissions and UI
 
-The Android manifest includes legacy Bluetooth permissions with their SDK bounds and the Android 12+ connect permission. The current Android launcher hosts the app-owned Kinetic web UI in a restricted WebView. The generic RFCOMM transport and connection manager remain native foundations; no A30M service UUID or protocol has been enabled. Pairing/discovery and the device-specific connection flow are not treated as complete simply because a device appears in the paired list.
+The Android manifest includes legacy Bluetooth permissions with their SDK bounds and the Android 12+ connect permission. The current Android launcher hosts the app-owned Kinetic web UI in a restricted WebView. The Android bridge can list already-paired Classic devices and initiate a standard SPP connection. The ELM327 protocol handshake must complete before the session becomes ready. No A30M-specific service UUID or protocol has been enabled; a paired-device listing alone does not prove adapter compatibility.
 
 The user interface reports session/transport states and does not fabricate live vehicle data, DTC results or a successful A30M connection.
 
