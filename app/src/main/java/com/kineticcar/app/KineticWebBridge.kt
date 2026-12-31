@@ -139,6 +139,18 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
+    fun cancelLocalNotification(notificationId: String): String {
+        if (notificationId.isBlank() || notificationId.length > 128) return "rejected"
+        return try {
+            activity.getSystemService(android.app.NotificationManager::class.java)
+                .cancel(notificationId.hashCode())
+            "cancelled"
+        } catch (_: Exception) {
+            "failed"
+        }
+    }
+
+    @JavascriptInterface
     fun getRemoteNotifications(): String =
         KineticNotificationStore.list(activity.applicationContext).toString()
 
