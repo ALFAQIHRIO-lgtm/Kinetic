@@ -1622,6 +1622,157 @@ main:not(.home-layout) select{
   box-shadow:inset 0 0 0 1px rgba(255,232,170,.07) !important;
 }
 
+
+
+/* Build 317 — align OBD2 console with the shared Kinetic visual system */
+.kc-obd-shell{
+  gap:12px;
+  padding:0 0 28px;
+  color:var(--ink);
+}
+.kc-obd-hero{
+  padding:17px 16px;
+  border-radius:var(--radius);
+  border:1px solid var(--border-strong);
+  background:linear-gradient(145deg,var(--surface-2),var(--surface-solid));
+  box-shadow:var(--shadow-sm);
+  color:var(--ink);
+}
+.kc-obd-hero:after{border-color:var(--border-strong);opacity:.55}
+.kc-obd-hero-top{gap:12px}
+.kc-obd-engine-icon{
+  width:52px;height:52px;border-radius:15px;
+  background:var(--accent-soft);color:var(--accent);
+  font-size:30px;box-shadow:none;border:1px solid var(--border-strong);
+}
+.kc-obd-eyebrow{font-size:10px;letter-spacing:1.2px;color:var(--accent)}
+.kc-obd-hero h2{margin:3px 0;font-size:21px;line-height:1.3;color:var(--ink)}
+.kc-obd-hero p{color:var(--mut);font-size:12px;line-height:1.6}
+.kc-obd-protocol{
+  margin-top:13px;padding:6px 10px;
+  border:1px solid var(--border);background:var(--surface);
+  color:var(--mut);font-size:10px;
+}
+.kc-obd-connection,.kc-obd-results,.kc-obd-history{
+  padding:14px;
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  background:var(--surface);
+  color:var(--ink);
+  box-shadow:var(--shadow-sm);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+.kc-obd-connection-head{gap:11px}
+.kc-obd-connection-copy b{font-size:14px;color:var(--ink)}
+.kc-obd-connection-copy span{font-size:12px;color:var(--mut);line-height:1.5}
+.kc-obd-adapter{
+  margin:12px 0;padding:10px 11px;
+  border:1px solid var(--border);background:var(--surface-2);
+  color:var(--ink-soft);overflow-wrap:anywhere;
+}
+.kc-obd-compatibility{
+  margin:0 0 12px;padding:10px 11px;
+  border:1px solid var(--border);background:var(--amber-soft);
+  color:var(--amber);font-size:11px;line-height:1.65;
+}
+.kc-obd-device-label{
+  display:block;margin:0 0 6px;
+  color:var(--ink-soft);font-size:13px;font-weight:700;
+}
+.kc-obd-device-select{
+  display:block;width:100%;min-height:44px;
+  margin:0 0 11px;padding:10px 12px;
+  border:1px solid var(--border-strong);
+  border-radius:13px;background:var(--surface-2);
+  color:var(--ink);font-size:14px;
+}
+.kc-obd-connect-actions{gap:8px;align-items:stretch}
+.kc-obd-connect,.kc-obd-disconnect{
+  min-height:44px;border-radius:13px!important;
+  padding:10px 12px;font-size:13px;
+}
+.kc-obd-metrics{gap:8px}
+.kc-obd-metric{
+  gap:4px;min-height:112px;padding:11px 5px;
+  border:1px solid var(--border);border-radius:16px;
+  background:var(--surface);color:var(--ink);
+  box-shadow:var(--shadow-sm);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.kc-obd-metric-icon{font-size:18px;color:var(--accent)}
+.kc-obd-metric small{font-size:10px;color:var(--mut);line-height:1.4}
+.kc-obd-metric b{font-size:clamp(19px,5.5vw,24px);line-height:1.25;color:var(--ink)}
+.kc-obd-metric .kc-obd-unit{color:var(--accent)}
+.kc-obd-section-head,.kc-obd-result-head{gap:8px;flex-wrap:wrap}
+.kc-obd-section-head h3,.kc-obd-result-head h3,.kc-obd-history h3{
+  color:var(--ink);font-size:15px;font-weight:800;
+}
+.kc-obd-section-note{color:var(--mut);font-size:10px}
+.kc-obd-actions{gap:8px}
+.kc-obd-action{
+  min-height:78px;gap:9px;padding:10px;
+  border:1px solid var(--border);border-radius:16px;
+  background:var(--surface);color:var(--ink);
+  box-shadow:var(--shadow-sm);
+}
+.kc-obd-action.is-primary{
+  border-color:var(--border-strong);
+  background:var(--accent-soft);
+  box-shadow:var(--shadow-sm);
+}
+.kc-obd-action-icon{
+  width:36px;height:36px;border-radius:11px;
+  background:var(--surface-2);border:1px solid var(--border);
+  color:var(--accent);font-size:21px;
+}
+.kc-obd-action-copy{gap:3px}
+.kc-obd-action-copy b{font-size:12px;line-height:1.45;color:var(--ink)}
+.kc-obd-action-copy small{font-size:10px;line-height:1.5;color:var(--mut)}
+.kc-obd-action-arrow{font-size:20px;color:var(--mut)}
+.kc-obd-result-badge{
+  padding:5px 9px;border:1px solid var(--border);
+  background:var(--surface-2);color:var(--accent);font-size:10px;
+}
+.kc-obd-result-body{margin-top:11px}
+.kc-obd-empty,.kc-obd-history-empty{
+  padding:14px 12px;border:1px dashed var(--border-strong);
+  border-radius:13px;background:var(--surface-2);
+  color:var(--mut);font-size:12px;line-height:1.7;
+}
+.kc-obd-clean{padding:12px;border:1px solid var(--green);background:var(--green-soft);color:var(--green)}
+.kc-obd-code-group h4{color:var(--accent);font-size:13px}
+.kc-obd-code{
+  padding:11px;border:1px solid var(--border);
+  border-radius:13px;background:var(--surface-2);color:var(--ink);
+}
+.kc-obd-code-top b{color:var(--ink)}
+.kc-obd-code p{color:var(--ink-soft);line-height:1.6}
+.kc-obd-code small,.kc-obd-muted{color:var(--mut)}
+.kc-obd-risk{color:var(--amber)}
+.kc-obd-live-item{
+  gap:5px;padding:11px;border:1px solid var(--border);
+  border-radius:13px;background:var(--surface-2);
+}
+.kc-obd-live-item small,.kc-obd-freeze small{color:var(--mut)}
+.kc-obd-live-item b{font-size:21px;color:var(--ink)}
+.kc-obd-live-item span,.kc-obd-freeze b{color:var(--accent)}
+.kc-obd-freeze{gap:7px;padding:13px;border:1px solid var(--border);background:var(--surface-2)}
+.kc-obd-history-row{gap:4px;border-bottom:1px solid var(--border)}
+.kc-obd-history-row b{font-size:11px;color:var(--ink-soft)}
+.kc-obd-history-row small{font-size:10px;color:var(--mut);line-height:1.55}
+@media(max-width:380px){
+  .kc-obd-shell{gap:10px}
+  .kc-obd-hero{padding:14px}
+  .kc-obd-hero h2{font-size:19px}
+  .kc-obd-connection,.kc-obd-results,.kc-obd-history{padding:12px}
+  .kc-obd-action{gap:7px;padding:8px;min-height:74px}
+  .kc-obd-action-icon{width:31px;height:31px;font-size:19px}
+  .kc-obd-action-copy b{font-size:11px}
+  .kc-obd-action-copy small{font-size:9px}
+  .kc-obd-metric{min-height:104px}
+}
+
 </style>
 </head>
 <body>
