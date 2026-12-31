@@ -4501,6 +4501,7 @@ function notices(returnTo = home) {
     const old = app.querySelector('.kc-notification-list');
     if (old) old.remove();
     const container = el('section', null, app, 'kc-notification-list');
+    app.insertBefore(container, toolsDetails);
     const rows = allItems.filter(item =>
       filter === 'all' ||
       (filter === 'unread' ? !item.isRead : item.category === filter)
