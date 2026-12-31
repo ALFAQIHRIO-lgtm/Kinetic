@@ -5147,12 +5147,12 @@ function settings(returnTo = home) {
   scrollTo(0, 0);
   renderTopBar(L('الإعدادات', 'Settings'), returnTo);
   el('p', L('اختر القسم الذي تريد إدارته.', 'Choose the settings category you want to manage.'), app, 'note-text');
+  renderPhoneAccountCard(() => settings(returnTo));
   const list = el('div', null, app, 'menu-list');
   addMenuRow(list, { icon:'⚙️', title:L('عام','General'), sub:L('حول التطبيق واللغة والمظهر والخصوصية','App info, language, appearance and privacy'), onclick:() => settingsGeneral(returnTo) });
   addMenuRow(list, { icon:'🔐', title:L('الأمان والخزنة','Security & Vault'), sub:L('إدارة الخزنة والدخول بالبصمة','Manage the vault and biometric unlock'), onclick:() => settingsSecurity(returnTo) });
   addMenuRow(list, { icon:'🔔', title:L('الإشعارات','Notifications'), sub:L('طريقة الوصول والتفضيلات والاختبارات','Delivery, preferences and diagnostics'), onclick:() => settingsNotifications(returnTo) });
   addMenuRow(list, { icon:'💾', title:L('التخزين','Storage'), sub:L('الاتصال السحابي والنسخ الاحتياطي','Cloud connection and backup'), onclick:() => settingsStorage(returnTo) });
-  renderPhoneAccountCard(() => settings(returnTo));
   addMainNavigation(null);
 }
 
