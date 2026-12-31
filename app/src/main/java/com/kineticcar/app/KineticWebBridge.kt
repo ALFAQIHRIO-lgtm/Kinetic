@@ -34,6 +34,8 @@ class KineticWebBridge(
     @Volatile private var engine: Elm327ProtocolEngine? = null
     private val diagnosticGeneration = AtomicLong(0)
     private val diagnosticCommandLock = Any()
+    // Opaque, short-lived picker handles keep Bluetooth MAC addresses out of the WebView.
+    private val pairedClassicHandles = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     @JavascriptInterface
     fun saveBackupFile(filename: String, content: String): String {
@@ -321,13 +323,30 @@ class KineticWebBridge(
 
     @JavascriptInterface
     fun getPairedDevices(): String = try {
+        pairedClassicHandles.clear()
         val devices = JSONArray()
-        discovery.pairedClassicDevices().forEach { devices.put(it.toJson()) }
+        discovery.pairedClassicDevices().forEach { device ->
+            val handle = UUID.randomUUID().toString()
+            pairedClassicHandles[handle] = device.id
+            devices.put(JSONObject()
+                .put("id", handle)
+                .put("name", device.name)
+                .put("transport", device.transport)
+                .put("bonded", device.bonded))
+        }
         JSONObject().put("ok", true).put("devices", devices).toString()
     } catch (_: SecurityException) {
         JSONObject().put("ok", false).put("error", "BLUETOOTH_PERMISSION_REQUIRED").toString()
     } catch (_: Exception) {
         JSONObject().put("ok", false).put("error", "BLUETOOTH_UNAVAILABLE").toString()
+    }
+
+    /** Connects only to a device handle issued by the latest native paired-device listing. */
+    @JavascriptInterface
+    fun connectPairedClassic(deviceHandle: String): String {
+        val address = pairedClassicHandles[deviceHandle]
+            ?: return errorJson("PAIRED_DEVICE_SELECTION_EXPIRED")
+        return connectClassic(address)
     }
 
     /** Starts a Classic SPP connection to a paired device; protocol verification runs off the UI thread. */
