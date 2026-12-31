@@ -214,9 +214,9 @@ class Elm327ProtocolEngineTest {
                         if (!releaseFirstRead.await(2, java.util.concurrent.TimeUnit.SECONDS)) {
                             throw IOException("Timed out waiting to release first response")
                         }
-                        "41 0C 1A F8\\r>".toByteArray(Charsets.US_ASCII)
+                        "41 0C 1A F8\r>".toByteArray(Charsets.US_ASCII)
                     }
-                    2 -> "41 0D 2A\\r>".toByteArray(Charsets.US_ASCII)
+                    2 -> "41 0D 2A\r>".toByteArray(Charsets.US_ASCII)
                     else -> ByteArray(0)
                 }
             }
@@ -237,12 +237,12 @@ class Elm327ProtocolEngineTest {
 
             // While the first response is outstanding, the second command must not
             // reach the transport or consume bytes belonging to the first response.
-            assertEquals(listOf("010C\\r"), synchronized(writes) { writes.toList() })
+            assertEquals(listOf("010C\r"), synchronized(writes) { writes.toList() })
 
             releaseFirstRead.countDown()
             assertEquals("41 0C 1A F8", first.get(2, java.util.concurrent.TimeUnit.SECONDS).lines.single())
             assertEquals("41 0D 2A", second.get(2, java.util.concurrent.TimeUnit.SECONDS).lines.single())
-            assertEquals(listOf("010C\\r", "010D\\r"), synchronized(writes) { writes.toList() })
+            assertEquals(listOf("010C\r", "010D\r"), synchronized(writes) { writes.toList() })
         } finally {
             releaseFirstRead.countDown()
             executor.shutdownNow()
