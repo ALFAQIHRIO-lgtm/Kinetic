@@ -155,6 +155,18 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
+    fun deleteRemoteNotification(notificationId: String): String {
+        if (notificationId.length > 64 || !notificationId.matches(Regex("[A-Za-z0-9_-]+"))) return "rejected"
+        return if (KineticNotificationStore.delete(activity.applicationContext, notificationId)) "deleted" else "not_found"
+    }
+
+    @JavascriptInterface
+    fun clearRemoteNotifications(): String {
+        KineticNotificationStore.clear(activity.applicationContext)
+        return "cleared"
+    }
+
+    @JavascriptInterface
     fun getFcmTokenStatus(): String {
         val prefs = activity.getSharedPreferences("kinetic_fcm", Activity.MODE_PRIVATE)
         val token = prefs.getString("fcm_token", null)
