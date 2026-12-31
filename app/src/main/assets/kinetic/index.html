@@ -6608,7 +6608,11 @@ function obd2Screen(v, back = () => carScreen(v)) {
     try{
       const result=JSON.parse(window.KineticNative.getPairedDevices());
       if(!result.ok)throw new Error(result.error);
-      result.devices.forEach(d=>{const option=el('option',d.name+' · '+d.id,pairedDeviceSelect);option.value=d.id;});
+      result.devices.forEach(d=>{
+        if(!d||typeof d.id!=='string'||!d.id) return;
+        const option=el('option',d.name+' · '+(d.transport||'CLASSIC'),pairedDeviceSelect);
+        option.value=d.id;
+      });
       if(!result.devices.length)el('option',L('لا توجد أجهزة مقترنة — اربط القارئ من إعدادات Android','No paired devices — pair your adapter in Android Settings'),pairedDeviceSelect).disabled=true;
     }catch(e){toast(L('تعذر قراءة أجهزة Bluetooth. تحقق من الأذونات.','Could not read Bluetooth devices. Check permissions.'));}
   }
@@ -6631,7 +6635,9 @@ function obd2Screen(v, back = () => carScreen(v)) {
         const address=pairedDeviceSelect.value;
         if(!address)throw new Error(L('اختر قارئاً مقترناً أولاً.','Select a paired adapter first.'));
         statusText.textContent=L('جارٍ الاتصال والتحقق من بروتوكول OBD-II…','Connecting and verifying OBD-II protocol…');
-        r=await KC_OBD2.connectClassic(address);
+        if(typeof window.KineticNative.connectPairedClassic!=='function')
+          throw new Error(L('يلزم تحديث مكوّن Bluetooth الأصلي.','The native Bluetooth component must be updated.'));
+        r=await KC_OBD2.connectPairedClassic(address);
       }else{
         statusText.textContent=L('جارٍ البحث عن قارئ BLE…','Searching for BLE adapter…');
         r=await KC_OBD2.connect();
