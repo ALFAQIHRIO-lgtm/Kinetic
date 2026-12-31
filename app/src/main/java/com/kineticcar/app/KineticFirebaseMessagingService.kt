@@ -64,7 +64,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId, if (silent) "Kinetic Car — صامت" else "Kinetic Car",
-                if (silent) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Kinetic Car remote notifications"
                 if (silent) setSound(null, null)
