@@ -2958,7 +2958,7 @@ function syncNotificationCenter() {
   });
   writeNotificationHistory(items);
   dispatchPendingNativeNotifications(created);
-  return items.sort((a, b) => b.createdAt - a.createdAt);
+  return items.filter(x => !x.dismissed).sort((a, b) => b.createdAt - a.createdAt);
 }
 function dispatchPendingNativeNotifications(items) {
   if (!window.KineticNative || typeof window.KineticNative.getNotificationPermissionStatus !== 'function' ||
@@ -4759,6 +4759,7 @@ function notices(returnTo = home) {
       L('سيتم حذف سجل إشعارات المركبات والحساب من هذا الجهاز. لا يمكن التراجع عن هذه العملية.','This permanently deletes the vehicle and account notification history from this device. This cannot be undone.'),
       ()=>{
         const history=readNotificationHistory();
+        history.forEach(item=>{if(window.KineticNative?.cancelLocalNotification)try{KineticNative.cancelLocalNotification(String(item.id||''));}catch(_){}});
         const activeFingerprints=new Set(getAlerts().map(notificationFingerprint));
         const dismissed=history
           .filter(x=>x.active && x.fingerprint && activeFingerprints.has(x.fingerprint))
@@ -4794,12 +4795,12 @@ function notices(returnTo = home) {
       const history=readNotificationHistory();
       const target=history.find(x=>x.id===item.id);
       if(target?.active && target.fingerprint){
-        // Keep a lightweight tombstone so syncNotificationCenter does not recreate
-        // the same still-due reminder and emit another Android notification.
+        // Persist suppression while the alert remains due, and cancel its Android tray entry.
         writeNotificationHistory(history.map(x=>x.id===item.id?{...x,active:false,dismissed:true}:x));
       }else{
         writeNotificationHistory(history.filter(x=>x.id!==item.id));
       }
+      if(window.KineticNative?.cancelLocalNotification)try{KineticNative.cancelLocalNotification(String(item.id||''));}catch(_){}
     }
     notices(returnTo);
   }
