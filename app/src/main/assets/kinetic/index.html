@@ -6614,6 +6614,45 @@ async function boot() {
   if (!kcVaultReady || !kcVault.unlocked) { kcVaultGate(); return; }
   return bootAfterVault();
 }
+let kcFcmAutoSyncBusy = false;
+let kcFcmAutoSyncRetryTimer = null;
+
+/**
+ * Reconcile the current Android FCM token with the authenticated cloud account.
+ * The token is never logged or copied into local vehicle data.
+ */
+async function syncFcmTokenRegistration() {
+  if (kcFcmAutoSyncBusy || !window.KineticNative ||
+      typeof window.KineticNative.refreshFcmToken !== 'function' ||
+      typeof window.KineticNative.getFcmTokenStatus !== 'function' ||
+      !KCSupabase || !KCSupabase.hasSession()) return;
+  kcFcmAutoSyncBusy = true;
+  try {
+    if (window.KineticNative.refreshFcmToken() !== 'requested') return;
+    let status = JSON.parse(window.KineticNative.getFcmTokenStatus() || '{}');
+    for (let attempt = 0; attempt < 16 && (!status.available || !status.token); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      status = JSON.parse(window.KineticNative.getFcmTokenStatus() || '{}');
+    }
+    if (!status.available || typeof status.token !== 'string' || status.token.length < 20) return;
+    if (!KCSupabase.hasSession()) return;
+    await KCSupabase.registerFcmToken(status.token);
+  } catch (_) {
+    // Retry on the next app start, unlock, token event, or network recovery.
+  } finally {
+    kcFcmAutoSyncBusy = false;
+  }
+}
+
+window.onNativeFcmTokenChanged = () => {
+  if (kcFcmAutoSyncRetryTimer) clearTimeout(kcFcmAutoSyncRetryTimer);
+  kcFcmAutoSyncRetryTimer = setTimeout(() => {
+    kcFcmAutoSyncRetryTimer = null;
+    syncFcmTokenRegistration();
+  }, 250);
+};
+window.addEventListener('online', () => syncFcmTokenRegistration());
+
 async function bootAfterVault() {
   setDir();
   app.textContent = '';
@@ -6628,7 +6667,12 @@ async function bootAfterVault() {
   // successful vault unlock; FCM can arrive before the user opens notification settings.
   if (!localDataInvalid) persistLocalReminderPreferences(readLocalReminderPreferences());
   home();
-  if (!localDataInvalid) syncLocalReminderSchedules();
+  if (!localDataInvalid) {
+    syncLocalReminderSchedules();
+    // Re-register the latest token after vault unlock; this also repairs a
+    // token rotation that occurred while the WebView was not running.
+    syncFcmTokenRegistration();
+  }
   if (localDataInvalid) toast(L('⚠️ تعذر قراءة البيانات المحلية. لم يتم حذفها أو الكتابة فوقها؛ استخدم استعادة نسخة احتياطية سليمة.', '⚠️ Local data could not be read. It was preserved; restore a valid backup to recover.'));
 }
 
