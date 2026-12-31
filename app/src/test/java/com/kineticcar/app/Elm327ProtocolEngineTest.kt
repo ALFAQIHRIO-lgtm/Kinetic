@@ -170,18 +170,26 @@ class Elm327ProtocolEngineTest {
         engine.verifyAdapter()
 
         assertEquals("0", engine.verifiedProtocol)
-        assertEquals(8, channel.writes.size)
+        assertEquals(7, channel.writes.size)
     }
 
-    @Test fun clearsPreviouslyVerifiedProtocolWhenNewVerificationFails() {
-        val success = FakeChannel(listOf(
+    @Test fun leavesProtocolUnverifiedWhenEveryCandidateFails() {
+        val chunks = mutableListOf(
             "ELM327 v1.5\r>",
-            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
-            "OK\r>", "41 00 BE 3E B8 13\r>"
-        ))
-        val engine = Elm327ProtocolEngine(success)
-        engine.verifyAdapter()
-        assertEquals("0", engine.verifiedProtocol)
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>"
+        )
+        repeat(8) {
+            chunks += "OK\r>"
+            chunks += "NO DATA\r>"
+        }
+        val engine = Elm327ProtocolEngine(FakeChannel(chunks))
+
+        try {
+            engine.verifyAdapter()
+            fail("No protocol should be marked verified without a valid PID bitmap")
+        } catch (_: IOException) { }
+
+        assertNull(engine.verifiedProtocol)
     }
 
 }
