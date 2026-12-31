@@ -139,6 +139,18 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
+    fun cancelLocalNotification(notificationId: String): String {
+        if (notificationId.isBlank() || notificationId.length > 128) return "rejected"
+        return try {
+            activity.getSystemService(android.app.NotificationManager::class.java)
+                .cancel(notificationId.hashCode())
+            "cancelled"
+        } catch (_: Exception) {
+            "failed"
+        }
+    }
+
+    @JavascriptInterface
     fun getRemoteNotifications(): String =
         KineticNotificationStore.list(activity.applicationContext).toString()
 
@@ -152,6 +164,18 @@ class KineticWebBridge(
     fun markAllRemoteNotificationsRead(): String {
         KineticNotificationStore.markAllRead(activity.applicationContext)
         return "updated"
+    }
+
+    @JavascriptInterface
+    fun deleteRemoteNotification(notificationId: String): String {
+        if (notificationId.length > 64 || !notificationId.matches(Regex("[A-Za-z0-9_-]+"))) return "rejected"
+        return if (KineticNotificationStore.delete(activity.applicationContext, notificationId)) "deleted" else "not_found"
+    }
+
+    @JavascriptInterface
+    fun clearRemoteNotifications(): String {
+        KineticNotificationStore.clear(activity.applicationContext)
+        return "cleared"
     }
 
     @JavascriptInterface

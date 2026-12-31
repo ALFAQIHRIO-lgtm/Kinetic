@@ -60,6 +60,22 @@ object KineticNotificationStore {
         save(context, items)
     }
 
+    fun delete(context: Context, id: String): Boolean = synchronized(lock) {
+        val items = readItems(context)
+        val kept = JSONArray()
+        var removed = false
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            if (item.optString("id") == id) removed = true else kept.put(item)
+        }
+        if (removed) save(context, kept)
+        removed
+    }
+
+    fun clear(context: Context) = synchronized(lock) {
+        save(context, JSONArray())
+    }
+
     private fun readItems(context: Context): JSONArray = try {
         JSONArray(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_ITEMS, "[]") ?: "[]")
