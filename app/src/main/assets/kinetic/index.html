@@ -3527,6 +3527,7 @@ function editVehicle(v) {
     { key: 'interval', label: L('فترة تغيير الزيت', 'Oil change interval'), type: 'positive', value: String(v?.interval || 5000) }
   ];
 
+  let vehiclePhoto = v?.settings?.photo || '';
   showForm(isEdit ? L('تعديل السيارة', 'Edit vehicle') : L('إضافة سيارة', 'Add vehicle'), fields, back, (r, inputs) => {
     if (isEdit) {
       const oldUnit = v.unit;
@@ -3549,21 +3550,80 @@ function editVehicle(v) {
       v = fix({ ...r, lastService: ls, readings: [{ t: Date.now(), odo: r.current }] }, cars.length);
       cars.push(v);
     }
+    if (!v.settings) v.settings = {};
+    if (vehiclePhoto) v.settings.photo = vehiclePhoto;
+    else delete v.settings.photo;
     save();
     carScreen(v);
   }, {
-    extra: isEdit ? (formEl, inputs) => {
-      const chkWrap = el('label', null, formEl, 'check-row');
-      chkWrap.hidden = true;
-      const chk = el('input', null, chkWrap);
-      chk.type = 'checkbox';
-      chk.checked = true;
-      el('span', L('تحويل العداد وفترة الزيت تلقائياً عند تغيير الوحدة', 'Auto-convert odometer & oil interval when switching unit'), chkWrap);
-      inputs.convertUnit = chk;
-      inputs.unit.addEventListener('change', () => {
-        chkWrap.hidden = inputs.unit.value === v.unit;
-      });
-    } : null
+    extra: (formEl, inputs) => {
+      const photoSection = el('section', null, formEl, 'card');
+      el('b', L('صورة السيارة', 'Vehicle photo'), photoSection);
+      el('p', L('أضف صورة تظهر في واجهة السيارة والشاشة الرئيسية.', 'Add a photo shown on the vehicle dashboard and home screen.'), photoSection, 'note-text');
+      const preview = el('div', null, photoSection, 'veh-thumb');
+      preview.style.cssText = 'width:100%;height:150px;margin:10px 0;border-radius:14px;';
+      const renderPhoto = () => {
+        preview.textContent = '';
+        if (vehiclePhoto) {
+          const image = el('img', null, preview);
+          image.src = vehiclePhoto;
+          image.alt = L('معاينة صورة السيارة', 'Vehicle photo preview');
+        } else {
+          el('span', '🚘', preview);
+        }
+        removePhoto.hidden = !vehiclePhoto;
+      };
+      const photoLabel = el('label', L('📷 ' + (vehiclePhoto ? 'تغيير الصورة' : 'إضافة صورة'), vehiclePhoto ? '📷 Change photo' : '📷 Add photo'), photoSection, 'btn ghost');
+      const photoInput = el('input', null, photoLabel);
+      photoInput.type = 'file';
+      photoInput.accept = 'image/jpeg,image/png,image/webp';
+      photoInput.hidden = true;
+      const removePhoto = el('button', L('إزالة الصورة', 'Remove photo'), photoSection, 'btn ghost');
+      removePhoto.type = 'button';
+      removePhoto.onclick = () => { vehiclePhoto = ''; renderPhoto(); };
+      photoInput.onchange = () => {
+        const file = photoInput.files && photoInput.files[0];
+        if (!file) return;
+        if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
+          toast(L('اختر صورة JPG أو PNG أو WEBP.', 'Choose a JPG, PNG, or WEBP image.'));
+          photoInput.value = '';
+          return;
+        }
+        const objectUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.onerror = () => { URL.revokeObjectURL(objectUrl); photoInput.value = ''; toast(L('تعذر قراءة الصورة.', 'Could not read image.')); };
+        image.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          const canvas = document.createElement('canvas');
+          let width = Math.min(800, image.width), quality = 0.78, output = '';
+          do {
+            canvas.width = Math.max(1, width);
+            canvas.height = Math.max(1, Math.round(image.height * width / image.width));
+            canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+            output = canvas.toDataURL('image/jpeg', quality);
+            width = Math.round(width * 0.85);
+            quality = Math.max(0.45, quality - 0.06);
+          } while (output.length > 65000 && width > 220);
+          vehiclePhoto = output;
+          photoLabel.firstChild.textContent = L('📷 تغيير الصورة', '📷 Change photo');
+          renderPhoto();
+        };
+        image.src = objectUrl;
+      };
+      renderPhoto();
+      if (isEdit) {
+        const chkWrap = el('label', null, formEl, 'check-row');
+        chkWrap.hidden = true;
+        const chk = el('input', null, chkWrap);
+        chk.type = 'checkbox';
+        chk.checked = true;
+        el('span', L('تحويل العداد وفترة الزيت تلقائياً عند تغيير الوحدة', 'Auto-convert odometer & oil interval when switching unit'), chkWrap);
+        inputs.convertUnit = chk;
+        inputs.unit.addEventListener('change', () => {
+          chkWrap.hidden = inputs.unit.value === v.unit;
+        });
+      }
+    }
   });
 }
 
@@ -3699,7 +3759,7 @@ function carScreen(v) {
   const back = () => carScreen(v);
   renderTopBar(carTitle(v), home);
 
-  // Hero card with photo upload, remove photo, and voice entry button
+  // Vehicle photo is managed from Add/Edit Vehicle; this dashboard only displays it.
   const hero = el('section', null, app, 'hero');
   if (v.settings.photo && /^data:image\//.test(v.settings.photo)) {
     const im = el('img', null, hero);
@@ -3709,52 +3769,6 @@ function carScreen(v) {
 
   const hTop = el('div', null, hero, 'hero-top');
   const hGrp = el('div', null, hTop, 'hero-chip-group');
-  const photoLab = el('label', v.settings.photo ? L('📷 تغيير الصورة', '📷 Change photo') : L('📷 إضافة صورة', '📷 Add photo'), hGrp, 'hero-chip');
-  const fInp = el('input', null, photoLab);
-  fInp.type = 'file';
-  fInp.accept = 'image/*';
-  fInp.onchange = () => {
-    const file = fInp.files && fInp.files[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) { toast(L('اختر ملف صورة صالحاً.', 'Choose a valid image file.')); fInp.value = ''; return; }
-    const objUrl = URL.createObjectURL(file);
-    const im = new Image();
-    im.onerror = () => { URL.revokeObjectURL(objUrl); fInp.value = ''; toast(L('تعذر قراءة الصورة. اختر صورة أخرى.', 'Could not read image. Choose another file.')); };
-    im.onload = () => {
-      URL.revokeObjectURL(objUrl);
-      const canvas = document.createElement('canvas');
-      let w = Math.min(800, im.width), q = 0.78, out = '';
-      do {
-        canvas.width = Math.max(1, w);
-        canvas.height = Math.max(1, Math.round((im.height * w) / im.width));
-        canvas.getContext('2d').drawImage(im, 0, 0, canvas.width, canvas.height);
-        out = canvas.toDataURL('image/jpeg', q);
-        w = Math.round(w * 0.85);
-        q = Math.max(0.45, q - 0.06);
-      } while (out.length > 65000 && w > 220);
-      URL.revokeObjectURL(objUrl);
-      v.settings.photo = out;
-      save();
-      carScreen(v);
-    };
-    im.onerror = () => {
-      URL.revokeObjectURL(objUrl);
-      toast(L('تعذر قراءة الصورة المختارة', 'Could not load image'));
-    };
-    im.src = objUrl;
-  };
-
-  if (v.settings.photo) {
-    const rmPhoto = el('button', '✕', hGrp, 'hero-chip');
-    rmPhoto.type = 'button';
-    rmPhoto.title = L('حذف الصورة', 'Remove photo');
-    rmPhoto.setAttribute('aria-label', L('حذف الصورة', 'Remove photo'));
-    rmPhoto.onclick = () => {
-      delete v.settings.photo;
-      save(L('تمت إزالة الصورة', 'Photo removed'));
-      carScreen(v);
-    };
-  }
 
   const hBody = el('div', null, hero, 'hero-body');
   const hTxt = el('div', null, hBody, 'hero-text');
