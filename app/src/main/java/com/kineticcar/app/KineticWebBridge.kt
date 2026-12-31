@@ -277,7 +277,7 @@ class KineticWebBridge(
     fun getDiagnosticStatus(): String = JSONObject()
         .put("state", session.state.name)
         .put("canSendDiagnosticCommands", session.canSendDiagnosticCommands)
-        .put("lastError", session.lastError)
+        .put("lastError", session.lastError ?: "")
         .put("verifiedProtocol", engine?.verifiedProtocol ?: "")
         .toString()
 
