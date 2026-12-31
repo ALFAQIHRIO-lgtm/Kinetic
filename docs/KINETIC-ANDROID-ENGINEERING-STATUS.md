@@ -174,37 +174,40 @@ DTC clearing, active tests, resets, coding, adaptations and actuator operations 
 This branch is a draft engineering workstream. Keep the pull request in Draft until the code and CI results have been reviewed. Do not merge it into `main` as part of documentation work alone. Update this document when implementation or verification status changes, and distinguish code that exists from behavior demonstrated on physical hardware.
 
 
-## 11. WebView bridge contract — initial increment
+## 11. Current WebView bridge contract — version 3
 
-A versioned, read-only JavaScript bridge contract is attached to the trusted local WebView in `KineticWebBridge`:
+The trusted local WebView exposes a versioned native bridge named `KineticNative`. The current implementation is **not read-only**. It provides narrowly scoped native operations:
 
-- bridge name: `KineticNative`;
-- contract version: `1`;
-- read-only methods: bridge version, diagnostic session status and capability flags;
-- no Bluetooth connection, raw transport, UUID selection or diagnostic command method is exposed.
+- notification permission status/request, notification display, notification history retrieval and read-state updates;
+- opaque local-reminder schedule synchronization and diagnostics;
+- native backup file open/save handoff;
+- FCM token status and refresh;
+- paired Bluetooth Classic device listing, permission requests, connection and disconnection;
+- diagnostic command execution through the native ELM327 protocol engine, gated by a verified `SESSION_READY` state;
+- a native confirmation step for the destructive Mode 04 clear-codes operation.
 
-The app-owned page is loaded through `WebViewAssetLoader`. `KineticWebViewPolicy` restricts top-level navigation to the exact local asset origin/path and remote resources to the exact configured Supabase HTTPS host. JVM tests cover the URL policy. Main-frame load failure and renderer termination trigger bridge removal and WebView cleanup. Physical-device, Supabase authentication and external email-link behavior remain unverified. See `docs/WEBVIEW-BRIDGE-CONTRACT.md`.
+The bridge does not expose arbitrary socket access, caller-selected UUIDs, raw transport streams, or arbitrary navigation. The current Classic connection uses the standard SPP UUID and ELM327 protocol engine. This is generic ELM327 support; it does **not** establish XTOOL A30M protocol compatibility. BLE scanning/connection through the native bridge remains unavailable.
 
+## 12. Local WebView host and security boundary
 
-## 12. Local WebView host implementation
+- The packaged Android UI is `app/src/main/assets/kinetic/index.html`; it is a platform-specific copy and is intentionally not assumed byte-identical to the root web `index.html`.
+- `MainActivity` loads the packaged asset through AndroidX `WebViewAssetLoader` at the HTTPS app-assets origin.
+- JavaScript and DOM storage are enabled for the app-owned page. File URL access, mixed content, pop-up windows and arbitrary top-level navigation are disabled.
+- Resource interception permits the local app-assets origin and the configured Supabase project host only.
+- The native bridge is installed before the trusted page loads. The bridge-enabled WebView is not navigated to external pages.
+- Main-frame load errors and renderer termination trigger a native fallback and cleanup.
+- Automated tests cover URL policy, bridge capabilities, session command gating, transport lifecycle, and local reminder scheduling. These tests do not replace physical-device testing of every native lifecycle path or external service.
 
-- The approved web UI is packaged at `app/src/main/assets/kinetic/index.html`. The Android copy removes references to absent PWA icons/manifest and absent service-worker registration; the root web application remains untouched.
-- `MainActivity` now hosts that app-owned asset through AndroidX `WebViewAssetLoader` using the HTTPS app-assets origin.
-- JavaScript and DOM storage are enabled for the trusted local application. File/content access, mixed content, pop-up windows and arbitrary navigation are disabled.
-- Resource interception permits the local app-assets origin and the configured Supabase project host only; other remote resources are blocked.
-- The read-only `KineticNative` bridge is attached to the trusted local page. It exposes bridge version, diagnostic status and capability metadata only.
-- `KineticWebViewPolicy` centralizes exact-origin checks: only the app-assets origin can navigate, and only the configured Supabase HTTPS origin can supply remote resources.
-- JVM tests cover allowed and rejected origins, malformed URLs, user-info authorities and non-standard ports.
-- Main-frame load errors and renderer termination remove the bridge and destroy the failed WebView before showing a native fallback.
-- CI run #52 validates the packaged Android copy, JVM tests, debug APK assembly and artifact upload. Physical Android WebView testing remains pending. Supabase authentication/network behavior, email-link return behavior, PWA service-worker behavior, and actual device rendering still require runtime validation.
-- No Bluetooth device enumeration, transport socket, XTOOL UUID, raw bytes or diagnostic command API is exposed to JavaScript.
+## 13. Android OBD2 capability and hardware limitations
 
+- The current Android bridge supports paired Bluetooth Classic SPP connection and routes diagnostic requests through the native ELM327 protocol engine.
+- Diagnostic commands are rejected until the adapter handshake/protocol verification succeeds and the session reaches `SESSION_READY`.
+- Clearing DTCs requires an explicit native confirmation and a short-lived approval token.
+- BLE native connection is not implemented in the current bridge.
+- The user's exact XTOOL A30M hardware revision, service behavior and vendor protocol are not verified. Do not claim A30M support or infer compatibility from a successful generic ELM327 handshake.
 
-## 13. Android OBD2 BLE runtime guard
+## 14. Build #317 verification and next regression gates
 
-The packaged Android page checks for `navigator.bluetooth.requestDevice` at runtime. The generic BLE connect control is disabled when Web Bluetooth is unavailable, and connection attempts fail closed with an explanatory message. XTOOL A30M remains explicitly unavailable from the web page; no native Bluetooth or diagnostic-command method is exposed through `KineticNative`. This is a capability guard, not proof that Web Bluetooth is supported by every Android WebView version.
+Build #317 commit `b9ceb8916955de2283108aa538b55df1329a0a2c` passed Android CI, including JVM tests, signed release APK assembly, APK signature verification, and manifest/version checks. The user subsequently confirmed the OBD2 screen's layout and theme on a physical Android device.
 
-
-## 14. OBD2 screen ↔ native bridge status display
-
-The packaged OBD2 screen now consumes the read-only `KineticNative` bridge to display native session state and capability flags. It does not expose or enable native Bluetooth transport or diagnostic commands. The change is committed as `fcaf62e32eb4d7db592c86f5aa71e65226a329ca`; automated CI verification for this latest UI integration is pending. The latest fully verified build before this UI integration is #55, which passed JVM tests, APK assembly and artifact upload on commit `b9e651c09285c45c3456e9e65103559e2e9b67c8`.
+The user's visual approval does not by itself validate every Bluetooth adapter, diagnostic command, notification lifecycle, vault lifecycle, or backup/restore edge case. These remain in the staged physical-device regression plan. Build #317 is the current development baseline; PR #68 remains separate and is not merged into `main`.
