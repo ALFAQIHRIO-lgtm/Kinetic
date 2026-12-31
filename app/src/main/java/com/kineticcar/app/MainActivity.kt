@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.IntentFilter
 import com.google.firebase.messaging.FirebaseMessaging
 import android.graphics.Color
+import android.graphics.Rect
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -19,6 +20,7 @@ import android.view.WindowManager
 import android.os.Build
 import android.window.OnBackInvokedCallback
 import android.view.View
+import android.view.MotionEvent
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebViewClient
@@ -26,6 +28,78 @@ import android.widget.TextView
 import org.json.JSONObject
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
+
+private class EdgeSwipeWebView(
+    context: Context,
+    private val onBackGesture: () -> Unit
+) : WebView(context) {
+    private val edgeWidth = 28f * resources.displayMetrics.density
+    private val swipeThreshold = 84f * resources.displayMetrics.density
+    private var startX = 0f
+    private var startY = 0f
+    private var trackingEdge = false
+    private var gestureHandled = false
+
+    init {
+        // Android's predictive system-back gesture can consume touches at the
+        // screen edge before WebView receives them. Reserve the same narrow
+        // edge strips for the app gesture so Reports/Services can navigate
+        // back without the Activity being finished by Android.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+                val edge = edgeWidth.toInt().coerceAtLeast(1)
+                val h = view.height
+                val w = view.width
+                if (w > 0 && h > 0) {
+                    systemGestureExclusionRects = listOf(
+                        Rect(0, 0, edge, h),
+                        Rect(w - edge, 0, w, h)
+                    )
+                }
+            }
+        }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                startX = event.x
+                startY = event.y
+                trackingEdge = startX <= edgeWidth || startX >= width - edgeWidth
+                gestureHandled = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (gestureHandled) return true
+                if (trackingEdge) {
+                    val dx = event.x - startX
+                    val dy = event.y - startY
+                    val inwardSwipe = (startX <= edgeWidth && dx > 0f) ||
+                        (startX >= width - edgeWidth && dx < 0f)
+                    if (inwardSwipe && kotlin.math.abs(dx) >= swipeThreshold &&
+                        kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f
+                    ) {
+                        gestureHandled = true
+                        val cancel = MotionEvent.obtain(event)
+                        cancel.action = MotionEvent.ACTION_CANCEL
+                        super.dispatchTouchEvent(cancel)
+                        cancel.recycle()
+                        onBackGesture()
+                        return true
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (gestureHandled) {
+                    gestureHandled = false
+                    trackingEdge = false
+                    return true
+                }
+                trackingEdge = false
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+}
 
 class MainActivity : FragmentActivity() {
     private val session = DiagnosticSessionController()
@@ -139,7 +213,7 @@ class MainActivity : FragmentActivity() {
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
-        val view = WebView(this)
+        val view = EdgeSwipeWebView(this) { dispatchEdgeBack() }
         webView = view
         view.setBackgroundColor(Color.rgb(7, 27, 34))
         view.settings.apply {
@@ -280,7 +354,19 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun dispatchSystemBack() {
+    private fun dispatchEdgeBack() {
+        // Keep this path separate from onBackPressed and the visible back button.
+        val view = webView ?: return
+        // Edge swipes use a dedicated web handler so Reports/Services can return
+        // to Home without changing the hardware/visible back-button behavior.
+        view.evaluateJavascript(
+            "(function(){try{return window.__kineticHandleEdgeBack ? window.__kineticHandleEdgeBack() : false;}catch(e){return false;}})()"
+        ) { handled ->
+            if (handled != "true" && !isFinishing) dispatchSystemBack(allowFinish = false)
+        }
+    }
+
+    private fun dispatchSystemBack(allowFinish: Boolean = true) {
         val view = webView
         if (view == null) {
             finish()
@@ -291,7 +377,19 @@ class MainActivity : FragmentActivity() {
         view.evaluateJavascript(
             "(function(){try{return window.__kineticHandleSystemBack ? window.__kineticHandleSystemBack() : false;}catch(e){return false;}})()"
         ) { result ->
-            if (result != "true" && !isFinishing) finish()
+            if (result != "true" && !isFinishing) {
+                if (allowFinish) {
+                    finish()
+                } else {
+                    // Edge gestures must never close the single-Activity app.
+                    // If a root section has no valid in-page back handler, return
+                    // to the first-level Home destination through the persistent nav.
+                    view.evaluateJavascript(
+                        "(function(){var home=document.querySelector('.kc-home-nav-item');if(home){home.click();return true;}return false;})()",
+                        null
+                    )
+                }
+            }
         }
     }
 
