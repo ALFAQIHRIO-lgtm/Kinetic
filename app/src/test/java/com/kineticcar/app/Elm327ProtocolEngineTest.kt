@@ -194,4 +194,60 @@ class Elm327ProtocolEngineTest {
         assertNull(engine.verifiedProtocol)
     }
 
+
+    @Test
+    fun concurrentCommandsAreSerializedWithoutMixingResponses() {
+        val firstReadEntered = java.util.concurrent.CountDownLatch(1)
+        val releaseFirstRead = java.util.concurrent.CountDownLatch(1)
+        val secondStarted = java.util.concurrent.CountDownLatch(1)
+        val readCount = java.util.concurrent.atomic.AtomicInteger()
+        val writes = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val channel = object : Elm327Channel {
+            override fun write(bytes: ByteArray) {
+                writes.add(String(bytes, Charsets.US_ASCII))
+            }
+
+            override fun readAvailable(timeoutMs: Long): ByteArray {
+                return when (readCount.incrementAndGet()) {
+                    1 -> {
+                        firstReadEntered.countDown()
+                        if (!releaseFirstRead.await(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                            throw IOException("Timed out waiting to release first response")
+                        }
+                        "41 0C 1A F8\\r>".toByteArray(Charsets.US_ASCII)
+                    }
+                    2 -> "41 0D 2A\\r>".toByteArray(Charsets.US_ASCII)
+                    else -> ByteArray(0)
+                }
+            }
+
+            override fun close() = Unit
+        }
+        val engine = Elm327ProtocolEngine(channel)
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val first = executor.submit<Elm327Reply> { engine.execute("010C") }
+            assertTrue(firstReadEntered.await(2, java.util.concurrent.TimeUnit.SECONDS))
+
+            val second = executor.submit<Elm327Reply> {
+                secondStarted.countDown()
+                engine.execute("010D")
+            }
+            assertTrue(secondStarted.await(2, java.util.concurrent.TimeUnit.SECONDS))
+
+            // While the first response is outstanding, the second command must not
+            // reach the transport or consume bytes belonging to the first response.
+            assertEquals(listOf("010C\\r"), synchronized(writes) { writes.toList() })
+
+            releaseFirstRead.countDown()
+            assertEquals("41 0C 1A F8", first.get(2, java.util.concurrent.TimeUnit.SECONDS).lines.single())
+            assertEquals("41 0D 2A", second.get(2, java.util.concurrent.TimeUnit.SECONDS).lines.single())
+            assertEquals(listOf("010C\\r", "010D\\r"), synchronized(writes) { writes.toList() })
+        } finally {
+            releaseFirstRead.countDown()
+            executor.shutdownNow()
+            engine.close()
+        }
+    }
+
 }
