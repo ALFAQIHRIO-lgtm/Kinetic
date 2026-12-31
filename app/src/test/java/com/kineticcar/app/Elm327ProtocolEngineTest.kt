@@ -32,7 +32,7 @@ class Elm327ProtocolEngineTest {
 
     @Test fun allowsOnlyReadOnlyObdModes() {
         listOf("0100", "010C", "020C00", "03", "07", "0902", "0A").forEach { command ->
-            val engine = Elm327ProtocolEngine(FakeChannel(listOf("NO DATA\\r>")))
+            val engine = Elm327ProtocolEngine(FakeChannel(listOf("NO DATA\r>")))
             try { engine.execute(command) } catch (_: IOException) { }
         }
     }
@@ -52,7 +52,7 @@ class Elm327ProtocolEngineTest {
         try { blocked.execute("04"); fail("Mode 04 must be blocked") }
         catch (_: IllegalArgumentException) { }
 
-        val approved = Elm327ProtocolEngine(FakeChannel(listOf("44\\r>")))
+        val approved = Elm327ProtocolEngine(FakeChannel(listOf("44\r>")))
         assertEquals("04", approved.executeConfirmedClearCodes().command)
     }
 
@@ -78,13 +78,13 @@ class Elm327ProtocolEngineTest {
 
     @Test fun verifiesAdapterOnlyAfterValidVehiclePidResponse() {
         val channel = FakeChannel(listOf(
-            "ELM327 v1.5\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "41 00 BE 3E B8 13\\r>"
+            "ELM327 v1.5\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "41 00 BE 3E B8 13\r>"
         ))
         val engine = Elm327ProtocolEngine(channel)
 
@@ -92,7 +92,7 @@ class Elm327ProtocolEngineTest {
 
         assertEquals("0100", reply.command)
         assertEquals(
-            listOf("ATZ\\r", "ATE0\\r", "ATL0\\r", "ATS0\\r", "ATH0\\r", "ATSP0\\r", "0100\\r"),
+            listOf("ATZ\r", "ATE0\r", "ATL0\r", "ATS0\r", "ATH0\r", "ATSP0\r", "0100\r"),
             channel.writes
         )
         assertTrue(reply.lines.any { it.replace(" ", "").startsWith("4100") })
@@ -100,13 +100,13 @@ class Elm327ProtocolEngineTest {
 
     @Test fun rejectsAdapterVerificationWhenVehicleDoesNotReturnSupportedPidBitmap() {
         val channel = FakeChannel(listOf(
-            "ELM327 v1.5\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "NO DATA\\r>"
+            "ELM327 v1.5\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "NO DATA\r>"
         ))
         val engine = Elm327ProtocolEngine(channel)
 
@@ -116,18 +116,18 @@ class Elm327ProtocolEngineTest {
         } catch (error: IOException) {
             assertTrue(error.message!!.contains("لم يقبل"))
         }
-        assertEquals("0100\\r", channel.writes.last())
+        assertEquals("0100\r", channel.writes.last())
     }
 
     @Test fun rejectsMalformedPidBitmapDuringAdapterVerification() {
         val channel = FakeChannel(listOf(
-            "ELM327 v1.5\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "OK\\r>",
-            "41 00 12 34\\r>"
+            "ELM327 v1.5\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "41 00 12 34\r>"
         ))
         val engine = Elm327ProtocolEngine(channel)
 
