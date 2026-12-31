@@ -4796,7 +4796,14 @@ function notices(returnTo = home) {
   });
 
 
-  const pushRow = el('div', null, controls, 'info-row');
+  const permissionCard = el('section', null, app, 'card kc-notification-permission-card');
+  const permissionStatus = (() => {
+    try {
+      return window.KineticNative?.getNotificationPermissionStatus
+        ? JSON.parse(window.KineticNative.getNotificationPermissionStatus()) : { supported: false, granted: false };
+    } catch (_) { return { supported: false, granted: false }; }
+  })();
+  const pushRow = el('div', null, permissionCard, 'info-row');
   const pushText = el('span', permissionStatus.granted
     ? L('إشعارات الهاتف مفعّلة', 'Phone notifications enabled')
     : L('إشعارات الهاتف غير مفعّلة', 'Phone notifications are not enabled'), pushRow, 'note-text');
@@ -4827,7 +4834,7 @@ function notices(returnTo = home) {
     const old = app.querySelector('.kc-notification-list');
     if (old) old.remove();
     const container = el('section', null, app, 'kc-notification-list');
-    app.insertBefore(container, toolsDetails);
+    app.appendChild(container);
     const rows = allItems.filter(item =>
       filter === 'all' ||
       (filter === 'unread' ? !item.isRead : item.category === filter)
@@ -4906,7 +4913,7 @@ function notices(returnTo = home) {
   }
 
   renderNotificationItems(activeFilter);
-  app.appendChild(toolsDetails);
+
 }
 // Calendar (.ics) Reminders (NOW WORKS IN ALL BROWSERS!)
 function buildICS() {
