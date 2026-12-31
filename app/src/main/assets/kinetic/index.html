@@ -6411,14 +6411,16 @@ const KC_OBD2 = (() => {
       const status=JSON.parse(window.KineticNative.getDiagnosticStatus());
       if(status.state==='SESSION_READY') {
         state.native=true; state.connected=true; state.adapterName=displayName||'ELM327'; state.transport='Android Native · Bluetooth Classic SPP';
-        state.protocol='Automatic OBD-II';
+        state.protocol=status.verifiedProtocol ? ('OBD-II protocol '+status.verifiedProtocol) : 'Automatic OBD-II';
         try { await discoverSupportedPids(); } catch { state.supportedPids.clear(); }
-        return {name:state.adapterName,transport:state.transport};
+        return {name:state.adapterName,transport:state.transport,protocol:state.protocol};
       }
       if(status.state==='ERROR') throw new Error(status.lastError||'فشل التحقق من اتصال OBD-II.');
       await new Promise(resolve=>setTimeout(resolve,350));
     }
-    throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic.');
+    try { window.KineticNative.disconnect(); } catch {}
+    state.native=false; state.connected=false; state.supportedPids.clear();
+    throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic وتم إيقاف محاولة الاتصال.');
   }
   async function connectClassic(address) {
     if(!window.KineticNative) throw new Error('الاتصال الأصلي متاح داخل تطبيق Kinetic Android فقط.');
