@@ -2047,7 +2047,7 @@ const KCSupabase = (() => {
 })();
 
 
-const APP_VERSION = 'V6.0.0 beta android- release- test165';
+const APP_VERSION = 'V6.0.0 beta android- release- test166';
 const DATA_SCHEMA_VERSION = 1; // First explicit schema marker; legacy 5.0.5 data is schema 1.
 const KEY = 'kia-garage-pro';
 const RESTORE_SNAPSHOT_KEY = KEY + '-pre-restore';
@@ -3198,7 +3198,7 @@ function home() {
   // Hero vehicle visual: use the user's own saved vehicle photo when available.
   const hero = el('section', null, app, 'kc-home-showcase');
   const visual = el('div', null, hero, 'kc-home-showcase-visual');
-  if (primary && primary.settings && primary.settings.photo && /^data:image\\//.test(primary.settings.photo)) {
+  if (primary && primary.settings && primary.settings.photo && /^data:image\//.test(primary.settings.photo)) {
     const img = el('img', null, visual);
     img.src = primary.settings.photo;
     img.alt = primary.name || carTitle(primary);
