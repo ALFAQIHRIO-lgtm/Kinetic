@@ -5,10 +5,23 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+
+internal object NotificationDeliveryPolicy {
+    const val VISUAL_SOUND = "visual_sound"
+    const val VISUAL_SILENT = "visual_silent"
+    const val SOUND_ONLY = "sound_only"
+
+    fun normalize(value: String?): String =
+        value?.takeIf { it == VISUAL_SOUND || it == VISUAL_SILENT || it == SOUND_ONLY } ?: VISUAL_SOUND
+
+    fun showVisual(mode: String): Boolean = mode != SOUND_ONLY
+    fun playSoundOnly(mode: String): Boolean = mode == SOUND_ONLY
+}
 
 class KineticFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -26,17 +39,37 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         val safeTitle = title.take(100)
         val safeBody = body.take(500)
         val route = message.data["route"]?.takeIf { it == "home" || it == "notifications" } ?: "notifications"
+        val prefs = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val mode = NotificationDeliveryPolicy.normalize(prefs.getString(KEY_DELIVERY_MODE, NotificationDeliveryPolicy.VISUAL_SOUND))
         val stored = KineticNotificationStore.add(applicationContext, safeTitle, safeBody, message.data["type"] ?: "general", route)
         sendBroadcast(Intent(KineticNotificationStore.ACTION).setPackage(packageName))
-        showNotification(safeTitle, safeBody, stored.optString("id"), route)
+
+        when (mode) {
+            NotificationDeliveryPolicy.SOUND_ONLY -> playSoundOnly()
+            NotificationDeliveryPolicy.VISUAL_SILENT -> showNotification(safeTitle, safeBody, stored.optString("id"), route, silent = true)
+            else -> showNotification(safeTitle, safeBody, stored.optString("id"), route, silent = false)
+        }
     }
 
-    private fun showNotification(title: String, body: String, notificationId: String, route: String) {
+    private fun playSoundOnly() {
+        try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+            RingtoneManager.getRingtone(applicationContext, uri)?.play()
+        } catch (_: Exception) { }
+    }
+
+    private fun showNotification(title: String, body: String, notificationId: String, route: String, silent: Boolean) {
         val manager = getSystemService(NotificationManager::class.java)
+        val channelId = if (silent) SILENT_CHANNEL_ID else SOUND_CHANNEL_ID
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(
-                CHANNEL_ID, "Kinetic Car", NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "Kinetic Car remote notifications" })
+            val channel = NotificationChannel(
+                channelId, if (silent) "Kinetic Car — صامت" else "Kinetic Car",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Kinetic Car remote notifications"
+                if (silent) setSound(null, null)
+            }
+            manager.createNotificationChannel(channel)
         }
         val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             putExtra("kinetic_notification_route", route)
@@ -47,7 +80,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
             PendingIntent.getActivity(this, notificationId.hashCode(), it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(body)
@@ -55,13 +88,16 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .apply { if (pending != null) setContentIntent(pending) }
             .build()
-        manager.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), notification)
+        manager.notify(notificationId.hashCode(), notification)
     }
 
     companion object {
         const val CHANNEL_ID = "kinetic_general_notifications"
+        private const val SOUND_CHANNEL_ID = "kinetic_fcm_sound"
+        private const val SILENT_CHANNEL_ID = "kinetic_fcm_silent"
         private const val PREFERENCES = "kinetic_fcm"
         private const val KEY_TOKEN = "fcm_token"
         private const val KEY_UPDATED = "fcm_token_updated_at"
+        private const val KEY_DELIVERY_MODE = "notification_delivery_mode"
     }
 }
