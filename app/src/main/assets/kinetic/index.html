@@ -2687,7 +2687,7 @@ function appendMicIcon(parent, strokeWidth = '2') {
   return svg;
 }
 
-function renderTopBar(titleText, back, { isHome = false } = {}) {
+function renderTopBar(titleText, back, { isHome = false, showSettings = isHome } = {}) {
   // Keep Android system-back behavior aligned with the visible in-app back button.
   // Edge navigation has a narrowly-scoped home rule for the two primary sections.
   window.__kineticEdgeHomeSection = false;
@@ -2734,7 +2734,7 @@ function renderTopBar(titleText, back, { isHome = false } = {}) {
       home();
     };
   }
-  if (titleText !== L('الإعدادات', 'Settings')) {
+  if (showSettings && titleText !== L('الإعدادات', 'Settings')) {
     const settingsBtn = el('button', '⚙️', actions, 'icon-btn');
     settingsBtn.type = 'button';
     settingsBtn.title = L('الإعدادات', 'Settings');
@@ -2930,7 +2930,7 @@ function openMainVehicleSection(section) {
   if (!v) {
     app.textContent = '';
     scrollTo(0, 0);
-    renderTopBar(section === 'reports' ? L('التقارير', 'Reports') : L('الخدمات', 'Services'), home);
+    renderTopBar(section === 'reports' ? L('التقارير', 'Reports') : L('الخدمات', 'Services'), home, { showSettings: true });
     const empty = el('section', null, app, 'card empty-state');
     el('span', '🚘', empty, 'e-ico');
     el('h3', L('أضف مركبة أولاً', 'Add a vehicle first'), empty);
@@ -2946,7 +2946,7 @@ function openMainVehicleSection(section) {
 function servicesScreen(v = getActiveVehicle()) {
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('الخدمات', 'Services'), home);
+  renderTopBar(L('الخدمات', 'Services'), home, { showSettings: true });
 
   if (!v) {
     const empty = el('section', null, app, 'card empty-state');
@@ -3153,7 +3153,7 @@ function addDemoVehicle() {
 function pick() {
   if (!cars.length) {
     app.textContent = '';
-    renderTopBar(L('السيارات', 'Vehicles'), home);
+    renderTopBar(L('السيارات', 'Vehicles'), home, { showSettings: true });
     const empty = el('div', null, app, 'card empty-state');
     el('span', '🚘', empty, 'e-ico');
     el('h3', L('لا توجد سيارات مضافة', 'No vehicles yet'), empty);
@@ -3163,7 +3163,7 @@ function pick() {
   }
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('إدارة السيارات', 'Manage vehicles'), home);
+  renderTopBar(L('إدارة السيارات', 'Manage vehicles'), home, { showSettings: true });
   addMainNavigation('vehicles');
 
   const list = el('div', null, app, 'menu-list');
@@ -4016,7 +4016,7 @@ function reportsScreen(v, activeTab = 'all', returnTo = () => carScreen(v)) {
   const refresh = tab => reportsScreen(v, tab, returnTo);
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('التقارير', 'Reports'), back);
+  renderTopBar(L('التقارير', 'Reports'), back, { showSettings: true });
   addMainNavigation('reports');
   const fleetShortcut = el('button', L('📊 تقرير الأسطول', '📊 Fleet report'), app, 'btn ghost');
   fleetShortcut.type = 'button';
@@ -4122,7 +4122,7 @@ function reportsScreen(v, activeTab = 'all', returnTo = () => carScreen(v)) {
 function fleet(returnTo = home) {
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('تقرير الأسطول', 'Fleet report'), returnTo);
+  renderTopBar(L('تقرير الأسطول', 'Fleet report'), returnTo, { showSettings: true });
   addMainNavigation('reports');
 
   if (!cars.length) {
@@ -4184,7 +4184,7 @@ function notices(returnTo = home) {
   let list = syncNotificationCenter();
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('الإشعارات', 'Notifications'), returnTo);
+  renderTopBar(L('الإشعارات', 'Notifications'), returnTo, { showSettings: true });
   addMainNavigation('notifications');
   const reminderMenu = el('div', null, app, 'menu-list');
   addMenuRow(reminderMenu, { icon:'📅', title:L('التنبيهات والتقويم','Reminders & calendar'), sub:L('المواعيد القادمة وتصديرها إلى تقويم الهاتف','Upcoming reminders and phone calendar export'), onclick:() => reminders(() => notices(returnTo)) });
@@ -5069,12 +5069,12 @@ function renderPushPreferencesCard() {
   });
 }
 
-function settings() {
+function settings(returnTo = home) {
   kcVaultManagementScreenActive = false;
   kcVaultManageAfterUnlock = false;
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('الإعدادات', 'Settings'), home);
+  renderTopBar(L('الإعدادات', 'Settings'), returnTo);
 
   const list = el('div', null, app, 'menu-list');
   addMenuRow(list, {
@@ -5083,7 +5083,7 @@ function settings() {
       AR = !AR;
       try { localStorage.setItem(LANG_KEY, AR ? 'ar' : 'en'); } catch {}
       setDir();
-      settings();
+      settings(returnTo);
     }
   });
   addMenuRow(list, {
@@ -5092,7 +5092,7 @@ function settings() {
       THEME = THEME === 'dark' ? 'light' : 'dark';
       try { localStorage.setItem(THEME_KEY, THEME); } catch {}
       setDir();
-      settings();
+      settings(returnTo);
     }
   });
   // Vault access and biometric controls are managed from Settings after the first unlock.
@@ -5132,12 +5132,12 @@ function settings() {
   accountPhoneAction.type = 'button'; accountPhoneAction.style.width = '100%';
   const accountSignOut = el('button', L('تسجيل الخروج من الحساب', 'Sign out of account'), accountCard, 'btn ghost');
   accountSignOut.type = 'button'; accountSignOut.style.width = '100%'; accountSignOut.hidden = true;
-  accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'sign-in' });
+  accountPhoneAction.onclick = () => phoneAuthScreen(() => settings(returnTo), { mode: 'sign-in' });
   accountSignOut.onclick = async () => {
     accountSignOut.disabled = true;
     try { await KCSupabase.signOut(); toast(L('تم تسجيل الخروج. بيانات الخزنة المحلية لم تتغير.', 'Signed out. The local vault was not changed.')); }
     catch (e) { toast(L('تعذر تسجيل الخروج: ', 'Sign-out failed: ') + String(e?.message || e).slice(0, 180)); }
-    finally { settings(); }
+    finally { settings(returnTo); }
   };
   KCSupabase.getUser().then(user => {
     if (user) {
@@ -5145,17 +5145,17 @@ function settings() {
       if (phoneVerified) {
         accountStatus.textContent = L('رقم الهاتف الموثّق: ', 'Verified phone: ') + user.phone;
         accountPhoneAction.textContent = L('تعديل رقم الهاتف', 'Change phone number');
-        accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'change', currentPhone: user.phone });
+        accountPhoneAction.onclick = () => phoneAuthScreen(() => settings(returnTo), { mode: 'change', currentPhone: user.phone });
       } else {
         accountStatus.textContent = L('الحساب متصل، ويمكنك إضافة رقم هاتف.', 'Account connected. You can add a phone number.');
         accountPhoneAction.textContent = L('إضافة هاتف', 'Add phone');
-        accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'add', currentPhone: user.phone || '' });
+        accountPhoneAction.onclick = () => phoneAuthScreen(() => settings(returnTo), { mode: 'add', currentPhone: user.phone || '' });
       }
       accountSignOut.hidden = false;
     } else {
       accountStatus.textContent = L('لا يوجد حساب هاتف مسجّل حالياً.', 'No phone account is currently signed in.');
       accountPhoneAction.textContent = L('إضافة هاتف', 'Add phone');
-      accountPhoneAction.onclick = () => phoneAuthScreen(settings, { mode: 'sign-in' });
+      accountPhoneAction.onclick = () => phoneAuthScreen(() => settings(returnTo), { mode: 'sign-in' });
       accountSignOut.hidden = true;
     }
   }).catch(() => {
@@ -5208,7 +5208,7 @@ function settings() {
   el('p', L('الإصدار: ', 'Version: ') + APP_VERSION, aboutCard, 'note-text');
   el('p', L('تسجيل الدخول برقم الهاتف متاح؛ الاشتراكات والدفع غير مفعّلة.', 'Phone sign-in is available; subscriptions and payments are not enabled.'), aboutCard, 'note-text');
 
-  addMenuRow(list, { icon: '💾', title: L('النسخ الاحتياطي والاستعادة', 'Backup & Restore'), onclick: () => backup(settings) });
+  addMenuRow(list, { icon: '💾', title: L('النسخ الاحتياطي والاستعادة', 'Backup & Restore'), onclick: () => backup(() => settings(returnTo)) });
   addMenuRow(list, { icon: '✅', title: L('حفظ جميع البيانات الآن', 'Save data now'), onclick: () => save() });
   addMainNavigation(null);
 }
