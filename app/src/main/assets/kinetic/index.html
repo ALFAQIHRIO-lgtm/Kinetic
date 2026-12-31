@@ -6405,21 +6405,31 @@ const KC_OBD2 = (() => {
     return task;
   }
   async function waitForClassicSession(displayName) {
-    state.native=true;
+    state.native=true; state.connected=false; state.supportedPids.clear();
+    state.adapterName=displayName||'ELM327';
+    state.transport='Android Native · Bluetooth Classic SPP';
+    state.protocol='';
     const deadline=Date.now()+40000;
     while(Date.now()<deadline) {
       const status=JSON.parse(window.KineticNative.getDiagnosticStatus());
       if(status.state==='SESSION_READY') {
-        state.native=true; state.connected=true; state.adapterName=displayName||'ELM327'; state.transport='Android Native · Bluetooth Classic SPP';
+        state.native=true; state.connected=true;
         state.protocol=status.verifiedProtocol ? ('OBD-II protocol '+status.verifiedProtocol) : 'Automatic OBD-II';
         try { await discoverSupportedPids(); } catch { state.supportedPids.clear(); }
         return {name:state.adapterName,transport:state.transport,protocol:state.protocol};
       }
-      if(status.state==='ERROR') throw new Error(status.lastError||'فشل التحقق من اتصال OBD-II.');
+      if(status.state==='ERROR') {
+        const message=status.lastError||'فشل التحقق من اتصال OBD-II.';
+        try { window.KineticNative.disconnect(); } catch {}
+        state.native=false; state.connected=false; state.adapterName=''; state.transport=''; state.protocol='';
+        state.supportedPids.clear();
+        throw new Error(message);
+      }
       await new Promise(resolve=>setTimeout(resolve,350));
     }
     try { window.KineticNative.disconnect(); } catch {}
-    state.native=false; state.connected=false; state.supportedPids.clear();
+    state.native=false; state.connected=false; state.adapterName=''; state.transport=''; state.protocol='';
+    state.supportedPids.clear();
     throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic وتم إيقاف محاولة الاتصال.');
   }
   async function connectClassic(address) {
