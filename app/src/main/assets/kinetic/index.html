@@ -4927,7 +4927,13 @@ function vaultManagementScreen() {
       window.KineticBiometric.enroll(kcVaultSecret);
     };
   }
-  el('p', L('كلمة مرور function renderPushPreferencesCard() {
+  el('p', L('كلمة مرور الخزنة تظل متاحة كطريقة بديلة. تغيير البصمة أو حذفها من الهاتف لا يحذف بيانات مركباتك.', 'The vault password remains available as a fallback. Changing or removing fingerprints on the phone does not delete vehicle data.'), card, 'note-text');
+  const back = el('button', L('العودة إلى الإعدادات', 'Back to settings'), card, 'btn ghost');
+  back.type = 'button'; back.style.width = '100%'; back.style.marginTop = '10px';
+  back.onclick = () => { kcVaultManagementScreenActive = false; settings(); };
+}
+
+function renderPushPreferencesCard() {
   const card = el('section', null, app, 'card settings-compact-card push-notification-settings-card');
   el('h3', L('تفضيلات الإشعارات', 'Notification preferences'), card, 'card-title');
   el('p', L('تحكم في إشعارات الحساب وتنبيهات الصيانة المحلية على Android. تبقى بيانات المركبات داخل الخزنة المشفّرة.', 'Control account notifications and Android-local maintenance reminders. Vehicle data stays inside the encrypted vault.'), card, 'note-text');
@@ -5010,13 +5016,6 @@ function vaultManagementScreen() {
   });
 }
 
-extContent = L('تُطبّق هذه الإعدادات على إشعارات الحساب والتنبيهات المحلية على Android. إشعارات الاختبار لا تتأثر بها.', 'These settings apply to account pushes and Android-local reminders. Test notifications are not affected.');
-    syncControls();
-  }).catch(error => {
-    status.textContent = L('تعذر تحميل التفضيلات. تحقق من الاتصال ثم أعد فتح الإعدادات. ', 'Could not load preferences. Check the connection and reopen Settings. ') + String(error?.message || error).slice(0, 120);
-    syncControls();
-  });
-}
 
 function settings(returnTo = home) {
   kcVaultManagementScreenActive = false;
