@@ -114,7 +114,7 @@ class Elm327ProtocolEngineTest {
             engine.verifyAdapter()
             fail("A Bluetooth connection without a valid ECU PID response must not become ready")
         } catch (error: IOException) {
-            assertTrue(error.message!!.contains("لم يتم التحقق"))
+            assertTrue(error.message!!.contains("لم يقبل"))
         }
         assertEquals("0100\\r", channel.writes.last())
     }
