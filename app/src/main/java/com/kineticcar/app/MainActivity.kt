@@ -379,7 +379,7 @@ class MainActivity : FragmentActivity() {
             } else {
                 // A failed/missing page handler must return safely to the SPA root.
                 view.evaluateJavascript(
-                    "(function(){var home=document.querySelector('.kc-home-nav-item[data-main-section=\\\"home\\\"]');if(home){home.click();return true;}if(typeof window.home==='function'){window.home();return true;}return false;})()",
+                    "(function(){var home=document.querySelector('.kc-home-nav-item[data-main-section=home]');if(home){home.click();return true;}if(typeof window.home==='function'){window.home();return true;}return false;})()",
                     null
                 )
             }
