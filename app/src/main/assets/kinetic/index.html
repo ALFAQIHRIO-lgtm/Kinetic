@@ -6624,6 +6624,9 @@ async function bootAfterVault() {
 
   // Cloud garage reads/writes are intentionally disabled in this encrypted-local review build.
   cloud = null;
+  // Rehydrate the saved delivery choice into Android native preferences on every
+  // successful vault unlock; FCM can arrive before the user opens notification settings.
+  if (!localDataInvalid) persistLocalReminderPreferences(readLocalReminderPreferences());
   home();
   if (!localDataInvalid) syncLocalReminderSchedules();
   if (localDataInvalid) toast(L('⚠️ تعذر قراءة البيانات المحلية. لم يتم حذفها أو الكتابة فوقها؛ استخدم استعادة نسخة احتياطية سليمة.', '⚠️ Local data could not be read. It was preserved; restore a valid backup to recover.'));
