@@ -78,8 +78,8 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='14' versionName='V6.0.0 beta android- release- test166'"
-          grep -F "const APP_VERSION = 'V6.0.0 beta android- release- test166';" app/src/main/assets/kinetic/index.html
+          echo "$BADGING" | grep -F "versionCode='15' versionName='V6.0.0 beta android- release- test167'"
+          grep -F "const APP_VERSION = 'V6.0.0 beta android- release- test167';" app/src/main/assets/kinetic/index.html
           if echo "$BADGING" | grep -q "application-debuggable"; then
             echo "Release APK must not be debuggable"
             exit 1
