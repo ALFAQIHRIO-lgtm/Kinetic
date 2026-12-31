@@ -1295,6 +1295,125 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
   .kc-home-nav-item small{font-size:8px}
   .kc-home-nav-icon{width:32px;height:32px}
 }
+
+/* Build 309 — unified-color home dashboard with expressive icon accents */
+main.home-layout{
+  max-width:520px;
+  padding:8px 15px calc(112px + env(safe-area-inset-bottom,0px));
+  gap:12px;
+  background:#07152a;
+}
+main.home-layout>.topbar{
+  min-height:48px;padding:3px 2px 0;margin:0;
+  background:transparent;border:0;box-shadow:none;
+}
+main.home-layout>.topbar .topbar-start{display:none}
+main.home-layout>.topbar .topbar-actions{width:100%;justify-content:flex-start;gap:9px}
+main.home-layout>.topbar .icon-btn{
+  width:40px;height:40px;border-radius:14px;
+  border:1px solid #27466d;background:#10294a;color:#eaf4ff;
+  box-shadow:none;position:relative;
+}
+.kc-home-bell-badge{
+  position:absolute;top:-5px;inset-inline-end:-5px;min-width:17px;height:17px;
+  display:grid;place-items:center;padding:0 4px;border-radius:20px;
+  background:#f04452;color:#fff;font-size:10px;font-weight:900;
+}
+.kc-home-showcase{
+  position:relative;overflow:hidden;border-radius:23px;min-height:194px;
+  background:#0c203b;border:1px solid #1c3d63;
+  box-shadow:0 12px 28px #0004;
+}
+.kc-home-showcase-visual{
+  position:relative;height:194px;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 70%,#1d4a78 0%,#102b4d 48%,#0a1b32 100%);
+}
+.kc-home-showcase-visual:before{
+  content:"";position:absolute;inset:auto -10% -48% -10%;height:115px;
+  border-radius:50%;background:#4d8bc333;filter:blur(12px);
+}
+.kc-home-showcase-visual img{
+  position:relative;z-index:1;width:100%;height:100%;object-fit:cover;
+  object-position:center 58%;filter:drop-shadow(0 12px 15px #0008);
+}
+.kc-home-showcase-fallback{
+  position:relative;z-index:1;font-size:112px;line-height:1;
+  filter:drop-shadow(0 12px 12px #0009);transform:translateY(-2px);
+}
+.kc-home-showcase-vehicle{
+  position:absolute;z-index:2;inset-inline-start:13px;bottom:12px;
+  display:flex;flex-direction:column;gap:3px;max-width:75%;
+  padding:8px 12px;border:1px solid #b9dcff55;border-radius:13px;
+  background:#06162bd9;color:#fff;backdrop-filter:blur(9px);
+}
+.kc-home-showcase-vehicle b{font-size:13px}
+.kc-home-showcase-vehicle small{font-size:10px;color:#c8ddf2}
+.kc-home-brand{
+  padding:14px 8px 3px;text-align:center;display:flex;flex-direction:column;gap:4px;
+}
+.kc-home-brand-title{
+  direction:ltr;font-family:var(--brand);font-size:clamp(27px,7vw,34px);
+  line-height:1;font-weight:950;letter-spacing:.6px;color:#f5f9ff;
+}
+.kc-home-brand-subtitle{font-size:13px;font-weight:800;color:#a9c9e9}
+.kc-home-greeting{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:5px 2px 0;color:#f1f6ff;font-size:14px;font-weight:850;
+}
+.kc-home-greeting small{font-size:11px;color:#8faecc;font-weight:650}
+.kc-home-section-title{
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  margin:3px 2px 0;color:#f4f8ff;
+}
+.kc-home-section-title b{font-size:15px}
+.kc-home-section-title small{font-size:10px;color:#8faecc}
+.kc-home-modern-tiles{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+  margin:0 0 10px;
+}
+.kc-home-modern-tile{
+  min-width:0;min-height:88px;width:100%;display:flex;align-items:center;
+  gap:10px;padding:12px 10px;border-radius:19px;
+  border:1px solid #1b3a60;background:#10294a;color:#f5f8ff;
+  text-align:start;box-shadow:0 7px 16px #0003;
+  transition:transform .16s ease,border-color .16s ease,background .16s ease;
+}
+.kc-home-modern-tile:active{transform:scale(.975);background:#153254}
+.kc-home-modern-icon{
+  width:48px;height:48px;flex:none;display:grid;place-items:center;
+  border-radius:15px;font-size:27px;
+  box-shadow:inset 0 1px 0 #ffffff30,0 4px 10px #0003;
+}
+.kc-home-modern-icon.tone-blue{background:linear-gradient(145deg,#168dff,#0754c9)}
+.kc-home-modern-icon.tone-violet{background:linear-gradient(145deg,#9b55ff,#5122cf)}
+.kc-home-modern-icon.tone-green{background:linear-gradient(145deg,#35d66d,#087f43)}
+.kc-home-modern-icon.tone-amber{background:linear-gradient(145deg,#ffc43d,#e77a08)}
+.kc-home-modern-icon.tone-cyan{background:linear-gradient(145deg,#31d9ee,#087da9)}
+.kc-home-modern-icon.tone-purple{background:linear-gradient(145deg,#b46aff,#6b32d8)}
+.kc-home-modern-icon.tone-teal{background:linear-gradient(145deg,#26d4b0,#087e77)}
+.kc-home-modern-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.kc-home-modern-copy b{font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.kc-home-modern-copy small{font-size:9px;line-height:1.35;color:#9eb6d1}
+.kc-home-modern-arrow{font-size:25px;color:#8fb6de;line-height:1;flex:none}
+.kc-home-backup{
+  border:1px solid #31577d;background:#10294a;box-shadow:none;
+}
+.kc-home-bottom-nav{
+  background:#081a30;border-color:#1c3b60;backdrop-filter:blur(18px);
+}
+.kc-home-nav-item.active{color:#72c4ff}
+.kc-home-nav-item.active .kc-home-nav-icon{
+  background:linear-gradient(145deg,#168dff,#0754c9);box-shadow:0 0 16px #168dff55;
+}
+main.home-layout>.legal{color:#617e9f}
+@media(max-width:370px){
+  .kc-home-modern-tiles{gap:8px}
+  .kc-home-modern-tile{min-height:82px;padding:9px 7px;gap:7px}
+  .kc-home-modern-icon{width:42px;height:42px;font-size:23px;border-radius:13px}
+  .kc-home-modern-copy b{font-size:11px}
+  .kc-home-modern-copy small{font-size:8px}
+}
+
 </style>
 </head>
 <body>
@@ -1928,7 +2047,7 @@ const KCSupabase = (() => {
 })();
 
 
-const APP_VERSION = 'V6.0.0 beta android- release- test165';
+const APP_VERSION = 'V6.0.0 beta android- release- test166';
 const DATA_SCHEMA_VERSION = 1; // First explicit schema marker; legacy 5.0.5 data is schema 1.
 const KEY = 'kia-garage-pro';
 const RESTORE_SNAPSHOT_KEY = KEY + '-pre-restore';
@@ -3061,24 +3180,47 @@ function home() {
   scrollTo(0, 0);
   renderTopBar('KINETIC CAR', null, { isHome: true });
 
-  const allAlerts = getAlerts();
-  const totalSpend = cars.reduce((sum, v) => sum + totalCost(v), 0);
   const primary = getActiveVehicle();
+  const actions = app.querySelector('.topbar-actions');
+  if (actions) {
+    const bell = el('button', '🔔', actions, 'icon-btn kc-home-bell');
+    bell.type = 'button';
+    bell.title = L('الإشعارات', 'Notifications');
+    bell.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
+    bell.onclick = notices;
+    const unread = unreadNotificationCount() + remoteUnreadCount();
+    if (unread > 0) {
+      const badge = el('span', String(unread > 99 ? '99+' : unread), bell, 'kc-home-bell-badge');
+      badge.setAttribute('aria-hidden', 'true');
+    }
+  }
 
-  // Three live overview metrics
-  const stats = el('section', null, app, 'kc-home-stats');
-  const statItems = [
-    {icon:'🔔',value:String(allAlerts.length),label:L('تنبيهات نشطة','Active alerts'),action:notices},
-    {icon:'▦',value:fmt(totalSpend),label:L('إجمالي المصاريف','Total spend'),action:fleet},
-    {icon:'🚘',value:String(cars.length),label:L('السيارات','Vehicles'),action:pick}
-  ];
-  statItems.forEach(item => {
-    const b = el('button', null, stats, 'kc-home-stat');
-    b.type = 'button'; b.onclick = item.action;
-    el('span', item.icon, b, 'kc-home-stat-icon');
-    el('b', item.value, b, 'kc-home-stat-value');
-    el('small', item.label, b, 'kc-home-stat-label');
-  });
+  // Hero vehicle visual: use the user's own saved vehicle photo when available.
+  const hero = el('section', null, app, 'kc-home-showcase');
+  const visual = el('div', null, hero, 'kc-home-showcase-visual');
+  if (primary && primary.settings && primary.settings.photo && /^data:image\//.test(primary.settings.photo)) {
+    const img = el('img', null, visual);
+    img.src = primary.settings.photo;
+    img.alt = primary.name || carTitle(primary);
+  } else {
+    el('span', '🚘', visual, 'kc-home-showcase-fallback');
+  }
+  if (primary) {
+    const vehicleTag = el('div', null, visual, 'kc-home-showcase-vehicle');
+    el('b', primary.name || carTitle(primary), vehicleTag);
+    const details = [primary.model, primary.current != null ? fmt(primary.current) + ' ' + u(primary) : ''].filter(Boolean);
+    if (details.length) el('small', details.join(' · '), vehicleTag);
+  } else {
+    const emptyTag = el('div', L('أضف سيارتك لتبدأ', 'Add your vehicle to get started'), visual, 'kc-home-showcase-vehicle');
+  }
+
+  const brand = el('div', null, app, 'kc-home-brand');
+  el('div', 'KINETIC CAR', brand, 'kc-home-brand-title');
+  el('div', L('متابعة صيانة السيارات', 'Garage & Maintenance'), brand, 'kc-home-brand-subtitle');
+
+  const greeting = el('div', null, app, 'kc-home-greeting');
+  el('span', L('مرحباً بك', 'Welcome back'), greeting);
+  if (primary) el('small', primary.name || carTitle(primary), greeting);
 
   if (backupDue()) {
     const backupBtn = el('button', null, app, 'kc-home-backup');
@@ -3090,74 +3232,35 @@ function home() {
     el('span', '›', backupBtn, 'kc-home-chevron');
   }
 
-  // Featured vehicle card
-  if (primary) {
-    const v = primary, oil = oilInfo(v), score = healthScore(v);
-    const vehicle = el('button', null, app, 'kc-home-vehicle');
-    vehicle.type = 'button'; vehicle.onclick = () => carScreen(v);
-    const ring = el('div', null, vehicle, 'kc-home-health');
-    ring.style.setProperty('--health', score + '%');
-    el('b', String(score), ring);
-    el('small', '/100', ring);
-    const meta = el('div', null, vehicle, 'kc-home-vehicle-meta');
-    const status = el('span', null, meta, 'kc-home-status');
-    el('i', '', status);
-    el('span', L('السيارة النشطة', 'Active vehicle'), status);
-    el('strong', v.name || carTitle(v), meta, 'kc-home-vehicle-name');
-    const details = el('span', null, meta, 'kc-home-vehicle-details');
-    el('span', fmt(v.current) + ' ' + u(v), details);
-    if (v.model) el('span', '• ' + ltr(v.model), details);
-    const oilLine = el('span', oil.text, meta, 'kc-home-oil-line');
-    const thumb = el('div', null, vehicle, 'kc-home-vehicle-thumb');
-    if (v.settings && v.settings.photo && /^data:image\//.test(v.settings.photo)) {
-      const img = el('img', null, thumb); img.src = v.settings.photo; img.alt = v.name || 'Vehicle';
-    } else {
-      el('span', '🚘', thumb);
-    }
-  } else {
-    const empty = el('section', null, app, 'kc-home-empty');
-    el('span', '🚘', empty, 'kc-home-empty-icon');
-    el('b', L('ابدأ بإضافة سيارتك', 'Start by adding your vehicle'), empty);
-    el('small', L('اجمع الصيانة والفحوصات والتقارير في مكان واحد.', 'Keep maintenance, diagnostics and reports in one place.'), empty);
-    const add = el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary');
-    add.onclick = () => editVehicle();
-  }
+  const title = el('div', null, app, 'kc-home-section-title');
+  el('b', L('إدارة سيارتك', 'Your car, managed'), title);
+  el('small', L('كل أدواتك في مكان واحد', 'Everything you need in one place'), title);
 
-  if (primary) {
-    const trip = el('button', null, app, 'pretrip-btn');
-    trip.type = 'button';
-    trip.onclick = () => preTrip(primary, home);
-    const copy = el('span', null, trip);
-    el('b', L('فحص ما قبل السفر','Pre-trip check'), copy);
-    el('span', L('تأكد من جاهزية مركبتك قبل الانطلاق','Check your vehicle before setting off'), copy);
-    const count = tripCount(primary);
-    el('strong', count + '/' + PT.length, trip, 'pretrip-ring');
-    if (count === PT.length) trip.classList.add('ok');
-  }
-
-  // Quick shortcuts complement, rather than replace, the five primary destinations.
-  el('div', L('اختصارات سريعة', 'Quick shortcuts'), app, 'card-title');
-  const actions = el('section', null, app, 'kc-home-actions');
-  const actionRows = [
-    {icon:'🔌',title:L('تشخيص OBD2','OBD2 Diagnostics'),sub:L('اتصال بالقارئ وقراءة أعطال المحرك','Connect adapter and read engine faults'),fn:openObd2FromHome,hot:true},
-    {icon:'＋',title:L('إضافة سيارة','Add vehicle'),sub:L('تسجيل مركبة جديدة','Register a new vehicle'),fn:()=>editVehicle()},
-    {icon:'📅',title:L('التنبيهات والتقويم','Reminders & calendar'),sub:L('مواعيد الصيانة والتنبيهات','Maintenance schedule and alerts'),fn:reminders},
-    {icon:'📈',title:L('تقرير الأسطول','Fleet report'),sub:L('تحليل المصاريف والأداء','Costs and performance overview'),fn:fleet}
+  const tiles = el('section', null, app, 'kc-home-modern-tiles');
+  const items = [
+    {icon:'🚘',tone:'blue',title:L('مركباتي','My vehicles'),sub:L('إدارة المركبات','Manage vehicles'),fn:pick},
+    {icon:'📊',tone:'violet',title:L('التقارير','Reports'),sub:L('المصاريف والأداء','Costs & performance'),fn:fleet},
+    {icon:'🛠️',tone:'green',title:L('الصيانة','Maintenance'),sub:L('الخدمات وسجل الصيانة','Services & history'),fn:()=>openMainVehicleSection('services')},
+    {icon:'🔔',tone:'amber',title:L('الإشعارات','Notifications'),sub:L('التنبيهات والتذكيرات','Alerts & updates'),fn:notices},
+    {icon:'🔌',tone:'cyan',title:L('تشخيص OBD2','OBD2 diagnostics'),sub:L('فحص الأعطال والبيانات','Faults & live data'),fn:openObd2FromHome},
+    {icon:'📅',tone:'purple',title:L('مواعيد الصيانة','Maintenance schedule'),sub:L('التقويم والتذكيرات','Calendar & reminders'),fn:reminders},
+    {icon:'🧭',tone:'teal',title:L('فحص ما قبل السفر','Pre-trip check'),sub:L('تأكد من جاهزية السيارة','Check vehicle readiness'),fn:()=>primary?preTrip(primary,home):editVehicle()},
+    {icon:'＋',tone:'blue',title:L('إضافة سيارة','Add a vehicle'),sub:L('تسجيل مركبة جديدة','Register a vehicle'),fn:()=>editVehicle()}
   ];
-  actionRows.forEach(item => {
-    const b = el('button', null, actions, 'kc-home-action' + (item.hot ? ' is-featured' : ''));
+  items.forEach(item => {
+    const b = el('button', null, tiles, 'kc-home-modern-tile');
     b.type = 'button'; b.onclick = item.fn;
-
-    const tx = el('span', null, b, 'kc-home-action-copy');
-    el('b', item.title, tx); el('small', item.sub, tx);
-    el('span', item.icon, b, 'kc-home-action-icon');
-    el('span', '‹', b, 'kc-home-chevron');
+    const icon = el('span', item.icon, b, 'kc-home-modern-icon tone-' + item.tone);
+    icon.setAttribute('aria-hidden', 'true');
+    const copy = el('span', null, b, 'kc-home-modern-copy');
+    el('b', item.title, copy);
+    el('small', item.sub, copy);
+    el('span', '‹', b, 'kc-home-modern-arrow');
   });
 
   addMainNavigation('home');
   el('p', 'KINETIC CAR • Vehicle care, simplified', app, 'legal');
 }
-
 function openObd2FromHome() {
   const v = getActiveVehicle();
   if (!v) {
