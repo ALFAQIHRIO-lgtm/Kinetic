@@ -701,6 +701,52 @@ details.group[open] summary::after{transform:rotate(180deg)}
   display:flex;align-items:center;justify-content:space-between;gap:10px;
 }
 
+/* Notification Center 2.0 */
+.kc-notification-tools{
+  margin:12px 0;
+  border:1px solid var(--border);
+  border-radius:16px;
+  background:var(--surface);
+  box-shadow:var(--shadow-sm);
+  overflow:hidden;
+}
+.kc-notification-tools>summary{
+  list-style:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:13px 15px;
+  color:var(--ink-soft);
+  font-size:13px;
+  font-weight:800;
+  cursor:pointer;
+}
+.kc-notification-tools>summary::-webkit-details-marker{display:none}
+.kc-notification-tools>summary::after{content:"＋";color:var(--mut);font-size:17px}
+.kc-notification-tools[open]>summary::after{content:"−"}
+.kc-notification-tools-card{margin:0;border:0;border-top:1px solid var(--border);border-radius:0;box-shadow:none}
+.kc-notification-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.kc-notification-stat{padding:10px 8px;border:1px solid var(--border);border-radius:13px;background:var(--surface-2);text-align:center;min-width:0}
+.kc-notification-stat b{display:block;font-size:20px;line-height:1.2;font-weight:900;font-variant-numeric:tabular-nums}
+.kc-notification-stat small{display:block;margin-top:3px;color:var(--mut);font-size:11px}
+.kc-notification-filters{display:flex;gap:7px;overflow-x:auto;padding:2px 0 8px;margin:12px 0 4px;scrollbar-width:none}
+.kc-notification-filters::-webkit-scrollbar{display:none}
+.kc-notification-filters .tab{padding:8px 13px}
+.kc-notification-day{margin:16px 3px 8px;color:var(--mut);font-size:12px;font-weight:800;letter-spacing:.1px}
+.kc-notification-card{padding:13px 14px;margin-bottom:9px}
+.kc-notification-card.is-unread{background:var(--surface);border-color:var(--border-strong)}
+.kc-notification-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:7px}
+.kc-notification-title{font-size:14px;font-weight:800;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.kc-notification-state{flex:none}
+.kc-notification-body{margin:0;color:var(--ink-soft);font-size:13.5px;line-height:1.7;overflow-wrap:anywhere;white-space:pre-line}
+.kc-notification-expand{display:inline-flex;width:auto;margin:5px 0 0;padding:3px 0;border:0;background:transparent;color:var(--accent);font-size:12px;font-weight:800;box-shadow:none}
+.kc-notification-expand:hover{background:transparent;text-decoration:underline}
+.kc-notification-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;color:var(--mut);font-size:11px}
+.kc-notification-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:9px}
+.kc-notification-actions .btn{margin:0}
+.kc-notification-source{padding:2px 7px;border-radius:99px;background:var(--surface-2);color:var(--mut);font-size:10px;font-weight:700}
+
 /* Breakdown Stacked Bar */
 .stack-bar{
   display:flex;
@@ -4193,53 +4239,92 @@ window.onNativeNotificationOpened = route => { if (route === 'home') home(); els
 
 // Notifications Center — persisted history with read/unread state.
 function notices(returnTo = home) {
-  let list = syncNotificationCenter();
+  const localItems = syncNotificationCenter();
+  const remoteItems = readRemoteNotifications().sort((a, b) => (+b.receivedAt || 0) - (+a.receivedAt || 0));
+  const expandedNotificationIds = new Set();
+  const allItems = [
+    ...localItems.map(item => ({
+      ...item,
+      source: 'local',
+      sortAt: Number(item.createdAt) || 0,
+      isRead: !!item.readAt,
+      category: item.category || 'general'
+    })),
+    ...remoteItems.map(item => ({
+      ...item,
+      source: 'remote',
+      sortAt: Number(item.receivedAt) || 0,
+      isRead: !!item.read,
+      category: 'account',
+      title: item.title || 'Kinetic Car',
+      body: item.body || ''
+    }))
+  ].sort((a, b) => b.sortAt - a.sortAt);
+
   app.textContent = '';
   scrollTo(0, 0);
   renderTopBar(L('الإشعارات', 'Notifications'), returnTo, { showSettings: true });
   addMainNavigation('notifications');
+
   const reminderMenu = el('div', null, app, 'menu-list');
-  addMenuRow(reminderMenu, { icon:'📅', title:L('التنبيهات والتقويم','Reminders & calendar'), sub:L('المواعيد القادمة وتصديرها إلى تقويم الهاتف','Upcoming reminders and phone calendar export'), onclick:() => reminders(() => notices(returnTo)) });
+  addMenuRow(reminderMenu, {
+    icon:'📅',
+    title:L('التنبيهات والتقويم','Reminders & calendar'),
+    sub:L('المواعيد القادمة وتصديرها إلى تقويم الهاتف','Upcoming reminders and phone calendar export'),
+    onclick:() => reminders(() => notices(returnTo))
+  });
 
-  const remote = readRemoteNotifications().sort((a, b) => (+b.receivedAt || 0) - (+a.receivedAt || 0));
-  const remoteCard = el('section', null, app, 'card');
-  const remoteHead = el('div', null, remoteCard, 'card-title');
-  el('b', L('إشعارات الحساب', 'Account notifications'), remoteHead);
-  if (remote.some(x => !x.read) && window.KineticNative && typeof KineticNative.markAllRemoteNotificationsRead === 'function') {
-    const readAllRemote = el('button', L('تحديد الكل كمقروء', 'Mark all read'), remoteHead, 'btn sm ghost');
-    readAllRemote.type = 'button';
-    readAllRemote.onclick = () => { try { KineticNative.markAllRemoteNotificationsRead(); } catch (_) {} notices(returnTo); };
-  }
-  if (!remote.length) {
-    el('p', L('لا توجد إشعارات حساب جديدة.', 'No account notifications yet.'), remoteCard, 'note-text');
-  } else {
-    remote.forEach(x => {
-      const item = el('div', null, remoteCard, 'group-item');
-      item.style.gap = '8px';
-      item.style.opacity = x.read ? '.72' : '1';
-      const head = el('div', null, item, 'card-title');
-      el('b', x.title || 'Kinetic Car', head);
-      if (!x.read) el('span', L('جديد', 'New'), head, 'pill ok');
-      el('p', x.body || '', item, 'note-text');
-      el('small', new Date(+x.receivedAt || Date.now()).toLocaleString(AR ? 'ar' : 'en'), item, 'muted');
-      if (!x.read && window.KineticNative && typeof KineticNative.markRemoteNotificationRead === 'function') {
-        const markRemote = el('button', L('تحديد كمقروء', 'Mark as read'), item, 'btn sm ghost');
-        markRemote.type = 'button';
-        markRemote.onclick = () => { try { KineticNative.markRemoteNotificationRead(String(x.id || '')); } catch (_) {} notices(returnTo); };
+  const unreadCount = allItems.filter(x => !x.isRead).length;
+  const accountCount = remoteItems.length;
+  const overview = el('section', null, app, 'card');
+  const overviewHead = el('div', null, overview, 'card-title');
+  el('b', L('صندوق الإشعارات','Notification inbox'), overviewHead);
+  if (unreadCount > 0) {
+    const readAll = el('button', L('قراءة الكل','Mark all read'), overviewHead, 'btn sm ghost');
+    readAll.type = 'button';
+    readAll.onclick = () => {
+      markAllNotificationsRead();
+      if (window.KineticNative && typeof KineticNative.markAllRemoteNotificationsRead === 'function') {
+        try { KineticNative.markAllRemoteNotificationsRead(); } catch (_) {}
       }
-    });
+      notices(returnTo);
+    };
   }
+  const stats = el('div', null, overview, 'kc-notification-stats');
+  [[allItems.length,L('الإجمالي','Total')],[unreadCount,L('غير مقروء','Unread')],[accountCount,L('إشعارات الحساب','Account')]].forEach(([value,label]) => {
+    const stat = el('div', null, stats, 'kc-notification-stat');
+    el('b', String(value), stat);
+    el('small', label, stat);
+  });
 
-  const controls = el('section', null, app, 'card');
-  const summary = el('div', null, controls, 'info-row');
-  el('b', L('مركز الإشعارات', 'Notification center'), summary);
-  const unread = list.filter(x => !x.readAt).length;
-  el('span', L(unread + ' غير مقروء', unread + ' unread'), summary, 'note-text');
-  const actions = el('div', null, controls, 'action-row');
-  const readAll = el('button', L('تحديد الكل كمقروء', 'Mark all as read'), actions, 'btn sm ghost');
-  readAll.type = 'button';
-  readAll.disabled = unread === 0;
-  readAll.onclick = () => { markAllNotificationsRead(); notices(returnTo); };
+  const filters = [
+    ['all', L('الكل','All')],
+    ['unread', L('غير المقروء','Unread')],
+    ['account', L('الحساب','Account')],
+    ['oil', L('الزيت','Oil')],
+    ['docs', L('الوثائق','Documents')],
+    ['maint', L('الصيانة','Maintenance')]
+  ];
+  const filterBar = el('div', null, app, 'kc-notification-filters');
+  let activeFilter = 'all';
+  filters.forEach(([key,label]) => {
+    const button = el('button', label, filterBar, 'tab' + (key === activeFilter ? ' active' : ''));
+    button.type = 'button';
+    button.setAttribute('aria-pressed', key === activeFilter ? 'true' : 'false');
+    button.onclick = () => {
+      activeFilter = key;
+      filterBar.querySelectorAll('button').forEach(x => {
+        const active = x === button;
+        x.classList.toggle('active', active);
+        x.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      renderNotificationItems(key);
+    };
+  });
+
+  const toolsDetails = el('details', null, app, 'kc-notification-tools');
+  el('summary', L('إعدادات الربط والتشخيص','Connection & diagnostics'), toolsDetails);
+  const controls = el('section', null, toolsDetails, 'card kc-notification-tools-card');
 
   const permissionStatus = (() => {
     try {
@@ -4402,63 +4487,100 @@ function notices(returnTo = home) {
     pushText.textContent = L('إشعارات الهاتف متاحة في نسخة Android فقط.', 'Phone notifications are available in the Android app.');
   }
 
-  const filters = [
-    ['all', L('الكل', 'All'), '📋'],
-    ['unread', L('غير المقروء', 'Unread'), '●'],
-    ['oil', L('الزيت', 'Oil'), '🛢️'],
-    ['docs', L('الوثائق', 'Documents'), '📄'],
-    ['maint', L('الصيانة', 'Maintenance'), '🔧']
-  ];
-  const filterBar = el('div', null, app, 'action-row');
-  filters.forEach(([key, label]) => {
-    const button = el('button', label, filterBar, 'btn sm ghost');
-    button.type = 'button';
-    button.onclick = () => {
-      filterBar.querySelectorAll('button').forEach(x => x.classList.remove('primary'));
-      button.classList.add('primary');
-      renderNotificationItems(key);
-    };
-  });
+  function notificationDayLabel(timestamp) {
+    const date = new Date(timestamp || Date.now());
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const day = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    if (day === today) return L('اليوم','Today');
+    if (day === today - 86400000) return L('أمس','Yesterday');
+    return date.toLocaleDateString(AR ? 'ar-LY' : 'en-US', { year:'numeric', month:'short', day:'numeric' });
+  }
+
   function renderNotificationItems(filter) {
     const old = app.querySelector('.kc-notification-list');
     if (old) old.remove();
     const container = el('section', null, app, 'kc-notification-list');
-    const rows = list.filter(x => filter === 'all' || (filter === 'unread' ? !x.readAt : x.category === filter));
+    const rows = allItems.filter(item =>
+      filter === 'all' ||
+      (filter === 'unread' ? !item.isRead : item.category === filter)
+    );
     if (!rows.length) {
       const empty = el('div', null, container, 'card empty-state');
       el('span', '🔔', empty, 'e-ico');
-      el('h3', L('لا توجد إشعارات هنا', 'No notifications here'), empty);
-      el('p', L('ستظهر هنا تنبيهات الصيانة والمركبات عند توفرها.', 'Vehicle and maintenance alerts will appear here.'), empty, 'note-text');
+      el('h3', L('لا توجد إشعارات هنا','No notifications here'), empty);
+      el('p', L('ستظهر هنا تنبيهات الحساب والمركبات عند توفرها.','Account and vehicle notifications will appear here.'), empty, 'note-text');
       return;
     }
+
+    let lastDay = '';
     rows.forEach(item => {
-      const card = el('article', null, container, 'card');
-      card.style.marginBottom = '10px';
-      card.style.borderInlineStart = item.readAt ? '3px solid var(--border)' : '3px solid var(--accent, #269c83)';
-      const head = el('div', null, card, 'info-row');
-      el('b', item.title, head);
-      el('small', item.readAt ? L('مقروء', 'Read') : L('جديد', 'New'), head, 'note-text');
-      el('p', item.body, card, 'note-text');
-      const meta = el('small', new Date(item.createdAt).toLocaleString(AR ? 'ar-LY' : 'en-US'), card, 'note-text');
-      meta.style.display = 'block';
-      const row = el('div', null, card, 'action-row');
-      const mark = el('button', item.readAt ? L('مقروء', 'Read') : L('تحديد كمقروء', 'Mark as read'), row, 'btn sm ghost');
-      mark.type = 'button';
-      mark.disabled = !!item.readAt;
-      mark.onclick = () => { markNotificationRead(item.id); notices(returnTo); };
-      const car = cars.find(c => c.id === item.carId);
-      if (car) {
-        const open = el('button', L('فتح المركبة', 'Open vehicle'), row, 'btn sm ghost');
-        open.type = 'button';
-        open.onclick = () => carScreen(car);
+      const dayLabel = notificationDayLabel(item.sortAt);
+      if (dayLabel !== lastDay) {
+        el('div', dayLabel, container, 'kc-notification-day');
+        lastDay = dayLabel;
+      }
+
+      const key = item.source === 'remote' ? 'remote:' + String(item.id || item.sortAt) : item.id;
+      const expanded = expandedNotificationIds.has(key);
+      const card = el('article', null, container, 'card kc-notification-card' + (item.isRead ? '' : ' is-unread'));
+      card.style.borderInlineStart = item.isRead ? '3px solid var(--border)' : '3px solid var(--accent)';
+      const head = el('div', null, card, 'kc-notification-card-head');
+      el('b', item.title || L('إشعار Kinetic Car','Kinetic Car notification'), head, 'kc-notification-title');
+      if (!item.isRead) el('span', L('جديد','New'), head, 'pill ok kc-notification-state');
+
+      const body = el('p', item.body || '', card, 'note-text kc-notification-body');
+      body.style.display = expanded ? 'block' : '-webkit-box';
+      if (!expanded) {
+        body.style.webkitBoxOrient = 'vertical';
+        body.style.webkitLineClamp = '2';
+        body.style.overflow = 'hidden';
+      }
+      const needsExpand = !expanded && body.scrollHeight > body.clientHeight + 2;
+      if (needsExpand || expanded) {
+        const toggle = el('button', expanded ? L('عرض أقل','Show less') : L('عرض المزيد','Show more'), card, 'kc-notification-expand');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        toggle.onclick = () => {
+          if (expandedNotificationIds.has(key)) expandedNotificationIds.delete(key);
+          else expandedNotificationIds.add(key);
+          renderNotificationItems(filter);
+        };
+      }
+
+      const meta = el('div', null, card, 'kc-notification-meta');
+      el('span', new Date(item.sortAt || Date.now()).toLocaleString(AR ? 'ar-LY' : 'en-US'), meta);
+      el('span', item.source === 'remote' ? L('الحساب','Account') : L('تنبيه المركبة','Vehicle alert'), meta, 'kc-notification-source');
+
+      const actions = el('div', null, card, 'kc-notification-actions');
+      if (!item.isRead) {
+        const mark = el('button', L('تحديد كمقروء','Mark as read'), actions, 'btn sm ghost');
+        mark.type = 'button';
+        mark.onclick = () => {
+          if (item.source === 'remote') {
+            if (window.KineticNative && typeof KineticNative.markRemoteNotificationRead === 'function') {
+              try { KineticNative.markRemoteNotificationRead(String(item.id || '')); } catch (_) {}
+            }
+          } else {
+            markNotificationRead(item.id);
+          }
+          notices(returnTo);
+        };
+      }
+      if (item.source === 'local') {
+        const car = cars.find(c => c.id === item.carId);
+        if (car) {
+          const open = el('button', L('فتح المركبة','Open vehicle'), actions, 'btn sm ghost');
+          open.type = 'button';
+          open.onclick = () => carScreen(car);
+        }
       }
     });
   }
-  const first = filterBar.querySelector('button');
-  if (first) first.classList.add('primary');
-  renderNotificationItems('all');
-}
 
+  renderNotificationItems(activeFilter);
+  app.appendChild(toolsDetails);
+}
 // Calendar (.ics) Reminders (NOW WORKS IN ALL BROWSERS!)
 function buildICS() {
   const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KineticCar//AR'];
@@ -5029,6 +5151,7 @@ function settings(returnTo = home) {
   addMenuRow(list, { icon:'🔐', title:L('الأمان والخزنة','Security & Vault'), sub:L('إدارة الخزنة والدخول بالبصمة','Manage the vault and biometric unlock'), onclick:() => settingsSecurity(returnTo) });
   addMenuRow(list, { icon:'🔔', title:L('الإشعارات','Notifications'), sub:L('طريقة الوصول والتفضيلات والاختبارات','Delivery, preferences and diagnostics'), onclick:() => settingsNotifications(returnTo) });
   addMenuRow(list, { icon:'💾', title:L('التخزين','Storage'), sub:L('الاتصال السحابي والنسخ الاحتياطي','Cloud connection and backup'), onclick:() => settingsStorage(returnTo) });
+  renderPhoneAccountCard(() => settings(returnTo));
   addMainNavigation(null);
 }
 
@@ -5057,7 +5180,6 @@ function settingsGeneral(returnTo = home) {
       settingsGeneral(returnTo);
     }});
     addMenuRow(list, { icon:'🛡️', title:L('الخصوصية والبيانات','Privacy & data'), sub:L('مكان حفظ البيانات وكيفية حمايتها','Where data is stored and how it is protected'), onclick:() => settingsPrivacy(returnTo) });
-    renderPhoneAccountCard(() => settingsGeneral(returnTo));
   });
 }
 
