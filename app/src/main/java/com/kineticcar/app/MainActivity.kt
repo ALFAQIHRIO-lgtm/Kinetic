@@ -405,9 +405,18 @@ class MainActivity : FragmentActivity() {
             }
             val content = try {
                 contentResolver.openInputStream(data.data!!)?.use { input ->
-                    val bytes = input.readBytes()
-                    if (bytes.size > 10 * 1024 * 1024) throw IllegalStateException("Backup exceeds 10 MB")
-                    String(bytes, Charsets.UTF_8)
+                    // Enforce the limit while reading so a huge file cannot exhaust memory.
+                    val out = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (out.size() + count > 10 * 1024 * 1024) {
+                            throw IllegalStateException("Backup exceeds 10 MB")
+                        }
+                        out.write(buffer, 0, count)
+                    }
+                    String(out.toByteArray(), Charsets.UTF_8)
                 } ?: throw IllegalStateException("Unable to read selected backup")
             } catch (_: Exception) {
                 null

@@ -5,12 +5,16 @@ on:
     branches: [main]
     paths:
       - "app/**"
+      - "tests/**"
+      - "index.html"
       - "*.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/android-build.yml"
   pull_request:
     paths:
       - "app/**"
+      - "tests/**"
+      - "index.html"
       - "*.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/android-build.yml"
@@ -42,6 +46,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Run OBD decoder tests
+        run: node tests/obd-decoder.test.js
       - name: Run diagnostic session unit tests
         run: gradle :app:testDebugUnitTest
       - name: Assemble debug APK
@@ -80,8 +86,8 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='15' versionName='V6.0.0 beta android- release- test167'"
-          grep -F "const APP_VERSION = 'V6.0.0 beta android- release- test167';" app/src/main/assets/kinetic/index.html
+          echo "$BADGING" | grep -F "versionCode='15' versionName='V6.0.0-beta.349'"
+          grep -F "const APP_VERSION = 'V6.0.0-beta.349';" app/src/main/assets/kinetic/index.html
           if echo "$BADGING" | grep -q "application-debuggable"; then
             echo "Release APK must not be debuggable"
             exit 1

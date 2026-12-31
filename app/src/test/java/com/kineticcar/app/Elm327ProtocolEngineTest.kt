@@ -300,6 +300,17 @@ class Elm327ProtocolEngineTest {
         assertEquals(listOf("010C\r", "010D\r"), writes)
     }
 
+    @Test fun missingPromptDuringResynchronizationRequiresReconnect() {
+        val channel = FakeChannel(emptyList())
+        val engine = Elm327ProtocolEngine(channel, responseTimeoutMs = 250)
+        try { engine.execute("010C"); fail("Expected first command to time out") } catch (_: IOException) { }
+        try {
+            engine.execute("010D")
+            fail("A missing previous prompt must require reconnect")
+        } catch (error: IOException) { assertTrue(error.message!!.contains("أعد الاتصال")) }
+        assertEquals(listOf("010C\r"), channel.writes)
+    }
+
     @Test fun lateReplyIsNotReadAsTheNextAnswer() {
         val queue = java.util.ArrayDeque<String>()
         val channel = object : Elm327Channel {

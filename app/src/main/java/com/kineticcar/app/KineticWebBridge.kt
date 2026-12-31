@@ -514,7 +514,14 @@ class KineticWebBridge(
             else JSONObject().put("ok", true).put("command", reply.command)
                 .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
         } catch (error: Exception) {
-            errorJson(error.message ?: "DIAGNOSTIC_COMMAND_FAILED")
+            if (error.message?.contains("لم تصل نهاية الاستجابة السابقة") == true) {
+                // The adapter stream is no longer synchronized. End the session
+                // and require a fresh connection rather than risking misattributed replies.
+                disconnectInternal()
+                errorJson("لم تصل نهاية الاستجابة السابقة؛ أعد الاتصال بقارئ OBD2.")
+            } else {
+                errorJson(error.message ?: "DIAGNOSTIC_COMMAND_FAILED")
+            }
         }
     }
 

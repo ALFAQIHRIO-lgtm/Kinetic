@@ -2412,7 +2412,7 @@ const KCSupabase = (() => {
 })();
 
 
-const APP_VERSION = 'V6.0.0 beta android- release- test167';
+const APP_VERSION = 'V6.0.0-beta.349';
 const DATA_SCHEMA_VERSION = 1; // First explicit schema marker; legacy 5.0.5 data is schema 1.
 const KEY = 'kia-garage-pro';
 const RESTORE_SNAPSHOT_KEY = KEY + '-pre-restore';
@@ -6397,7 +6397,7 @@ const KC_OBD2 = (() => {
       return Promise.resolve(JSON.parse(bridge.executeDiagnosticCommand(command)));
     return new Promise((resolve,reject)=>{
       const id='c'+(++nativeSequence);
-      const timer=setTimeout(()=>{nativeRequests.delete(id);reject(new Error('انتهت مهلة استجابة قارئ OBD2.'));},20000);
+      const timer=setTimeout(()=>{nativeRequests.delete(id);reject(new Error('انتهت مهلة استجابة قارئ OBD2.'));},30000);
       nativeRequests.set(id,json=>{clearTimeout(timer);try{resolve(JSON.parse(json));}catch(e){reject(e);}});
       if(bridge.executeDiagnosticCommandAsync(id,command)!=='accepted'){clearTimeout(timer);nativeRequests.delete(id);reject(new Error('تعذر تنفيذ أمر التشخيص.'));}
     });
