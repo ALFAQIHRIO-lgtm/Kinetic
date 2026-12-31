@@ -1221,7 +1221,7 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
 .kc-date-part-label{font-size:12px;font-weight:700;color:var(--ink-soft);text-align:center}
 .kc-date-part-input{width:100%;min-width:0;text-align:center;direction:ltr;font-variant-numeric:lining-nums tabular-nums;letter-spacing:.04em}
 
-/* Build #275 approved polish: gold outer card frames and six-item navigation. */
+/* Build #302 menu organization: gold outer card frames and five-item navigation. */
 .kc-home-stats,
 .kc-home-vehicle{
   border:1.5px solid var(--icon-gold-soft);
@@ -1235,9 +1235,10 @@ main.home-layout>.topbar .icon-btn{width:42px;height:42px;border-radius:14px}
 .kc-home-nav-item.active .kc-home-nav-icon{
   outline:1.5px solid var(--icon-gold);outline-offset:2px;
 }
-.kc-home-bottom-nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
-.kc-home-nav-item{min-width:0}
+.kc-home-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.kc-home-nav-item{min-width:0;position:relative}
 .kc-home-nav-item small{font-size:9px;white-space:nowrap}
+.kc-home-nav-badge{position:absolute;top:0;inset-inline-start:calc(50% + 8px);min-width:15px;height:15px;padding:0 3px;border-radius:99px;background:#e05252;color:#fff;font-size:9px;font-weight:900;line-height:15px;text-align:center;box-shadow:0 1px 5px #0005}
 @media(max-width:360px){
   .kc-home-bottom-nav{padding-inline:5px}
   .kc-home-nav-item small{font-size:8px}
@@ -1883,6 +1884,7 @@ const RESTORE_SNAPSHOT_KEY = KEY + '-pre-restore';
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 const LANG_KEY = 'kia-garage-lang';
 const THEME_KEY = 'kia-garage-theme';
+const ACTIVE_VEHICLE_KEY = 'kinetic-active-vehicle-id';
 const DAY = 864e5;
 const KM_PER_MI = 1.609344;
 const app = document.getElementById('app');
@@ -2731,17 +2733,13 @@ function renderTopBar(titleText, back, { isHome = false } = {}) {
       setDir();
       home();
     };
+  }
+  if (titleText !== L('الإعدادات', 'Settings')) {
     const settingsBtn = el('button', '⚙️', actions, 'icon-btn');
     settingsBtn.type = 'button';
     settingsBtn.title = L('الإعدادات', 'Settings');
     settingsBtn.setAttribute('aria-label', L('الإعدادات', 'Settings'));
-    settingsBtn.onclick = settings;
-    const bellBtn = el('button', '🔔', actions, 'icon-btn');
-    bellBtn.title = L('الإشعارات', 'Notifications');
-    bellBtn.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
-    const count = unreadNotificationCount() + remoteUnreadCount();
-    if (count > 0) el('span', String(count), bellBtn, 'badge-count');
-    bellBtn.onclick = notices;
+    settingsBtn.onclick = () => settings(typeof window.__kineticBackHandler === 'function' ? window.__kineticBackHandler : home);
   }
   return bar;
 }
@@ -2907,47 +2905,91 @@ function showForm(titleText, fields, back, onSubmit, { submitLabel, extra } = {}
 
 // ---------- SCREENS ----------
 
+function getActiveVehicle() {
+  try {
+    const id = localStorage.getItem(ACTIVE_VEHICLE_KEY);
+    if (id) {
+      const selected = cars.find(v => String(v.id ?? '') === id);
+      if (selected) return selected;
+    }
+  } catch (_) {}
+  const fallback = cars[0] || null;
+  if (fallback && fallback.id != null) {
+    try { localStorage.setItem(ACTIVE_VEHICLE_KEY, String(fallback.id)); } catch (_) {}
+  }
+  return fallback;
+}
+
+function setActiveVehicle(v) {
+  if (!v || v.id == null) return;
+  try { localStorage.setItem(ACTIVE_VEHICLE_KEY, String(v.id)); } catch (_) {}
+}
+
 function openMainVehicleSection(section) {
-  const openFor = v => {
-    if (section === 'reports') reportsScreen(v);
-    else maintCatalog(v, home);
+  const v = getActiveVehicle();
+  if (!v) {
+    app.textContent = '';
+    scrollTo(0, 0);
+    renderTopBar(section === 'reports' ? L('التقارير', 'Reports') : L('الخدمات', 'Services'), home);
+    const empty = el('section', null, app, 'card empty-state');
+    el('span', '🚘', empty, 'e-ico');
+    el('h3', L('أضف مركبة أولاً', 'Add a vehicle first'), empty);
+    el('p', L('أضف سيارة حتى تتمكن من عرض تقاريرها واستخدام خدماتها.', 'Add a vehicle to view its reports and use its services.'), empty);
+    el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
     addMainNavigation(section);
-  };
-  if (!cars.length) {
-    pick();
     return;
   }
-  if (cars.length === 1) {
-    openFor(cars[0]);
-    return;
-  }
+  if (section === 'reports') reportsScreen(v, 'all', home);
+  else servicesScreen(v);
+}
+
+function servicesScreen(v = getActiveVehicle()) {
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(section === 'reports' ? L('اختر سيارة لعرض السجل','Choose a vehicle for reports') : L('اختر سيارة لعرض الخدمات','Choose a vehicle for services'), home);
+  renderTopBar(L('الخدمات', 'Services'), home);
+
+  if (!v) {
+    const empty = el('section', null, app, 'card empty-state');
+    el('span', '🧰', empty, 'e-ico');
+    el('h3', L('لا توجد مركبة محددة', 'No vehicle selected'), empty);
+    el('p', L('أضف مركبة أولاً للوصول إلى خدمات الصيانة والتشخيص.', 'Add a vehicle to access maintenance and diagnostic services.'), empty);
+    el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
+    addMainNavigation('services');
+    return;
+  }
+
+  const context = el('section', null, app, 'card');
+  const contextHead = el('div', null, context, 'card-title');
+  el('b', L('المركبة النشطة', 'Active vehicle'), contextHead);
+  el('span', carTitle(v), contextHead);
+  el('p', L('تُفتح الخدمات وتُحفظ نتائجها لهذه المركبة تلقائياً.', 'Services and their results are linked to this vehicle automatically.'), context, 'note-text');
+  const changeVehicle = el('button', L('تغيير المركبة النشطة', 'Change active vehicle'), context, 'btn sm ghost');
+  changeVehicle.type = 'button';
+  changeVehicle.onclick = () => pick();
+
   const list = el('div', null, app, 'menu-list');
-  cars.forEach(v => addMenuRow(list, {
-    icon: '🚘',
-    title: carTitle(v),
-    sub: fmt(v.current) + ' ' + u(v),
-    onclick: () => openFor(v)
-  }));
-  addMainNavigation(section);
+  addMenuRow(list, { icon:'🛠️', title:L('الصيانة الدورية','Maintenance'), sub:L('متابعة بنود الصيانة وتسجيل الاستبدال','Track maintenance items and replacements'), onclick:() => maintGate(v, () => servicesScreen(v)) });
+  addMenuRow(list, { icon:'🔌', title:L('تشخيص الأعطال (OBD2)','OBD2 diagnostics'), sub:L('الاتصال بالقارئ وقراءة الأعطال والبيانات الحية','Connect an adapter and read faults and live data'), onclick:() => obd2Screen(v, () => servicesScreen(v)) });
+  addMenuRow(list, { icon:'🧭', title:L('فحص ما قبل السفر','Pre-trip check'), sub:L('قائمة فحص السلامة والاستعداد للرحلة','Safety and trip-readiness checklist'), onclick:() => preTrip(v, () => servicesScreen(v)) });
+  addMenuRow(list, { icon:'📄', title:L('الوثائق والتأمين','Documents & insurance'), sub:L('متابعة تواريخ انتهاء الوثائق','Track document expiry dates'), onclick:() => docsScreen(v, () => servicesScreen(v)) });
+  addMenuRow(list, { icon:'🔩', title:L('سجل القطع (OEM)','Parts & OEM'), sub:L('إدارة القطع وأرقامها وتكاليفها','Manage parts, OEM numbers and costs'), onclick:() => partsScreen(v, () => servicesScreen(v)) });
+  addMainNavigation('services');
 }
 
 function addMainNavigation(activeKey) {
-  // Persistent six-section navigation shared by all primary screens.
+  // Five primary destinations. Settings stays in the top bar.
   window.__kineticEdgeHomeSection = activeKey === 'reports' || activeKey === 'services';
   mainNav.replaceChildren();
   mainNav.hidden = false;
   mainNav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
   app.classList.add('main-nav-visible');
+  const unread = unreadNotificationCount() + remoteUnreadCount();
   [
-    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => { home(); addMainNavigation('home'); }},
-    {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => { pick(); addMainNavigation('vehicles'); }},
-    {key:'reports',icon:'▥',label:L('السجل والتقارير','History & reports'),fn:() => openMainVehicleSection('reports')},
-    {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => { notices(); addMainNavigation('notifications'); }},
-    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:() => openMainVehicleSection('services')},
-    {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:() => { settings(); addMainNavigation('settings'); }}
+    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
+    {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => pick()},
+    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection('reports')},
+    {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => notices()},
+    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:() => openMainVehicleSection('services')}
   ].forEach(item => {
     const b = el('button', null, mainNav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
     b.type = 'button';
@@ -2955,6 +2997,10 @@ function addMainNavigation(activeKey) {
     b.onclick = item.fn;
     el('span', item.icon, b, 'kc-home-nav-icon');
     el('small', item.label, b);
+    if (item.key === 'notifications' && unread > 0) {
+      const badge = el('span', String(unread > 99 ? '99+' : unread), b, 'kc-home-nav-badge');
+      badge.setAttribute('aria-label', L(unread + ' إشعارات غير مقروءة', unread + ' unread notifications'));
+    }
     if (item.key === activeKey) b.setAttribute('aria-current', 'page');
   });
 }
@@ -2966,7 +3012,7 @@ function home() {
 
   const allAlerts = getAlerts();
   const totalSpend = cars.reduce((sum, v) => sum + totalCost(v), 0);
-  const primary = cars[0] || null;
+  const primary = getActiveVehicle();
 
   // Three live overview metrics
   const stats = el('section', null, app, 'kc-home-stats');
@@ -3026,7 +3072,8 @@ function home() {
     add.onclick = () => editVehicle();
   }
 
-  // Primary actions — compact two-column dashboard grid; OBD2 remains first-level.
+  // Quick shortcuts complement, rather than replace, the five primary destinations.
+  el('div', L('اختصارات سريعة', 'Quick shortcuts'), app, 'card-title');
   const actions = el('section', null, app, 'kc-home-actions');
   const actionRows = [
     {icon:'🔌',title:L('تشخيص OBD2','OBD2 Diagnostics'),sub:L('اتصال بالقارئ وقراءة أعطال المحرك','Connect adapter and read engine faults'),fn:openObd2FromHome,hot:true},
@@ -3044,41 +3091,23 @@ function home() {
     el('span', '‹', b, 'kc-home-chevron');
   });
 
-  const utilities = el('section', null, app, 'kc-home-utilities');
-  if (cars.length) addMenuTile(utilities, {icon:'🚘',title:L('إدارة السيارات','Manage vehicles'),sub:vehiclesCountLabel(cars.length),accent:'teal',onclick:pick});
-  addMenuTile(utilities, {icon:'☁️',title:L('النسخ الاحتياطي','Backup'),sub:L('حفظ واستعادة البيانات','Save and restore data'),accent:'green',onclick:()=>backup(home)});
-  addMenuTile(utilities, {icon:'🔐',title:L('الخزنة المشفّرة','Encrypted vault'),sub:L('إدارة الوصول والبصمة','Manage access and biometrics'),accent:'teal',onclick:vaultScreen});
-
   addMainNavigation('home');
   el('p', 'KINETIC CAR • Vehicle care, simplified', app, 'legal');
 }
 
 function openObd2FromHome() {
-  if (!cars.length) {
+  const v = getActiveVehicle();
+  if (!v) {
     app.textContent = '';
     renderTopBar(L('تشخيص OBD2', 'OBD2 Diagnostics'), home);
     const empty = el('section', null, app, 'card empty-state');
     el('span', '🔌', empty, 'e-ico');
     el('h3', L('أضف سيارة أولاً', 'Add a vehicle first'), empty);
-    el('p', L('اختر سيارة مسجلة لربط قارئ OBD2 وحفظ نتائج الفحص ضمن سجلها.', 'Add a vehicle to connect an OBD2 adapter and save scan results to its record.'), empty);
-    const addBtn = el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary');
-    addBtn.onclick = () => editVehicle();
+    el('p', L('أضف سيارة لربط قارئ OBD2 وحفظ نتائج الفحص ضمن سجلها.', 'Add a vehicle to connect an OBD2 adapter and save scan results to its record.'), empty);
+    el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
     return;
   }
-  if (cars.length === 1) {
-    obd2Screen(cars[0], home);
-    return;
-  }
-  app.textContent = '';
-  scrollTo(0, 0);
-  renderTopBar(L('اختر السيارة لفحص OBD2', 'Choose vehicle for OBD2'), home);
-  const list = el('section', null, app, 'menu-list');
-  cars.forEach(v => addMenuRow(list, {
-    icon: '🔌',
-    title: carTitle(v),
-    sub: L('فتح تشخيص OBD2 لهذه السيارة', 'Open OBD2 diagnostics for this vehicle'),
-    onclick: () => obd2Screen(v, home)
-  }));
+  obd2Screen(v, home);
 }
 
 function addDemoVehicle() {
@@ -3143,7 +3172,7 @@ function pick() {
     addMenuRow(list, {
       icon: o.badge,
       title: carTitle(v),
-      sub: `${fmt(v.current)} ${u(v)} · ${o.text}`,
+      sub: `${v === getActiveVehicle() ? L('المركبة النشطة · ', 'Active vehicle · ') : ''}${fmt(v.current)} ${u(v)} · ${o.text}`,
       pillText: `${healthScore(v)}/100`,
       pillClass: o.status,
       onclick: () => carScreen(v)
@@ -3365,6 +3394,7 @@ function attachmentPanel(v, parent) {
 
 // Vehicle Main Dashboard
 function carScreen(v) {
+  setActiveVehicle(v);
   app.textContent = '';
   scrollTo(0, 0);
   const back = () => carScreen(v);
@@ -3573,7 +3603,7 @@ function carScreen(v) {
   addMenuRow(menu, {
     icon: '📈', title: L('السجل والتقارير', 'History & reports'),
     sub: L(`الإجمالي ${fmt(totalCost(v))} · ${fuelEconomy(v)}`, `Total ${fmt(totalCost(v))} · ${fuelEconomy(v)}`),
-    onclick: () => reportsScreen(v)
+    onclick: () => reportsScreen(v, 'all', back)
   });
   addMenuRow(menu, {
     icon: '📄', title: L('الوثائق والتأمين', 'Documents'),
@@ -3800,7 +3830,7 @@ function maintItem(v, c, back) {
 }
 
 // Pre-trip checklist
-function preTrip(v) {
+function preTrip(v, returnTo = () => carScreen(v)) {
   if (isTripStale(v)) {
     v.preTrip.checked = {};
     v.preTrip.startedAt = null;
@@ -3816,7 +3846,7 @@ function preTrip(v) {
   const n = tripCount(v);
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('فحص ما قبل السفر', 'Pre-trip check'), () => carScreen(v));
+  renderTopBar(L('فحص ما قبل السفر', 'Pre-trip check'), returnTo);
 
   const summary = el('div', null, app, 'card');
   const head = el('div', null, summary, 'card-title');
@@ -3850,11 +3880,11 @@ function preTrip(v) {
 }
 
 // Documents with native date picker, pre-filled edit, and clear option
-function docsScreen(v) {
-  const back = () => docsScreen(v);
+function docsScreen(v, returnTo = () => carScreen(v)) {
+  const back = () => docsScreen(v, returnTo);
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('الوثائق والتأمين', 'Documents'), () => carScreen(v));
+  renderTopBar(L('الوثائق والتأمين', 'Documents'), returnTo);
 
   const docDefs = [
     ['insurance', 'التأمين', 'Insurance', '🛡️'],
@@ -3889,11 +3919,11 @@ function docsScreen(v) {
 }
 
 // OEM Parts Vault (fixes double-tap splice(-1) bug + proper URL validation!)
-function partsScreen(v) {
-  const back = () => partsScreen(v);
+function partsScreen(v, returnTo = () => carScreen(v)) {
+  const back = () => partsScreen(v, returnTo);
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('سجل القطع (OEM)', 'Parts & OEM Vault'), () => carScreen(v));
+  renderTopBar(L('سجل القطع (OEM)', 'Parts & OEM Vault'), returnTo);
 
   const head = el('div', null, app, 'card');
   const grid = el('div', null, head, 'stats-grid');
@@ -3981,12 +4011,16 @@ function partsScreen(v) {
 }
 
 // Combined History & Visual Reports Screen with Filters + Edit/Delete
-function reportsScreen(v, activeTab = 'all') {
-  const back = () => carScreen(v);
-  const refresh = tab => reportsScreen(v, tab);
+function reportsScreen(v, activeTab = 'all', returnTo = () => carScreen(v)) {
+  const back = returnTo;
+  const refresh = tab => reportsScreen(v, tab, returnTo);
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('السجل والتقارير', 'History & reports'), back);
+  renderTopBar(L('التقارير', 'Reports'), back);
+  addMainNavigation('reports');
+  const fleetShortcut = el('button', L('📊 تقرير الأسطول', '📊 Fleet report'), app, 'btn ghost');
+  fleetShortcut.type = 'button';
+  fleetShortcut.onclick = () => fleet(() => reportsScreen(v, activeTab, returnTo));
 
   const mSum = sum(v.log), fSum = sum(v.fuelLog), pSum = sum(v.parts), grand = mSum + fSum + pSum;
   const sortedReadings = [...v.readings].sort((a, b) => a.t - b.t);
@@ -4085,10 +4119,10 @@ function reportsScreen(v, activeTab = 'all') {
 }
 
 // Fleet Report
-function fleet() {
+function fleet(returnTo = home) {
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('تقرير الأسطول', 'Fleet report'), home);
+  renderTopBar(L('تقرير الأسطول', 'Fleet report'), returnTo);
   addMainNavigation('reports');
 
   if (!cars.length) {
@@ -4146,11 +4180,14 @@ window.onNativeNotificationsChanged = () => {
 window.onNativeNotificationOpened = route => { if (route === 'home') home(); else notices(); };
 
 // Notifications Center — persisted history with read/unread state.
-function notices() {
+function notices(returnTo = home) {
   let list = syncNotificationCenter();
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('الإشعارات', 'Notifications'), home);
+  renderTopBar(L('الإشعارات', 'Notifications'), returnTo);
+  addMainNavigation('notifications');
+  const reminderMenu = el('div', null, app, 'menu-list');
+  addMenuRow(reminderMenu, { icon:'📅', title:L('التنبيهات والتقويم','Reminders & calendar'), sub:L('المواعيد القادمة وتصديرها إلى تقويم الهاتف','Upcoming reminders and phone calendar export'), onclick:() => reminders(() => notices(returnTo)) });
 
   const remote = readRemoteNotifications().sort((a, b) => (+b.receivedAt || 0) - (+a.receivedAt || 0));
   const remoteCard = el('section', null, app, 'card');
@@ -4159,7 +4196,7 @@ function notices() {
   if (remote.some(x => !x.read) && window.KineticNative && typeof KineticNative.markAllRemoteNotificationsRead === 'function') {
     const readAllRemote = el('button', L('تحديد الكل كمقروء', 'Mark all read'), remoteHead, 'btn sm ghost');
     readAllRemote.type = 'button';
-    readAllRemote.onclick = () => { try { KineticNative.markAllRemoteNotificationsRead(); } catch (_) {} notices(); };
+    readAllRemote.onclick = () => { try { KineticNative.markAllRemoteNotificationsRead(); } catch (_) {} notices(returnTo); };
   }
   if (!remote.length) {
     el('p', L('لا توجد إشعارات حساب جديدة.', 'No account notifications yet.'), remoteCard, 'note-text');
@@ -4176,7 +4213,7 @@ function notices() {
       if (!x.read && window.KineticNative && typeof KineticNative.markRemoteNotificationRead === 'function') {
         const markRemote = el('button', L('تحديد كمقروء', 'Mark as read'), item, 'btn sm ghost');
         markRemote.type = 'button';
-        markRemote.onclick = () => { try { KineticNative.markRemoteNotificationRead(String(x.id || '')); } catch (_) {} notices(); };
+        markRemote.onclick = () => { try { KineticNative.markRemoteNotificationRead(String(x.id || '')); } catch (_) {} notices(returnTo); };
       }
     });
   }
@@ -4190,7 +4227,7 @@ function notices() {
   const readAll = el('button', L('تحديد الكل كمقروء', 'Mark all as read'), actions, 'btn sm ghost');
   readAll.type = 'button';
   readAll.disabled = unread === 0;
-  readAll.onclick = () => { markAllNotificationsRead(); notices(); };
+  readAll.onclick = () => { markAllNotificationsRead(); notices(returnTo); };
 
   const permissionStatus = (() => {
     try {
@@ -4396,7 +4433,7 @@ function notices() {
       const mark = el('button', item.readAt ? L('مقروء', 'Read') : L('تحديد كمقروء', 'Mark as read'), row, 'btn sm ghost');
       mark.type = 'button';
       mark.disabled = !!item.readAt;
-      mark.onclick = () => { markNotificationRead(item.id); notices(); };
+      mark.onclick = () => { markNotificationRead(item.id); notices(returnTo); };
       const car = cars.find(c => c.id === item.carId);
       if (car) {
         const open = el('button', L('فتح المركبة', 'Open vehicle'), row, 'btn sm ghost');
@@ -4443,10 +4480,10 @@ function buildICS() {
 
 let downloadCalendar = run => run();
 
-function reminders() {
+function reminders(returnTo = () => notices()) {
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(L('التنبيهات والتقويم', 'Reminders & Calendar'), home);
+  renderTopBar(L('التنبيهات والتقويم', 'Reminders & Calendar'), returnTo);
 
   const alerts = getAlerts();
   const card = el('div', null, app, 'card');
@@ -4641,7 +4678,7 @@ function backup(from) {
       el('p', L('لم تُحذف بياناتك. يمكنك الرجوع والمحاولة مرة أخرى.', 'Your data has not been deleted. Go back and try again.'), card, 'note-text');
       el('p', String(error?.message || error).slice(0, 240), card, 'form-error');
       el('button', L('إعادة المحاولة', 'Try again'), card, 'btn primary').onclick = () => backup(from);
-      addMainNavigation('settings');
+      addMainNavigation(null);
     } catch (fallbackError) {
       console.error('Backup fallback render failed', fallbackError);
       app.textContent = L('تعذر عرض شاشة النسخ الاحتياطي. بياناتك المحلية لم تُحذف.', 'Backup screen could not be displayed. Your local data was not deleted.');
@@ -4658,7 +4695,7 @@ function backup(from) {
     requestAnimationFrame(() => {
       try {
         renderBackupScreen(from);
-        addMainNavigation('settings');
+        addMainNavigation(null);
       } catch (error) {
         renderError(error);
       }
@@ -5173,7 +5210,7 @@ function settings() {
 
   addMenuRow(list, { icon: '💾', title: L('النسخ الاحتياطي والاستعادة', 'Backup & Restore'), onclick: () => backup(settings) });
   addMenuRow(list, { icon: '✅', title: L('حفظ جميع البيانات الآن', 'Save data now'), onclick: () => save() });
-  addMainNavigation('settings');
+  addMainNavigation(null);
 }
 
 // Voice Entry (Fixed debug label, fixed duplicate textarea, improved Arabic parsing!)
