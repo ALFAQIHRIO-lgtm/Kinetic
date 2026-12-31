@@ -4759,11 +4759,34 @@ function notices(returnTo = home) {
       L('سيتم حذف سجل إشعارات المركبات والحساب من هذا الجهاز. لا يمكن التراجع عن هذه العملية.','This permanently deletes the vehicle and account notification history from this device. This cannot be undone.'),
       ()=>{
         const history=readNotificationHistory();
-        history.forEach(item=>{if(window.KineticNative?.cancelLocalNotification)try{KineticNative.cancelLocalNotification(String(item.id||''));}catch(_){}});
-        const activeFingerprints=new Set(getAlerts().map(notificationFingerprint));
-        const dismissed=history
-          .filter(x=>x.active && x.fingerprint && activeFingerprints.has(x.fingerprint))
-          .map(x=>({...x,active:false,dismissed:true}));
+        const historyByFingerprint=new Map(history.filter(x=>x.fingerprint).map(x=>[x.fingerprint,x]));
+        // Clear every current alert, not only entries whose transient active flag is true.
+        // The active flag can be stale after a page transition, which previously left alerts behind.
+        const currentAlerts=getAlerts();
+        const dismissed=currentAlerts.map((alert,index)=>{
+          const fingerprint=notificationFingerprint(alert);
+          const previous=historyByFingerprint.get(fingerprint);
+          const item={
+            ...(previous||{}),
+            id:previous?.id || ('kc-clear-'+Date.now().toString(36)+'-'+index),
+            fingerprint,
+            category:alert.group||'general',
+            title:alert.text,
+            body:alert.text,
+            carId:alert.carId||'',
+            createdAt:previous?.createdAt||Date.now(),
+            active:false,
+            dismissed:true
+          };
+          if(window.KineticNative?.cancelLocalNotification)try{KineticNative.cancelLocalNotification(String(item.id));}catch(_){}
+          return item;
+        });
+        // Replace the inbox history with only suppression markers for alerts that are still due.
+        // This clears old entries and prevents syncNotificationCenter() from recreating them.
+        history.forEach(item=>{
+          if(!dismissed.some(x=>x.id===item.id) && window.KineticNative?.cancelLocalNotification)
+            try{KineticNative.cancelLocalNotification(String(item.id||''));}catch(_){}
+        });
         writeNotificationHistory(dismissed);
         if(window.KineticNative?.clearRemoteNotifications)try{KineticNative.clearRemoteNotifications();}catch(_){}
         notices(returnTo);
