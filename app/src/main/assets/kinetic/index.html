@@ -2919,12 +2919,21 @@ function notificationFingerprint(alert) {
   return [alert.group || 'general', alert.carId || '', alert.text || ''].join('|');
 }
 function syncNotificationCenter() {
-  const items = readNotificationHistory();
-  const active = new Map(items.filter(x => x.active).map(x => [x.fingerprint, x]));
+  let items = readNotificationHistory();
+  const currentAlerts = getAlerts();
+  const currentFingerprints = new Set(currentAlerts.map(notificationFingerprint));
+  // A dismissed active reminder must stay suppressed while its underlying alert remains due.
+  // Drop its tombstone once the alert is no longer active, so a future recurrence can notify.
+  const dismissed = new Set(items
+    .filter(x => x.dismissed && x.fingerprint && currentFingerprints.has(x.fingerprint))
+    .map(x => x.fingerprint));
+  items = items.filter(x => !x.dismissed || (x.fingerprint && currentFingerprints.has(x.fingerprint)));
+  const active = new Map(items.filter(x => x.active && !x.dismissed).map(x => [x.fingerprint, x]));
   items.forEach(x => { x.active = false; });
   const created = [];
-  getAlerts().forEach((alert, index) => {
+  currentAlerts.forEach((alert, index) => {
     const fingerprint = notificationFingerprint(alert);
+    if (dismissed.has(fingerprint)) return;
     const existing = active.get(fingerprint);
     if (existing) {
       existing.active = true;
@@ -4749,7 +4758,12 @@ function notices(returnTo = home) {
       L('مسح جميع الإشعارات؟','Clear all notifications?'),
       L('سيتم حذف سجل إشعارات المركبات والحساب من هذا الجهاز. لا يمكن التراجع عن هذه العملية.','This permanently deletes the vehicle and account notification history from this device. This cannot be undone.'),
       ()=>{
-        writeNotificationHistory([]);
+        const history=readNotificationHistory();
+        const activeFingerprints=new Set(getAlerts().map(notificationFingerprint));
+        const dismissed=history
+          .filter(x=>x.active && x.fingerprint && activeFingerprints.has(x.fingerprint))
+          .map(x=>({...x,active:false,dismissed:true}));
+        writeNotificationHistory(dismissed);
         if(window.KineticNative?.clearRemoteNotifications)try{KineticNative.clearRemoteNotifications();}catch(_){}
         notices(returnTo);
       },
@@ -4777,8 +4791,15 @@ function notices(returnTo = home) {
     if(item.source==='remote'){
       if(window.KineticNative?.deleteRemoteNotification)try{KineticNative.deleteRemoteNotification(String(item.id||''));}catch(_){}
     }else{
-      const history=readNotificationHistory().filter(x=>x.id!==item.id);
-      writeNotificationHistory(history);
+      const history=readNotificationHistory();
+      const target=history.find(x=>x.id===item.id);
+      if(target?.active && target.fingerprint){
+        // Keep a lightweight tombstone so syncNotificationCenter does not recreate
+        // the same still-due reminder and emit another Android notification.
+        writeNotificationHistory(history.map(x=>x.id===item.id?{...x,active:false,dismissed:true}:x));
+      }else{
+        writeNotificationHistory(history.filter(x=>x.id!==item.id));
+      }
     }
     notices(returnTo);
   }
