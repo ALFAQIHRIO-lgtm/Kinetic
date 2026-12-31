@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.IntentFilter
 import com.google.firebase.messaging.FirebaseMessaging
 import android.graphics.Color
+import android.graphics.Rect
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -38,6 +39,26 @@ private class EdgeSwipeWebView(
     private var startY = 0f
     private var trackingEdge = false
     private var gestureHandled = false
+
+    init {
+        // Android's predictive system-back gesture can consume touches at the
+        // screen edge before WebView receives them. Reserve the same narrow
+        // edge strips for the app gesture so Reports/Services can navigate
+        // back without the Activity being finished by Android.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+                val edge = edgeWidth.toInt().coerceAtLeast(1)
+                val h = view.height
+                val w = view.width
+                if (w > 0 && h > 0) {
+                    systemGestureExclusionRects = listOf(
+                        Rect(0, 0, edge, h),
+                        Rect(w - edge, 0, w, h)
+                    )
+                }
+            }
+        }
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
