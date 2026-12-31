@@ -1,8 +1,8 @@
 # Kinetic Car — WebView Bridge Contract
 
-**Status:** WebView host implemented in the Android preview; automated URL-policy tests added. Physical-device validation remains pending.  
+**Status:** WebView host implemented; automated URL-policy tests added. Build #317 passed CI and the user confirmed physical-device UI testing; broader WebView lifecycle regression remains part of the release checklist.  
 **Platform:** Android Native / Kotlin  
-**Baseline:** Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX)
+**User-tested Android baseline:** Build #317 (`b9ceb8916955de2283108aa538b55df1329a0a2c`)
 
 ## 1. Objective
 
