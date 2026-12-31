@@ -164,7 +164,11 @@ class MainActivity : FragmentActivity() {
                 .remove("fcm_token_error").apply()
         }
         if (Build.VERSION.SDK_INT >= 33) {
-            systemBackCallback = OnBackInvokedCallback { dispatchSystemBack() }
+            // Android invokes this callback for edge gestures as well as other system-back
+            // actions. Never finish the single-Activity app from this callback:
+            // route back inside the app, and let the visible in-app back control
+            // retain its independent behavior.
+            systemBackCallback = OnBackInvokedCallback { dispatchSystemBack(allowFinish = false) }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                 systemBackCallback!!
