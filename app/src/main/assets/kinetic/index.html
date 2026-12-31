@@ -1589,6 +1589,39 @@ main:not(.home-layout) .kc-obd-compatibility{color:#a9c2dc}
   box-shadow:inset 0 0 0 1px rgba(255,232,170,.08),0 8px 22px rgba(0,0,0,.18);
 }
 
+ 
+/* Build #316 — cover the real home tiles/icons and editable controls inside subpages. */
+.kc-home-modern-tile,
+.kc-home-backup,
+.kc-home-empty,
+.kc-home-action,
+.kc-home-stats,
+.kc-home-vehicle,
+button.kpi-card{
+  border:1.5px solid var(--icon-gold-soft) !important;
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.08),0 7px 18px rgba(0,0,0,.2) !important;
+}
+.kc-home-modern-icon,
+.kc-home-action-icon,
+.kc-home-nav-item.active .kc-home-nav-icon,
+.menu-tile .m-ico,
+.menu-row .m-ico,
+.icon-btn,
+.veh-thumb{
+  border:1.5px solid var(--icon-gold-soft) !important;
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.08) !important;
+}
+main:not(.home-layout) .field input,
+main:not(.home-layout) .field select,
+main:not(.home-layout) .field textarea,
+main:not(.home-layout) textarea,
+main:not(.home-layout) .form-control,
+main:not(.home-layout) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+main:not(.home-layout) select{
+  border:1.5px solid var(--icon-gold-soft) !important;
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.07) !important;
+}
+
 </style>
 </head>
 <body>
