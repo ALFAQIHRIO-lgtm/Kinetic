@@ -96,47 +96,102 @@ class Elm327ProtocolEngineTest {
             channel.writes
         )
         assertTrue(reply.lines.any { it.replace(" ", "").startsWith("4100") })
+        assertEquals("0", engine.verifiedProtocol)
     }
 
     @Test fun rejectsAdapterVerificationWhenVehicleDoesNotReturnSupportedPidBitmap() {
-        val channel = FakeChannel(listOf(
+        val chunks = mutableListOf(
             "ELM327 v1.5\r>",
-            "OK\r>",
-            "OK\r>",
-            "OK\r>",
-            "OK\r>",
-            "OK\r>",
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
             "NO DATA\r>"
-        ))
+        )
+        repeat(7) {
+            chunks += "OK\r>"
+            chunks += "NO DATA\r>"
+        }
+        val channel = FakeChannel(chunks)
         val engine = Elm327ProtocolEngine(channel)
 
         try {
             engine.verifyAdapter()
             fail("A Bluetooth connection without a valid ECU PID response must not become ready")
         } catch (error: IOException) {
-            assertTrue(error.message!!.contains("لم يقبل"))
+            assertTrue(error.message!!.contains("تعذر اكتشاف بروتوكول"))
         }
         assertEquals("0100\r", channel.writes.last())
     }
 
     @Test fun rejectsMalformedPidBitmapDuringAdapterVerification() {
-        val channel = FakeChannel(listOf(
+        val chunks = mutableListOf(
             "ELM327 v1.5\r>",
-            "OK\r>",
-            "OK\r>",
-            "OK\r>",
-            "OK\r>",
-            "OK\r>",
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
             "41 00 12 34\r>"
-        ))
-        val engine = Elm327ProtocolEngine(channel)
+        )
+        repeat(7) {
+            chunks += "OK\r>"
+            chunks += "NO DATA\r>"
+        }
+        val engine = Elm327ProtocolEngine(FakeChannel(chunks))
 
         try {
             engine.verifyAdapter()
             fail("A truncated PID bitmap must not mark the diagnostic session ready")
         } catch (error: IOException) {
-            assertTrue(error.message!!.contains("لم يتم التحقق"))
+            assertTrue(error.message!!.contains("تعذر اكتشاف بروتوكول"))
         }
+    }
+
+
+    @Test fun fallsBackFromAutomaticToCommonCanProtocolWhenPidDiscoveryFails() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\r>",
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
+            "NO DATA\r>",
+            "OK\r>", "41 00 BE 3E B8 13\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel)
+
+        val reply = engine.verifyAdapter()
+
+        assertEquals("0100", reply.command)
+        assertEquals("6", engine.verifiedProtocol)
+        assertEquals("ATSP0\r", channel.writes[5])
+        assertEquals("0100\r", channel.writes[6])
+        assertEquals("ATSP6\r", channel.writes[7])
+        assertEquals("0100\r", channel.writes[8])
+    }
+
+    @Test fun keepsAutomaticProtocolWhenItReturnsValidPidBitmap() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\r>",
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
+            "41 00 BE 3E B8 13\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel)
+
+        engine.verifyAdapter()
+
+        assertEquals("0", engine.verifiedProtocol)
+        assertEquals(7, channel.writes.size)
+    }
+
+    @Test fun leavesProtocolUnverifiedWhenEveryCandidateFails() {
+        val chunks = mutableListOf(
+            "ELM327 v1.5\r>",
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>"
+        )
+        repeat(8) {
+            chunks += "OK\r>"
+            chunks += "NO DATA\r>"
+        }
+        val engine = Elm327ProtocolEngine(FakeChannel(chunks))
+
+        try {
+            engine.verifyAdapter()
+            fail("No protocol should be marked verified without a valid PID bitmap")
+        } catch (_: IOException) { }
+
+        assertNull(engine.verifiedProtocol)
     }
 
 }
