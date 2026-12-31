@@ -16,7 +16,7 @@ This repository contains the existing Kinetic Car web application and an additiv
 - Strict WebView URL policy: local app-assets origin for navigation; configured Supabase HTTPS origin for remote API resources only.
 - Version 3 `KineticNative` bridge for notification permission and history, local reminder scheduling, backup file selection, paired Classic Bluetooth discovery/connection, protocol-gated ELM327 commands, and diagnostic session/capability status.
 - Main-frame load and renderer-failure cleanup, with a native fallback screen.
-- Generic Bluetooth Classic RFCOMM transport abstraction requiring an explicitly supplied service UUID.
+- Native Bluetooth Classic SPP transport with protocol verification through the ELM327 engine; this is not verified XTOOL A30M support.
 - Asynchronous connection manager with timeout, cancellation, transport cleanup and stale-callback protections.
 - Diagnostic session state controller with a strict protocol-verification / session-ready command gate.
 - JVM unit tests and GitHub Actions Android build.
