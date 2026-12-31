@@ -30,6 +30,10 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
             .edit().putString(KEY_TOKEN, token)
             .putLong(KEY_UPDATED, System.currentTimeMillis())
             .remove("fcm_token_error").apply()
+        // Notify the trusted WebView so it can re-register the rotated token
+        // with the signed-in account. Startup also performs a reconciliation
+        // in case this broadcast happened before the WebView was ready.
+        sendBroadcast(Intent(ACTION_FCM_TOKEN_CHANGED).setPackage(packageName))
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
@@ -99,5 +103,6 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         private const val KEY_TOKEN = "fcm_token"
         private const val KEY_UPDATED = "fcm_token_updated_at"
         private const val KEY_DELIVERY_MODE = "notification_delivery_mode"
+        const val ACTION_FCM_TOKEN_CHANGED = "com.kineticcar.app.ACTION_FCM_TOKEN_CHANGED"
     }
 }
