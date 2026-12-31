@@ -6610,8 +6610,27 @@ function obd2Screen(v, back = () => carScreen(v)) {
   if(!entries.length)el('p',L('ستظهر هنا نتائج الفحوصات المحفوظة لهذه السيارة.','Saved scans for this vehicle will appear here.'),history,'kc-obd-history-empty');
   entries.slice(0,8).forEach(x=>{const line=el('div',null,history,'kc-obd-history-row');const d=new Date(x.date);el('b',Number.isNaN(d.getTime())?'—':d.toLocaleString(AR?'ar-LY':'en-US'),line);el('small',L('العداد: ','Odometer: ')+(Number(x.odometer)||0)+' · '+L('الأكواد: ','Codes: ')+((x.codes||[]).join(', ')||L('لا يوجد','None')),line);});
 
-  function connectedUI(r){led.classList.add('is-on');statusText.textContent=L('متصل · اجتاز اختبار OBD-II','Connected · OBD-II handshake passed');adapter.textContent=(r?.name||KC_OBD2.state.adapterName||'OBD-II')+' · '+(r?.transport||KC_OBD2.state.transport);connectBtn.disabled=true;disconnectBtn.disabled=false;resultBadge.textContent=L('متصل','Connected');}
-  function disconnectedUI(message){led.classList.remove('is-on');statusText.textContent=message||L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect');adapter.textContent=L('لم يتم اختيار قارئ بعد','No adapter selected');connectBtn.disabled=false;disconnectBtn.disabled=true;resultBadge.textContent=L('غير متصل','Offline');}
+  let classicSessionMonitor=null;
+  function stopClassicSessionMonitor(){if(classicSessionMonitor!==null){clearInterval(classicSessionMonitor);classicSessionMonitor=null;}}
+  function startClassicSessionMonitor(){
+    stopClassicSessionMonitor();
+    if(!KC_OBD2.state.native||!KC_OBD2.state.connected||!window.KineticNative||typeof window.KineticNative.getDiagnosticStatus!=='function')return;
+    classicSessionMonitor=setInterval(()=>{
+      if(!shell.isConnected){stopClassicSessionMonitor();return;}
+      if(!KC_OBD2.state.native||!KC_OBD2.state.connected){stopClassicSessionMonitor();return;}
+      let status;
+      try{status=JSON.parse(window.KineticNative.getDiagnosticStatus()||'{}');}
+      catch(_){return;}
+      if(status.state==='SESSION_READY')return;
+      const message=status.lastError||L('انقطع اتصال قارئ OBD2. أعد الاتصال للمتابعة.','The OBD2 adapter connection was lost. Reconnect to continue.');
+      stopClassicSessionMonitor();
+      KC_OBD2.disconnect();
+      disconnectedUI(message);
+      toast(message);
+    },1500);
+  }
+  function connectedUI(r){led.classList.add('is-on');statusText.textContent=L('متصل · اجتاز اختبار OBD-II','Connected · OBD-II handshake passed');adapter.textContent=(r?.name||KC_OBD2.state.adapterName||'OBD-II')+' · '+(r?.transport||KC_OBD2.state.transport);connectBtn.disabled=true;disconnectBtn.disabled=false;resultBadge.textContent=L('متصل','Connected');startClassicSessionMonitor();}
+  function disconnectedUI(message){stopClassicSessionMonitor();led.classList.remove('is-on');statusText.textContent=message||L('غير متصل · جاهز للاتصال','Disconnected · Ready to connect');adapter.textContent=L('لم يتم اختيار قارئ بعد','No adapter selected');connectBtn.disabled=false;disconnectBtn.disabled=true;resultBadge.textContent=L('غير متصل','Offline');}
   function saveHistory(item){v.obd2History=Array.isArray(v.obd2History)?v.obd2History:[];v.obd2History.unshift(Object.assign({date:new Date().toISOString(),odometer:Number(v.current)||0},item));v.obd2History=v.obd2History.slice(0,30);save();}
   function showCodes(r){
     resultBody.textContent='';
