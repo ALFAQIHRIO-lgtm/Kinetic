@@ -129,9 +129,16 @@ class MainActivity : FragmentActivity() {
     private val notificationReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             webView?.post {
-                webView?.evaluateJavascript(
-                    "window.onNativeNotificationsChanged && window.onNativeNotificationsChanged()", null
-                )
+                when (intent?.action) {
+                    KineticFirebaseMessagingService.ACTION_FCM_TOKEN_CHANGED -> {
+                        webView?.evaluateJavascript(
+                            "window.onNativeFcmTokenChanged && window.onNativeFcmTokenChanged()", null
+                        )
+                    }
+                    else -> webView?.evaluateJavascript(
+                        "window.onNativeNotificationsChanged && window.onNativeNotificationsChanged()", null
+                    )
+                }
             }
         }
     }
@@ -150,7 +157,9 @@ class MainActivity : FragmentActivity() {
         pendingNotificationBody = intent?.getStringExtra("gcm.n.body")
             ?: intent?.getStringExtra("gcm.notification.body") ?: intent?.getStringExtra("body")
         pendingNotificationType = intent?.getStringExtra("type")
-        val notificationFilter = IntentFilter(KineticNotificationStore.ACTION)
+        val notificationFilter = IntentFilter(KineticNotificationStore.ACTION).apply {
+            addAction(KineticFirebaseMessagingService.ACTION_FCM_TOKEN_CHANGED)
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(notificationReceiver, notificationFilter, Context.RECEIVER_NOT_EXPORTED)
         } else {
