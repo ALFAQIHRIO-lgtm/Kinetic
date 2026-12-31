@@ -333,14 +333,20 @@ class KineticWebBridge(
     /** Starts a Classic SPP connection to a paired device; protocol verification runs off the UI thread. */
     @JavascriptInterface
     fun connectClassic(deviceAddress: String): String = synchronized(diagnosticCommandLock) {
-        if (!deviceAddress.matches(Regex("(?i)[0-9A-F]{2}(:[0-9A-F]{2}){5}"))) {
+        // Android's picker normally supplies a colon-separated MAC. Normalize harmless
+        // formatting differences (surrounding whitespace / hyphen separators) before
+        // validation so a valid paired adapter is not rejected by the bridge.
+        val normalizedAddress = deviceAddress.trim().replace('-', ':').uppercase(java.util.Locale.ROOT)
+        if (!normalizedAddress.matches(Regex("[0-9A-F]{2}(:[0-9A-F]{2}){5}"))) {
             return@synchronized errorJson("INVALID_DEVICE_ADDRESS")
         }
         try {
             requireConnectPermission()
             val adapter = activity.getSystemService(BluetoothManager::class.java)?.adapter
                 ?: return@synchronized errorJson("BLUETOOTH_UNAVAILABLE")
-            val device = adapter.bondedDevices.firstOrNull { it.address.equals(deviceAddress, true) }
+            val device = adapter.bondedDevices.firstOrNull {
+                it.address.equals(normalizedAddress, true)
+            }
                 ?: return@synchronized errorJson("DEVICE_NOT_PAIRED")
             disconnectInternal()
             val attempt = diagnosticGeneration.incrementAndGet()
