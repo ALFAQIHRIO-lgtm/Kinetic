@@ -1,17 +1,17 @@
 # Kinetic Car — Android Engineering Status
 
-**Document status:** Active engineering baseline  
-**Application baseline:** Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX)  
-**Android preview version:** 5.7.1-android-preview  
+**Document status:** Active engineering record (updated for Build #318 audit)  
+**User-tested Android baseline:** Build #317 — `b9ceb8916955de2283108aa538b55df1329a0a2c`  
+**Android version:** `V6.0.0 beta android- release- test167` (versionCode `15`)  
 **Repository:** `ALFAQIHRIO-lgtm/Kinetic`  
-**Implementation branch:** `test/connection-attempt-lifecycle`  
-**Last verified CI commit:** `b9e651c09285c45c3456e9e65103559e2e9b67c8`
+**Audit branch:** `feat/build318-project-audit-and-core-stability`  
+**Build #317 CI:** [Run 52986814796](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52986814796) — successful signed release build and manifest/signature verification; Build #317 UI was subsequently confirmed by the user on a physical Android device.
 
 ## 1. Purpose and scope
 
 This document records the Android-native diagnostic foundation implemented in Kinetic Car, the automated evidence available, and the capabilities that remain unverified. It is an engineering status record, not a declaration that XTOOL A30M integration is complete.
 
-The Android work is additive to the existing application. The approved product baseline remains Kinetic Car 5.6.4 Beta — Sprint 12.2 (Login UX); this Android preview does not replace that baseline or authorize unrelated redesigns.
+The Android work is additive to the existing application. Build #317 is the current user-approved Android development baseline. Its approval does not authorize merging PR #68 or changing `main`.
 
 ## 2. Current implementation
 
