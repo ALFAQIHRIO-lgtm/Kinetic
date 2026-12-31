@@ -1356,6 +1356,7 @@ main.home-layout>.topbar .icon-btn{
   line-height:1;font-weight:950;letter-spacing:.6px;color:#f5f9ff;
 }
 .kc-home-brand-subtitle{font-size:13px;font-weight:800;color:#a9c9e9}
+.kc-home-brand-version{font-family:var(--brand);font-size:11px;font-weight:750;letter-spacing:.35px;color:#8faecc;direction:ltr}
 .kc-home-greeting{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   margin:5px 2px 0;color:#f1f6ff;font-size:14px;font-weight:850;
@@ -3331,22 +3332,13 @@ function home() {
     }
   }
 
-  // Home showcase intentionally uses a neutral vehicle icon; saved photos remain on vehicle screens.
-  const hero = el('section', null, app, 'kc-home-showcase');
-  const visual = el('div', null, hero, 'kc-home-showcase-visual');
-  el('span', '🚘', visual, 'kc-home-showcase-fallback');
-  if (primary) {
-    const vehicleTag = el('div', null, visual, 'kc-home-showcase-vehicle');
-    el('b', primary.name || carTitle(primary), vehicleTag);
-    const details = [primary.model, primary.current != null ? fmt(primary.current) + ' ' + u(primary) : ''].filter(Boolean);
-    if (details.length) el('small', details.join(' · '), vehicleTag);
-  } else {
-    const emptyTag = el('div', L('أضف سيارتك لتبدأ', 'Add your vehicle to get started'), visual, 'kc-home-showcase-vehicle');
-  }
+  // Build 313: remove the entire vehicle showcase card to reclaim home-screen space.
+  // Vehicle photos and details remain available on the vehicle screens.
 
   const brand = el('div', null, app, 'kc-home-brand');
   el('div', 'KINETIC CAR', brand, 'kc-home-brand-title');
-  el('div', L('متابعة صيانة السيارات', 'Garage & Maintenance'), brand, 'kc-home-brand-subtitle');
+  el('div', L('متابعة صيانة السيارة', 'Vehicle Maintenance'), brand, 'kc-home-brand-subtitle');
+  el('div', APP_VERSION, brand, 'kc-home-brand-version');
 
   const greeting = el('div', null, app, 'kc-home-greeting');
   el('span', L('مرحباً بك', 'Welcome back'), greeting);
