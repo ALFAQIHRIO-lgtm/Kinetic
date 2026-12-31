@@ -436,17 +436,19 @@ class KineticWebBridge(
                 }
 
                 override fun onFailure(message: String) {
-                    synchronized(diagnosticCommandLock) {
-                        if (diagnosticGeneration.get() == attempt) session.fail(message)
-                    }
+                    failDiagnosticAttempt(attempt, transport, null, message)
                 }
 
                 override fun onDisconnected() {
                     synchronized(diagnosticCommandLock) {
-                        if (diagnosticGeneration.get() == attempt) {
+                        if (diagnosticGeneration.get() == attempt && activeTransport === transport) {
                             diagnosticGeneration.incrementAndGet()
                             try { engine?.close() } catch (_: Exception) { }
                             engine = null
+                            manager?.close()
+                            manager = null
+                            try { transport.close() } catch (_: Exception) { }
+                            activeTransport = null
                             session.reset()
                         }
                     }
