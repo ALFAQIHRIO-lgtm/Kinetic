@@ -213,7 +213,7 @@ class MainActivity : FragmentActivity() {
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
-        val view = EdgeSwipeWebView(this) { dispatchSystemBack(allowFinish = false) }
+        val view = EdgeSwipeWebView(this) { dispatchEdgeBack() }
         webView = view
         view.setBackgroundColor(Color.rgb(7, 27, 34))
         view.settings.apply {
@@ -351,6 +351,17 @@ class MainActivity : FragmentActivity() {
             view.evaluateJavascript(
                 "window.onNativeNotificationOpened && window.onNativeNotificationOpened(" + JSONObject.quote(route) + ")", null
             )
+        }
+    }
+
+    private fun dispatchEdgeBack() {
+        val view = webView ?: return
+        // Edge swipes use a dedicated web handler so Reports/Services can return
+        // to Home without changing the hardware/visible back-button behavior.
+        view.evaluateJavascript(
+            "(function(){try{return window.__kineticHandleEdgeBack ? window.__kineticHandleEdgeBack() : false;}catch(e){return false;}})()"
+        ) { handled ->
+            if (handled != "true" && !isFinishing) dispatchSystemBack(allowFinish = false)
         }
     }
 
