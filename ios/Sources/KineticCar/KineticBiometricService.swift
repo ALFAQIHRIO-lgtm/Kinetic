@@ -166,9 +166,11 @@ final class KineticBiometricService {
     private func keychainAuthenticationError(_ status: OSStatus) -> String {
         switch status {
         case errSecUserCanceled: return "cancelled"
-        case errSecAuthFailed, errSecItemNotFound:
+        case errSecItemNotFound:
             UserDefaults.standard.set(false, forKey: enabledKey)
             return "credential-invalidated"
+        case errSecAuthFailed:
+            return "authentication-failed"
         default: return "authentication-failed"
         }
     }
