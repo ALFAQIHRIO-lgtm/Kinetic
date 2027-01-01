@@ -57,8 +57,13 @@ struct KineticWebContainer: UIViewRepresentable {
                   sourceURL.isFileURL,
                   isInsideBundledWebResources(sourceURL),
                   let body = message.body as? [String: Any],
+                  let requestId = KineticBridgeContract.validatedRequestId(
+                    body["requestId"],
+                    version: body["version"]
+                  ),
                   let method = body["method"] as? String,
-                  allowedMethods.contains(method) else {
+                  allowedMethods.contains(method),
+                  body["payload"] == nil || body["payload"] is [String: Any] else {
                 replyHandler(["ok": false, "error": "request-not-allowed"], nil)
                 return
             }
@@ -68,6 +73,7 @@ struct KineticWebContainer: UIViewRepresentable {
             // and focused tests. Never dispatch arbitrary method names.
             replyHandler([
                 "ok": false,
+                "requestId": requestId,
                 "method": method,
                 "error": "capability-not-implemented"
             ], nil)
