@@ -6,6 +6,7 @@ on:
     paths:
       - "app/**"
       - "tests/**"
+      - "supabase/**"
       - "index.html"
       - "*.gradle.kts"
       - "gradle.properties"
@@ -31,6 +32,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Set up Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: v2.9.10
+      - name: Type-check FCM test Edge Function
+        run: deno check supabase/functions/kinetic-fcm-test/index.ts
       - name: Set up JDK 17
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
