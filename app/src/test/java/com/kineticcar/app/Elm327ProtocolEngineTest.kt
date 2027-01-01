@@ -304,7 +304,6 @@ class Elm327ProtocolEngineTest {
         val channel = FakeChannel(listOf(
             "ELM327 v1.5\r>",
             "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
-            "OK\r>"
         ))
         val engine = Elm327ProtocolEngine(channel, responseTimeoutMs = 250)
 
