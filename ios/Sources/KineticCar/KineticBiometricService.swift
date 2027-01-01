@@ -63,20 +63,14 @@ final class KineticBiometricService {
             }
 
             let data = Data(secret.utf8)
-            let accessError = UnsafeMutablePointer<Unmanaged<CFError>?>.allocate(capacity: 1)
-            accessError.initialize(to: nil)
-            defer {
-                accessError.pointee?.release()
-                accessError.deinitialize(count: 1)
-                accessError.deallocate()
-            }
-
+            var accessError: Unmanaged<CFError>?
             guard let access = SecAccessControlCreateWithFlags(
                 kCFAllocatorDefault,
                 kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
                 .biometryCurrentSet,
-                accessError
+                &accessError
             ) else {
+                accessError?.release()
                 completion(["ok": false, "error": "secure-storage-unavailable"])
                 return
             }
@@ -182,7 +176,6 @@ final class KineticBiometricService {
         switch type {
         case .faceID: return "Face ID"
         case .touchID: return "Touch ID"
-        case .opticID: return "Optic ID"
         case .none: return "none"
         @unknown default: return "unknown"
         }
