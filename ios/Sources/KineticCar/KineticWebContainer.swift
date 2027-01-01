@@ -5,6 +5,11 @@ struct KineticWebContainer: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let controller = WKUserContentController()
         controller.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "kinetic")
+        controller.addUserScript(WKUserScript(
+            source: context.coordinator.biometricBootstrapScript(),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = controller
@@ -30,7 +35,65 @@ struct KineticWebContainer: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
-        private let allowedMethods = KineticBridgeContract.allowedMethods;
+        private let allowedMethods = KineticBridgeContract.allowedMethods
+        private let biometricService = KineticBiometricService()
+
+        func biometricBootstrapScript() -> String {
+            let status = biometricService.status()
+            let data = (try? JSONSerialization.data(withJSONObject: status, options: [.fragmentsAllowed])) ?? Data("{}".utf8)
+            let statusJSON = String(data: data, encoding: .utf8) ?? "{}"
+            return """
+            (() => {
+              const status = (statusJSON);
+              let sequence = 0;
+              const invoke = (method, payload = {}) => {
+                const requestId = 'ios_' + Date.now().toString(36) + '_' + (++sequence).toString(36);
+                return window.webkit.messageHandlers.kinetic.postMessage({
+                  version: 1, requestId, method, payload
+                });
+              };
+              window.KineticBiometric = {
+                getStatus: () => JSON.stringify(status),
+                enroll: (secret) => {
+                  invoke('biometric.enroll', { secret }).then(result => {
+                    if (result && result.ok) {
+                      status.enabled = true;
+                      status.keyAvailable = true;
+                      status.credentialStored = true;
+                    }
+                    window.onNativeBiometricEnrolled?.(
+                      !!(result && result.ok),
+                      (result && (result.value || result.error)) || 'bridge-error'
+                    );
+                  }).catch(() => window.onNativeBiometricEnrolled?.(false, 'bridge-error'));
+                },
+                authenticate: () => {
+                  invoke('biometric.authenticate').then(result => {
+                    if (result && result.error === 'credential-invalidated') {
+                      status.enabled = false;
+                      status.keyAvailable = false;
+                      status.credentialStored = false;
+                    }
+                    window.onNativeBiometricUnlocked?.(
+                      !!(result && result.ok),
+                      (result && (result.value || result.error)) || 'bridge-error'
+                    );
+                  }).catch(() => window.onNativeBiometricUnlocked?.(false, 'bridge-error'));
+                },
+                disable: () => {
+                  invoke('biometric.disable').then(result => {
+                    if (result && result.ok) {
+                      status.enabled = false;
+                      status.keyAvailable = false;
+                      status.credentialStored = false;
+                    }
+                    window.onNativeBiometricDisabled?.(!!(result && result.ok));
+                  }).catch(() => window.onNativeBiometricDisabled?.(false));
+                }
+              };
+            })();
+            """
+        }
 
         func webView(
             _ webView: WKWebView,
@@ -68,15 +131,25 @@ struct KineticWebContainer: UIViewRepresentable {
                 return
             }
 
-            // The message boundary is established, but platform services are
-            // intentionally not wired until each capability has an implementation
-            // and focused tests. Never dispatch arbitrary method names.
-            replyHandler([
-                "ok": false,
-                "requestId": requestId,
-                "method": method,
-                "error": "capability-not-implemented"
-            ], nil)
+            let payload = body["payload"] as? [String: Any] ?? [:]
+            guard method.hasPrefix("biometric.") else {
+                replyHandler([
+                    "ok": false,
+                    "requestId": requestId,
+                    "method": method,
+                    "error": "capability-not-implemented"
+                ], nil)
+                return
+            }
+
+            biometricService.perform(method: method, payload: payload) { result in
+                var response = result
+                response["requestId"] = requestId
+                response["method"] = method
+                DispatchQueue.main.async {
+                    replyHandler(response, nil)
+                }
+            }
         }
 
         private func isInsideBundledWebResources(_ url: URL) -> Bool {
