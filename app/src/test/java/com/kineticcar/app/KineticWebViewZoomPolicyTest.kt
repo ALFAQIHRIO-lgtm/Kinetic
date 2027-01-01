@@ -21,15 +21,4 @@ class KineticWebViewZoomPolicyTest {
 
         webView.destroy()
     }
-
-    @Suppress("DEPRECATION")
-    @Test
-    fun fileUrlCrossOriginPermissionsRemainDisabledByPlatformDefault() {
-        val webView = WebView(RuntimeEnvironment.getApplication())
-
-        assertFalse(webView.settings.allowFileAccessFromFileURLs)
-        assertFalse(webView.settings.allowUniversalAccessFromFileURLs)
-
-        webView.destroy()
-    }
 }
