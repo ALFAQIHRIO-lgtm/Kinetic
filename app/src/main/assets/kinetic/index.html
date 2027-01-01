@@ -2049,6 +2049,22 @@ html[data-theme="light"] .kc-ref-tile{background:linear-gradient(145deg,#fff,#e8
 html[data-theme="light"] .kc-ref-tile-copy small,html[data-theme="light"] .kc-ref-obd-copy small{color:#496b78}
 html[data-theme="light"] .kc-ref-obd{background:linear-gradient(120deg,#e9f7fa,#d7edf3);color:#102b3b;border-color:#a5d4df}
 
+
+/* Home header hierarchy follows the approved paper layout. */
+main.home-layout>.topbar{display:flex!important;flex-direction:column;align-items:center;gap:0;padding:4px 0 0;border:0;background:transparent;box-shadow:none}
+main.home-layout>.topbar>.topbar-start{width:100%;justify-content:center;text-align:center}
+main.home-layout .home-brand-wrap{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;text-align:center}
+main.home-layout .brand-title{font-size:clamp(27px,7vw,34px)!important;line-height:1!important;margin:0}
+main.home-layout .brand-sub{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0}
+main.home-layout .brand-tagline{font-size:10px!important;line-height:1.3;font-weight:600}
+main.home-layout .ver-pill{font-size:9px!important;line-height:1.2;padding:1px 6px;margin:0}
+main.home-layout>.topbar>.topbar-actions{display:none}
+.kc-ref-greeting{gap:2px;padding:0;margin-top:2px}
+.kc-ref-greeting h1{font-size:12px!important;line-height:1.4;font-weight:600!important}
+.kc-home-header-actions{display:flex;direction:ltr;justify-content:flex-start;align-items:center;gap:9px;margin:0 0 2px}
+.kc-home-header-actions .icon-btn{width:34px;height:34px;min-width:34px;min-height:34px;font-size:16px}
+.kc-home-header-actions .lang-btn{font-size:11px;font-weight:800}
+
 /* Build #318 — restore the approved thin gold frame system across every app screen. */
 :root{
   --icon-gold:#d8b65c;
@@ -3598,38 +3614,17 @@ function renderTopBar(titleText, back, { isHome = false, showSettings = isHome }
     bk.onclick = back;
   }
   if (isHome) {
-    const wrap = el('div', null, start);
+    const wrap = el('div', null, start, 'home-brand-wrap');
     el('h1', 'KINETIC CAR', wrap, 'brand-title');
     const sub = el('div', null, wrap, 'brand-sub');
-    el('span', L('متابعة صيانة السيارات', 'Garage & Maintenance'), sub, 'brand-tagline');
+    el('span', L('متابعة صيانة السيارات الذكية', 'Smart vehicle maintenance'), sub, 'brand-tagline');
     el('span', APP_VERSION, sub, 'ver-pill');
   } else {
     el('h1', titleText, start, 'page-title');
   }
 
   const actions = el('div', null, bar, 'topbar-actions');
-  if (isHome) {
-    const bell = el('button', '🔔', actions, 'icon-btn kc-home-bell');
-    bell.type = 'button';
-    bell.title = L('الإشعارات', 'Notifications');
-    bell.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
-    bell.onclick = notices;
-    const unread = unreadNotificationCount() + remoteUnreadCount();
-    if (unread > 0) {
-      const badge = el('span', String(unread > 99 ? '99+' : unread), bell, 'badge-count');
-      badge.setAttribute('aria-hidden', 'true');
-    }
-    const lang = el('button', AR ? 'EN' : 'AR', actions, 'icon-btn lang-btn');
-    lang.title = L('تغيير اللغة', 'Switch language');
-    lang.setAttribute('aria-label', L('تغيير اللغة', 'Switch language'));
-    lang.onclick = () => {
-      AR = !AR;
-      try { localStorage.setItem(LANG_KEY, AR ? 'ar' : 'en'); } catch {}
-      setDir();
-      home();
-    };
-  }
-  if (showSettings && titleText !== L('الإعدادات', 'Settings')) {
+  if (showSettings && !isHome && titleText !== L('الإعدادات', 'Settings')) {
     const settingsBtn = el('button', '⚙️', actions, 'icon-btn');
     settingsBtn.type = 'button';
     settingsBtn.title = L('الإعدادات', 'Settings');
@@ -3908,18 +3903,35 @@ function home() {
   const primary = getActiveVehicle();
   const unread = unreadNotificationCount() + remoteUnreadCount();
 
-  // Reference-inspired home dashboard: retain existing application routes and data.
-  const brand = el('section', null, app, 'kc-ref-brand');
-  el('div', 'KINETIC CAR', brand, 'kc-ref-brand-title');
-  el('div', L('متابعة صيانة السيارات الذكية', 'Smart vehicle maintenance'), brand, 'kc-ref-brand-subtitle');
-  const version = el('div', null, brand, 'kc-ref-version');
-  el('span', L('ذكي ومباشر', 'SMART & LIVE'), version);
-  el('span', ' • ', version);
-  el('b', APP_VERSION, version);
-
+  // Home brand is rendered once in the header; keep all supporting text compact.
   const greeting = el('section', null, app, 'kc-ref-greeting');
   el('h1', L('مرحباً بك.. كل أدواتك هنا جاهزة', 'Welcome — everything you need is here'), greeting);
-  // Keep the greeting clean; vehicle context is shown in the vehicle section.
+
+  const homeActions = el('div', null, app, 'kc-home-header-actions');
+  const settingsAction = el('button', '⚙️', homeActions, 'icon-btn');
+  settingsAction.type = 'button';
+  settingsAction.title = L('الإعدادات', 'Settings');
+  settingsAction.setAttribute('aria-label', L('الإعدادات', 'Settings'));
+  settingsAction.onclick = () => settings(home);
+  const langAction = el('button', AR ? 'EN' : 'AR', homeActions, 'icon-btn lang-btn');
+  langAction.type = 'button';
+  langAction.title = L('تغيير اللغة', 'Switch language');
+  langAction.setAttribute('aria-label', L('تغيير اللغة', 'Switch language'));
+  langAction.onclick = () => {
+    AR = !AR;
+    try { localStorage.setItem(LANG_KEY, AR ? 'ar' : 'en'); } catch {}
+    setDir();
+    home();
+  };
+  const noticeAction = el('button', '🔔', homeActions, 'icon-btn kc-home-bell');
+  noticeAction.type = 'button';
+  noticeAction.title = L('الإشعارات', 'Notifications');
+  noticeAction.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
+  noticeAction.onclick = notices;
+  if (unread > 0) {
+    const badge = el('span', String(unread > 99 ? '99+' : unread), noticeAction, 'badge-count');
+    badge.setAttribute('aria-hidden', 'true');
+  }
 
   if (backupDue()) {
     const backupBtn = el('button', null, app, 'kc-home-backup');
@@ -4395,20 +4407,7 @@ function carScreen(v) {
     el('div', `${carTopAlert.urgent ? '🚨' : '⚠️'} ${carTopAlert.text}`, statsCard, 'alert-strip' + (carTopAlert.urgent ? ' bad' : ''));
   }
 
-  // Pre-trip Check Banner
-  const n = tripCount(v);
-  const done = n === PT.length;
-  const hrsLeft = Math.max(0, Math.ceil((sinceTrip(v) + DAY - Date.now()) / 36e5));
-  const tripBtn = el('button', null, app, 'pretrip-btn' + (done ? ' ok' : ''));
-  tripBtn.onclick = () => preTrip(v);
-  const tripTx = el('div', null, tripBtn);
-  el('b', L('🧭 فحص ما قبل السفر', '🧭 Pre-trip check'), tripTx);
-  el('span', done
-    ? L(`جاهز للسفر · صالح لمدة ${hrsLeft} ساعة`, `Ready to go · valid for ${hrsLeft}h`)
-    : n > 0
-      ? L(`أكمل الفحص · ينتهي بعد ${hrsLeft} ساعة`, `In progress · expires in ${hrsLeft}h`)
-      : L('لا يوجد فحص صالح · ينتهي بعد 24 ساعة', 'No valid check · expires after 24h'), tripTx);
-  el('div', `${n}/${PT.length}`, tripBtn, 'pretrip-ring');
+  // Pre-trip inspection is available from the home screen only, not duplicated on each vehicle.
 
   // Quick Actions 2x2
   const quick = el('section', null, app, 'menu-grid');
