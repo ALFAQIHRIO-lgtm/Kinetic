@@ -1,0 +1,37 @@
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+local.properties
+keystore.properties
+key.properties
+credentials.json
+secrets.json
+*service-account*.json
+firebase-adminsdk*.json
+
+# Android signing material
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+ci_keystore.jks
+release-keystore.jks
+
+# Android / Gradle build outputs
+.gradle/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE and operating-system files
+.idea/
+*.iml
+.DS_Store
+
+# Local Supabase state
+supabase/.temp/
