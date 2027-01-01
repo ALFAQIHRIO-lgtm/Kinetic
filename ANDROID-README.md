@@ -1,60 +1,66 @@
-# Kinetic Car — Android application engineering guide
+# Kinetic Car — Android release engineering guide
 
-This repository contains the existing Kinetic Car web application and an additive native Android application module.
+This repository contains the Kinetic Car web application and an additive native Android application module. The Android package hosts its own reviewed UI copy under `app/src/main/assets/kinetic/`; it is intentionally not assumed byte-identical to the root web `index.html`.
 
-## Approved baseline
+## First stable release identity
 
-- Current user-tested Android UI baseline: **Build #317** (`b9ceb8916955de2283108aa538b55df1329a0a2c`).
-- Android version: `V6.0.0 beta android- release- test167` (versionCode `15`).
-- Configured application ID: `com.kineticcar.app.preview574.test165` (verify package identity before treating an APK as an in-place production update).
-- The Android work is additive; it does not replace or rewrite the approved root web application.
+- Product: **Kinetic Car**
+- Android application ID: `com.kineticcar.app`
+- Android namespace: `com.kineticcar.app`
+- Release version: `V6.0.0`
+- Version code: `16`
+- Compile / target SDK: 35; minimum SDK: 26
+- Java / Kotlin target: 17
+- Android Gradle Plugin: 8.7.3
+- Kotlin Gradle Plugin: 2.2.21
+- Gradle: 8.14.8
+- Firebase Android configuration includes the canonical `com.kineticcar.app` client as well as the side-by-side preview client `com.kineticcar.app.preview574.test165`.
+
+The prior Build #349 / CI Run #400 artifact is a signed **preview** candidate, not the final package identity: `com.kineticcar.app.preview574.test165`, `V6.0.0-beta.349`, versionCode 15. The stable identity change must pass its own CI, signature, package and manifest checks before a final release is generated.
+
+Preview and stable application IDs are different Android packages. Android does not automatically share private app data between them. Use Kinetic's encrypted backup/export and restore path when moving data between the preview and stable package. Do not uninstall the previous app until the restored data has been checked.
 
 ## Android implementation
 
 - Native Android launcher hosting the packaged web application through AndroidX `WebViewAssetLoader`.
-- Android package omits references to absent PWA manifest/icon assets; PWA installability and service-worker behavior are not claimed.
 - Strict WebView URL policy: local app-assets origin for navigation; configured Supabase HTTPS origin for remote API resources only.
-- Version 3 `KineticNative` bridge for notification permission and history, local reminder scheduling, backup file selection, paired Classic Bluetooth discovery/connection, protocol-gated ELM327 commands, and diagnostic session/capability status.
+- Version 3 `KineticNative` bridge for notification permission and history, local reminder scheduling, backup file selection, paired Bluetooth Classic discovery/connection, protocol-gated ELM327 commands, and diagnostic session/capability status.
+- Native biometric unlock via AndroidX BiometricPrompt and Android Keystore; vault password and recovery key remain fallback methods.
 - Main-frame load and renderer-failure cleanup, with a native fallback screen.
 - Native Bluetooth Classic SPP transport with protocol verification through the ELM327 engine; physical adapter/ECU compatibility remains subject to field validation.
-- Asynchronous connection manager with timeout, cancellation, transport cleanup and stale-callback protections.
-- Diagnostic session state controller with a strict protocol-verification / session-ready command gate.
 - JVM unit tests and GitHub Actions Android build.
 
-## Current build configuration
+## Notifications and FCM
 
-- Application ID: `com.kineticcar.app`
-- Android Gradle Plugin: 8.7.3
-- Kotlin: 2.0.21
-- Gradle: 8.9
-- Compile / target SDK: 35
-- Minimum SDK: 26
-- CI JDK: 17
+- Android delivery modes: visible notification with sound, visible silent notification, and sound-only.
+- FCM token registration, rotation reconciliation, account device association and in-app notification history exist in the source tree.
+- The user has confirmed successful real OTP SMS delivery through Resala; OTP delivery is not an outstanding release gate.
+- The atomic FCM test-notification cooldown migration and updated Edge Function exist in the repository but are **not deployed to the production Supabase project**.
+- Production FCM deployment remains blocked until the atomic rate-limit behavior passes a concurrent test on an isolated non-production database. Do not apply the migration or deploy the updated function to production before that gate passes.
 
 ## OBD2 scope
 
-The current Android OBD2 scope is generic ELM327-compatible Bluetooth Classic SPP. It does not include vendor-specific adapter integrations. A Bluetooth transport connection alone must not be described as a validated vehicle diagnostic session.
+The Android OBD2 scope is generic ELM327-compatible Bluetooth Classic SPP. It does not include iOS or vendor-specific adapter integrations. A Bluetooth transport connection alone is not a validated diagnostic session. Physical ELM327/ECU verification is post-merge field validation and does not block source-code merge; do not claim universal adapter or vehicle compatibility.
 
-## WebView authentication boundary
+## CI and release verification
 
-The packaged UI uses Supabase phone OTP (`/auth/v1/otp` and `/auth/v1/verify`) through the configured HTTPS API origin. The SMS Hook forwards Supabase-generated OTP values to Resala; the current Resala Sandbox mode accepts test requests but does not deliver real SMS. Do not switch to live delivery until the provider response, Libyana/Almadar delivery and actual fees have been verified. Phone account sessions are separate from the encrypted local garage vault: signing in does not upload vehicle data or replace the local-vault access gate. The WebView continues to block untrusted top-level navigation; no redirect allowlist relaxation is required.
+GitHub Actions runs:
+1. Deno type-check and lint for the FCM test Edge Function.
+2. WebView zoom regression tests and OBD decoder tests.
+3. Android diagnostic JVM unit tests.
+4. Debug and signed Release APK assembly.
+5. APK signature verification and manifest/version/package assertions.
+6. Release APK artifact upload.
 
-In the preview, open **Settings → Phone account** to register or sign in. The account flow is optional and separate from the first-run encrypted-vault password/recovery-key flow; users can continue in local-only mode. This preview installs as a separate app so it cannot overwrite the existing 5.7.3 installation. Export an encrypted backup from the existing app, install the preview beside it, and restore the backup there; keep the original app installed until the preview is validated.
+Build #349 on main passed CI Run #400: [workflow](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53167628239). Its artifact was signed with APK Signature Scheme v2, contained one signer, and was not debuggable. These automated checks do not replace physical-device acceptance of the APK.
 
-## Build and automated verification
+## Release acceptance gates
 
-GitHub Actions runs JVM unit tests, assembles the signed release APK, verifies its signature and manifest, and uploads the release artifact.
+- [ ] Install the current candidate on a physical Android device; verify launch, navigation, vehicle records, reports, settings, and process restart.
+- [ ] Verify encrypted vault unlock, recovery, biometrics, backup export and restore.
+- [ ] Verify local reminders and all three notification modes in foreground, background and after process restart.
+- [ ] Complete the isolated FCM database concurrency test before any production migration or Edge Function deployment.
+- [ ] Verify final stable application ID, versionName, versionCode, Firebase package match, signing identity and non-debuggable manifest in the release APK.
+- [ ] Create a signed release artifact and GitHub Release after the candidate passes the required checks.
 
-Latest user-tested build: **Build #317**, commit `b9ceb8916955de2283108aa538b55df1329a0a2c`; Android CI, signed APK, signature and manifest verification succeeded. The user confirmed successful physical-device testing of the OBD2 UI. [Build #317 workflow](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52986814796). Unit tests use fake transports and pure policy tests; they do not establish physical ELM327 adapter/ECU interoperability or real-device WebView behavior.
-
-## Engineering documentation
-
-- [Android Engineering Status](docs/KINETIC-ANDROID-ENGINEERING-STATUS.md)
-- [WebView Bridge Contract](docs/WEBVIEW-BRIDGE-CONTRACT.md)
-
-## Next validation gates
-
-1. Pass CI on the latest WebView policy and lifecycle changes.
-2. Install the generated debug APK on a physical Android device and validate local UI rendering, local storage and app restart.
-3. Test the Supabase phone OTP request through the enabled HTTPS Send SMS Hook in Sandbox, then complete a real OTP verification only after live SMS delivery is explicitly approved and verified.
-4. Validate ELM327-compatible Bluetooth Classic SPP pairing, ECU protocol initialization, read-only live data, disconnect/reconnect and adapter failure behavior on physical hardware.
+OTP SMS delivery has already been physically tested and confirmed by the user. ELM327 hardware compatibility is a separate post-merge field-validation item, not a merge blocker.
