@@ -21,6 +21,7 @@ struct KineticWebContainer: UIViewRepresentable {
         webView.backgroundColor = UIColor(red: 0.02, green: 0.08, blue: 0.10, alpha: 1)
         webView.scrollView.backgroundColor = webView.backgroundColor
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        context.coordinator.attach(webView: webView)
 
         if let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web") {
             webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
@@ -37,6 +38,11 @@ struct KineticWebContainer: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
         private let allowedMethods = KineticBridgeContract.allowedMethods
         private let biometricService = KineticBiometricService()
+        private var backupService: KineticBackupDocumentService?
+
+        func attach(webView: WKWebView) {
+            backupService = KineticBackupDocumentService(webView: webView)
+        }
 
         func biometricBootstrapScript() -> String {
             let status = biometricService.status()
@@ -51,6 +57,22 @@ struct KineticWebContainer: UIViewRepresentable {
                 return window.webkit.messageHandlers.kinetic.postMessage({
                   version: 1, requestId, method, payload
                 });
+              };
+              window.KineticBackup = {
+                exportFile: (filename, content) => invoke('backup.export', { filename, content }).then(result => {
+                  if (!result || !result.ok) window.onNativeBackupSaved?.(false);
+                  return result || { ok: false, error: 'bridge-error' };
+                }).catch(() => {
+                  window.onNativeBackupSaved?.(false);
+                  return { ok: false, error: 'bridge-error' };
+                }),
+                importFile: () => invoke('backup.import').then(result => {
+                  if (!result || !result.ok) window.onNativeBackupOpened?.('');
+                  return result || { ok: false, error: 'bridge-error' };
+                }).catch(() => {
+                  window.onNativeBackupOpened?.('');
+                  return { ok: false, error: 'bridge-error' };
+                })
               };
               window.KineticBiometric = {
                 getStatus: () => JSON.stringify(status),
@@ -132,6 +154,36 @@ struct KineticWebContainer: UIViewRepresentable {
             }
 
             let payload = body["payload"] as? [String: Any] ?? [:]
+            if method == "backup.export" {
+                guard let filename = payload["filename"] as? String,
+                      let content = payload["content"] as? String,
+                      content.utf8.count <= 10 * 1024 * 1024,
+                      let backupService,
+                      backupService.exportBackup(filename: filename, content: content) else {
+                    replyHandler([
+                        "ok": false,
+                        "requestId": requestId,
+                        "method": method,
+                        "error": "backup-export-rejected"
+                    ], nil)
+                    return
+                }
+                replyHandler(["ok": true, "requestId": requestId, "method": method, "value": "accepted"], nil)
+                return
+            }
+            if method == "backup.import" {
+                guard let backupService, backupService.importBackup() else {
+                    replyHandler([
+                        "ok": false,
+                        "requestId": requestId,
+                        "method": method,
+                        "error": "backup-import-rejected"
+                    ], nil)
+                    return
+                }
+                replyHandler(["ok": true, "requestId": requestId, "method": method, "value": "accepted"], nil)
+                return
+            }
             guard method.hasPrefix("biometric.") else {
                 replyHandler([
                     "ok": false,
