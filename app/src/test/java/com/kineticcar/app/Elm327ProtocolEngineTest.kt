@@ -300,6 +300,28 @@ class Elm327ProtocolEngineTest {
         assertEquals(listOf("010C\r", "010D\r"), writes)
     }
 
+    @Test fun stopsProtocolFallbackWhenCandidateResponseLosesPromptSynchronization() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\\r>",
+            "OK\\r>", "OK\\r>", "OK\\r>", "OK\\r>", "OK\\r>",
+            "OK\\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel, responseTimeoutMs = 250)
+
+        try {
+            engine.verifyAdapter()
+            fail("A timed-out PID response must abort protocol fallback")
+        } catch (error: IOException) {
+            assertTrue(error.message!!.contains("أعد الاتصال"))
+        }
+
+        assertEquals(
+            listOf("ATZ\\r", "ATE0\\r", "ATL0\\r", "ATS0\\r", "ATH0\\r", "ATSP0\\r", "0100\\r"),
+            channel.writes
+        )
+        assertNull(engine.verifiedProtocol)
+    }
+
     @Test fun missingPromptDuringResynchronizationRequiresReconnect() {
         val channel = FakeChannel(emptyList())
         val engine = Elm327ProtocolEngine(channel, responseTimeoutMs = 250)
