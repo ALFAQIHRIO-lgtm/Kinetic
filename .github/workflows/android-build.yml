@@ -58,6 +58,8 @@ jobs:
           gradle-version: "8.14.8"
       - name: Run WebView zoom regression tests
         run: node tests/webview-zoom-regression.test.js
+      - name: Run light theme regression tests
+        run: node tests/theme-regression.test.js
       - name: Run OBD decoder tests
         run: node tests/obd-decoder.test.js
       - name: Run diagnostic session unit tests
