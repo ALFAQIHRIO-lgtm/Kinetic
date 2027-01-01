@@ -1,6 +1,6 @@
 # Kinetic Car — iOS Native Bridge Contract
 
-**Status:** Foundation contract; native capabilities are not yet implemented  
+**Status:** Foundation contract; biometric capability implemented in source, pending macOS build and device validation  
 **Implementation:** Swift / WKWebView / WKScriptMessageHandlerWithReply  
 **Bridge name:** `kinetic`  
 **Contract version:** 1
@@ -18,7 +18,7 @@ The page may send a message only from the trusted, bundled main-frame document. 
 }
 ```
 
-The native reply is asynchronous and returns a structured value through WebKit's reply handler:
+The native reply is asynchronous and returns a structured value through WebKit's reply handler. The biometric adapter currently returns `ok`, `requestId`, `method`, and either `value` / `result` or a machine-readable `error` at the top level:
 
 ```json
 {
@@ -68,10 +68,15 @@ Before sharing the full packaged Android HTML with iOS, audit every call site an
 
 ## 5. Current implementation status
 
-The initial Swift shell currently:
-- installs the `kinetic` message handler;
-- checks main-frame and bundled-file origin;
-- rejects methods outside the explicit allowlist;
-- returns `capability-not-implemented` for allowlisted methods until the corresponding service and tests are added.
+Implemented in source (not yet build- or device-validated):
+- The Swift shell installs the `kinetic` message handler and checks main-frame / bundled-file origin.
+- The explicit allowlist rejects unknown methods and malformed request envelopes.
+- A Promise-based `window.KineticBiometric` adapter preserves the existing web callbacks without blocking WebKit.
+- `LocalAuthentication` supports Face ID / Touch ID availability and explicit biometric enrollment.
+- The vault password shortcut is stored as a Keychain generic-password item protected by `biometryCurrentSet` and `WhenUnlockedThisDeviceOnly`; authentication releases it to the trusted page only after Keychain biometric authorization.
+- Disabling the shortcut deletes only the Keychain item and its local enabled marker; it does not touch the encrypted vault or recovery material.
+- Biometric cancellation is translated into the existing web callback flow.
 
-This is an intentional fail-closed foundation. It is not yet a working backup, notification, biometric, or OBD2 implementation.
+Still not implemented: native backup document picker, UserNotifications scheduling / permission handling, APNs / Firebase Messaging, and OBD2. These must not be presented as working iOS capabilities until implemented and validated.
+
+Build and tests remain pending because the current GitHub-hosted macOS runner has not started the workflow job. Face ID / Touch ID behavior and Keychain invalidation must still be tested on a physical iPhone before release.
