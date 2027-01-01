@@ -12,4 +12,13 @@ enum KineticBridgeContract {
         "biometric.authenticate",
         "biometric.disable"
     ]
+
+    static func validatedRequestId(_ value: Any?, version: Any?) -> String? {
+        guard let version = version as? Int, version == 1,
+              let requestId = value as? String,
+              requestId.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) != nil else {
+            return nil
+        }
+        return requestId
+    }
 }
