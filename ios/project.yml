@@ -1,0 +1,47 @@
+name: KineticCar
+options:
+  bundleIdPrefix: com.kineticcar
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+targets:
+  KineticCar:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/KineticCar
+    resources:
+      - path: Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kineticcar.ios
+        INFOPLIST_KEY_CFBundleDisplayName: Kinetic Car
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        CODE_SIGNING_ALLOWED: NO
+  KineticCarTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/KineticCarTests
+    dependencies:
+      - target: KineticCar
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kineticcar.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  KineticCar:
+    build:
+      targets:
+        KineticCar: all
+        KineticCarTests: [test]
+    test:
+      targets:
+        - KineticCarTests
