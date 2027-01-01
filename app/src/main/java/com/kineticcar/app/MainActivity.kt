@@ -224,8 +224,8 @@ class MainActivity : FragmentActivity() {
             domStorageEnabled = true
             allowFileAccess = false
             allowContentAccess = true
-            allowFileAccessFromFileURLs = false
-            allowUniversalAccessFromFileURLs = false
+            // Packaged files are served through WebViewAssetLoader. Android keeps both
+            // deprecated file-URL cross-origin permissions disabled by default on API 16+.
             mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(false)
