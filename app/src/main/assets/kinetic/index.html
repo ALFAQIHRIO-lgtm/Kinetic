@@ -3573,6 +3573,7 @@ function logLabel(item) {
 const kcScreenScrollStack = [];
 let kcPendingClickScrollY = null;
 let kcRestoreParentScroll = false;
+let kcResetScrollHistoryForNextScreen = false;
 let kcLastKnownScrollY = window.scrollY || 0;
 
 window.addEventListener('scroll', () => {
@@ -3582,6 +3583,7 @@ window.addEventListener('scroll', () => {
 document.addEventListener('click', event => {
   if (event.target?.closest?.('[data-main-section]')) {
     kcScreenScrollStack.length = 0;
+    kcResetScrollHistoryForNextScreen = true;
     kcPendingClickScrollY = null;
     kcRestoreParentScroll = false;
     return;
@@ -3596,14 +3598,21 @@ function kcPrepareScreenScroll(back) {
     ? (kcScreenScrollStack.pop() ?? 0)
     : (kcPendingClickScrollY ?? kcLastKnownScrollY);
 
-  if (!isReturning) kcScreenScrollStack.push(savedY);
+  if (kcResetScrollHistoryForNextScreen) {
+    kcScreenScrollStack.length = 0;
+    kcResetScrollHistoryForNextScreen = false;
+  } else if (!isReturning) {
+    kcScreenScrollStack.push(savedY);
+  }
+
   kcRestoreParentScroll = false;
   kcPendingClickScrollY = null;
-
-  if (typeof back !== 'function') return null;
-  return function(...args) {
-    kcRestoreParentScroll = true;
-    return back.apply(this, args);
+  return {
+    restoreY: isReturning ? savedY : null,
+    back: typeof back === 'function' ? function(...args) {
+      kcRestoreParentScroll = true;
+      return back.apply(this, args);
+    } : null
   };
 }
 
@@ -3637,9 +3646,9 @@ function appendMicIcon(parent, strokeWidth = '2') {
 }
 
 function renderTopBar(titleText, back, { isHome = false, showSettings = isHome } = {}) {
-  const restoreScrollY = kcPendingClickScrollY ?? kcLastKnownScrollY;
-  const wrappedBack = kcPrepareScreenScroll(back);
-  if (wrappedBack) kcRestoreRenderedScreenScroll(kcScreenScrollStack.at(-1) ?? 0);
+  const navigation = kcPrepareScreenScroll(back);
+  const wrappedBack = navigation.back;
+  if (navigation.restoreY !== null) kcRestoreRenderedScreenScroll(navigation.restoreY);
   // Keep Android system-back behavior aligned with the visible in-app back button.
   // Edge navigation has a narrowly-scoped home rule for the two primary sections.
   window.__kineticEdgeHomeSection = false;
