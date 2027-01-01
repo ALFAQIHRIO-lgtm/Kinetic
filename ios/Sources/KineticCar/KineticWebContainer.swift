@@ -17,7 +17,7 @@ struct KineticWebContainer: UIViewRepresentable {
         webView.scrollView.backgroundColor = webView.backgroundColor
         webView.scrollView.contentInsetAdjustmentBehavior = .never
 
-        if let page = Bundle.main.url(forResource: "Bootstrap", withExtension: "html", subdirectory: "Web") {
+        if let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "Web") {
             webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         }
         return webView
