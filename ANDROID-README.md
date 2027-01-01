@@ -46,7 +46,7 @@ The Android OBD2 scope is generic ELM327-compatible Bluetooth Classic SPP. It do
 
 GitHub Actions runs:
 1. Deno type-check and lint for the FCM test Edge Function.
-2. WebView zoom regression tests and OBD decoder tests.
+2. WebView zoom and light-theme regression tests, plus OBD decoder tests.
 3. Android diagnostic JVM unit tests.
 4. Debug and signed Release APK assembly.
 5. APK signature verification and manifest/version/package assertions.
