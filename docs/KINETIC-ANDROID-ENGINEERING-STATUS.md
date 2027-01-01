@@ -1,17 +1,17 @@
 # Kinetic Car — Android Engineering Status
 
-**Document status:** Active engineering record (updated for Build #318 audit)  
-**User-tested Android baseline:** Build #317 — `b9ceb8916955de2283108aa538b55df1329a0a2c`  
-**Android version:** `V6.0.0 beta android- release- test167` (versionCode `15`)  
+**Document status:** Active engineering record — refreshed for Build #377 acceptance and PR #90 hardening  
+**User-tested Android baseline:** Build #377 — `V6.0.0-beta.349` (`versionCode` 15)  
+**Android version:** `V6.0.0-beta.349` (versionCode `15`)  
 **Repository:** `ALFAQIHRIO-lgtm/Kinetic`  
-**Audit branch:** `feat/build318-project-audit-and-core-stability`  
-**Build #317 CI:** [Run 52986814796](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/52986814796) — successful signed release build and manifest/signature verification; Build #317 UI was subsequently confirmed by the user on a physical Android device.
+**Current review:** PR #90; follow-up hardening branch `fix/pr90-obd2-fcm-hardening`  
+**Build #377 CI:** [Run 53154316750](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53154316750) — successful build, signing and manifest verification. The user confirmed the touch/zoom regression checks on a physical Android device.
 
 ## 1. Purpose and scope
 
 This document records the Android-native diagnostic foundation implemented in Kinetic Car, the automated evidence available, and the capabilities that remain unverified. It is an engineering status record, not a declaration that XTOOL A30M integration is complete.
 
-The Android work is additive to the existing application. Build #317 is the current user-approved Android development baseline. Its approval does not authorize merging PR #68 or changing `main`.
+The Android work is additive to the existing application. Build #377 is the current user-approved Android development baseline. Its approval does not authorize merging PR #68 or changing `main`.
 
 ## 2. Current implementation
 
@@ -212,3 +212,13 @@ The bridge does not expose arbitrary socket access, caller-selected UUIDs, raw t
 Build #317 commit `b9ceb8916955de2283108aa538b55df1329a0a2c` passed Android CI, including JVM tests, signed release APK assembly, APK signature verification, and manifest/version checks. The user subsequently confirmed the OBD2 screen's layout and theme on a physical Android device.
 
 The user's visual approval does not by itself validate every Bluetooth adapter, diagnostic command, notification lifecycle, vault lifecycle, or backup/restore edge case. These remain in the staged physical-device regression plan. Build #317 is the current development baseline; PR #68 remains separate and is not merged into `main`.
+
+
+## 15. Build #377 acceptance and current regression evidence
+
+- **Build #377:** `V6.0.0-beta.349`, `versionCode 15`; CI run [53154316750](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53154316750) passed.
+- The user physically tested pinch-to-zoom prevention and touch response on **Home, Reports, My Vehicles and Settings**; all four passed. User feedback: touch response was excellent and this was the most stable version tested.
+- The user also confirmed full Android-device review and successful operation of **notifications and backup/restore**. Preserve these accepted behaviors; do not make unrelated changes without a concrete defect and regression coverage.
+- PR #90 remains a Draft and must not be merged until the review findings are resolved and the final CI/review gates pass.
+- The OBD2 implementation remains generic Bluetooth Classic SPP/ELM327. Physical adapter/ECU interoperability is still a separate gate; do not claim XTOOL A30M support without exact-device validation.
+- Follow-up hardening now aborts protocol fallback after a missing prompt/stream desynchronization and moves the FCM test cooldown to a database-backed atomic RPC. The migration and Edge Function changes are **not deployed**; they require migration review, deployment approval and integration verification.
