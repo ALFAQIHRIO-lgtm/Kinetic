@@ -155,6 +155,10 @@ class Elm327ProtocolEngine(
                 lastFailure = IOException("لم يتم التحقق من استجابة OBD-II صحيحة من المركبة.")
             } catch (error: IOException) {
                 lastFailure = error
+                // A timeout or missing prompt means the byte stream is no longer
+                // synchronized. Trying another protocol would issue commands into
+                // an ambiguous response stream; require a fresh transport instead.
+                if (staleResponsePossible) throw error
             }
         }
         throw IOException(
