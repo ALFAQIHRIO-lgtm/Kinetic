@@ -1,4 +1,3 @@
-import { createClient } from "npm:@supabase/supabase-js@2.89.0";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -7,6 +6,15 @@ const corsHeaders = {
 };
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
+
+function parseNamedKeys(raw: string, variableName: string): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(raw);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error(`${variableName} must be a JSON object`);
+  }
+  return parsed as Record<string, unknown>;
+}
+
 async function secretFingerprint(value: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
@@ -18,21 +26,41 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
   const authorization = req.headers.get("authorization") ?? "";
-  if (!/^Bearer\s+\S+$/i.test(authorization)) return json({ error: "unauthorized" }, 401);
+  if (!/^Bearer\\s+\\S+$/i.test(authorization)) return json({ error: "unauthorized" }, 401);
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-  const publicKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\\/+$/, "");
   const dispatchSecret = Deno.env.get("FCM_DISPATCH_SECRET") ?? "";
-  const rawSecretKeys = Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}";
+
+  // Keep legacy JWT keys compatible, but also support the current named-key
+  // environment injected by Supabase Edge Functions.
+  let publicKey = Deno.env.get("SUPABASE_ANON_KEY") ??
+    Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
   let serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const legacyServiceKey = serviceKey.length > 0;
+
   try {
-    const secretKeys = JSON.parse(rawSecretKeys);
-    const candidate = secretKeys.default ?? Object.values(secretKeys)[0];
-    if (typeof candidate === "string" && candidate.length > 20) serviceKey = candidate;
-  } catch {
-    console.error("FCM test notification has invalid Supabase secret-key configuration");
+    if (!publicKey) {
+      const rawPublishableKeys = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+      if (rawPublishableKeys) {
+        const publishableKeys = parseNamedKeys(rawPublishableKeys, "SUPABASE_PUBLISHABLE_KEYS");
+        const candidate = publishableKeys.default;
+        if (typeof candidate === "string") publicKey = candidate;
+      }
+    }
+    if (!serviceKey) {
+      const rawSecretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
+      if (rawSecretKeys) {
+        const secretKeys = parseNamedKeys(rawSecretKeys, "SUPABASE_SECRET_KEYS");
+        const candidate = secretKeys.default;
+        if (typeof candidate === "string") serviceKey = candidate;
+      }
+    }
+  } catch (error) {
+    console.error("FCM test notification has invalid Supabase API-key configuration",
+      error instanceof Error ? error.message : "unknown");
     return json({ error: "server_not_configured" }, 503);
   }
+
   if (!supabaseUrl || !publicKey || !dispatchSecret || !serviceKey) {
     console.error("FCM test notification is missing required server configuration");
     return json({ error: "server_not_configured" }, 503);
@@ -51,21 +79,36 @@ Deno.serve(async (req: Request) => {
       return json({ error: "unauthorized" }, 401);
     }
 
-    // Claim the per-user cooldown in PostgreSQL. The RPC uses one atomic
-    // conditional upsert, so parallel requests and separate Edge isolates share
-    // the same 60-second limit.
-    const admin = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: rateLimitRows, error: rateLimitError } = await admin
-      .rpc("claim_fcm_test_rate_limit", { p_user_id: userId });
-    if (rateLimitError) {
-      console.error("FCM test rate-limit claim failed", rateLimitError.message);
+    // Claim the per-user cooldown in PostgreSQL. Use REST directly so new
+    // sb_secret_* keys are sent only as apikey; legacy JWT service_role keys
+    // additionally need the Authorization bearer header.
+    const rateLimitHeaders: Record<string, string> = {
+      apikey: serviceKey,
+      "Content-Type": "application/json",
+    };
+    if (legacyServiceKey) rateLimitHeaders.Authorization = `Bearer ${serviceKey}`;
+    const rateLimitResponse = await fetch(
+      supabaseUrl + "/rest/v1/rpc/claim_fcm_test_rate_limit",
+      {
+        method: "POST",
+        headers: rateLimitHeaders,
+        body: JSON.stringify({ p_user_id: userId }),
+      },
+    );
+    if (!rateLimitResponse.ok) {
+      console.error("FCM test rate-limit claim failed", rateLimitResponse.status);
       return json({ error: "rate_limit_unavailable" }, 503);
     }
+    const rateLimitRows: unknown = await rateLimitResponse.json().catch(() => null);
     const rateLimit = Array.isArray(rateLimitRows) ? rateLimitRows[0] : rateLimitRows;
-    if (rateLimit?.allowed !== true) {
-      const retryAfter = Number(rateLimit?.retry_after_seconds);
+    if (typeof rateLimit !== "object" || rateLimit === null ||
+      typeof (rateLimit as { allowed?: unknown }).allowed !== "boolean") {
+      console.error("FCM test rate-limit RPC returned an invalid response");
+      return json({ error: "rate_limit_unavailable" }, 503);
+    }
+    const claim = rateLimit as { allowed: boolean; retry_after_seconds?: unknown };
+    if (!claim.allowed) {
+      const retryAfter = Number(claim.retry_after_seconds);
       return json({
         error: "rate_limited",
         retry_after_seconds: Number.isFinite(retryAfter) ? Math.max(1, retryAfter) : 60,
@@ -75,7 +118,10 @@ Deno.serve(async (req: Request) => {
     // Fixed test content; the client cannot choose a recipient or message.
     const dispatchResponse = await fetch(supabaseUrl + "/functions/v1/kinetic-fcm-send", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-fcm-dispatch-secret": await secretFingerprint(dispatchSecret) },
+      headers: {
+        "Content-Type": "application/json",
+        "x-fcm-dispatch-secret": await secretFingerprint(dispatchSecret),
+      },
       body: JSON.stringify({
         user_id: userId,
         title: "Kinetic Car",
