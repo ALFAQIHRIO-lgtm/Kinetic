@@ -6,12 +6,18 @@
 local.properties
 keystore.properties
 key.properties
+credentials.json
+secrets.json
+*service-account*.json
+firebase-adminsdk*.json
 
 # Android signing material
 *.jks
 *.keystore
 *.p12
 *.pfx
+*.pem
+*.key
 ci_keystore.jks
 release-keystore.jks
 
