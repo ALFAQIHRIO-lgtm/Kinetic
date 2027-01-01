@@ -26,7 +26,7 @@ const requiredSelectors = [
   'html[data-theme="light"] main:not(.home-layout) .kc-obd-hero',
   'html[data-theme="light"] main.home-layout',
   'html[data-theme="light"] main.home-layout .kc-home-modern-tile',
-  'html[data-theme="light"] main.home-layout .kc-home-bottom-nav',
+  'html[data-theme="light"] .kc-home-bottom-nav',
 ];
 for (const selector of requiredSelectors) {
   assert.ok(lightCss.includes(selector), 'Light theme is missing coverage for ' + selector);
