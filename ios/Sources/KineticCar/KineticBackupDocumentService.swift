@@ -77,7 +77,7 @@ final class KineticBackupDocumentService: NSObject, UIDocumentPickerDelegate {
 
         do {
             let values = try url.resourceValues(forKeys: [.fileSizeKey])
-            guard let size = values.fileSize, size >= 0, size <= maximumBackupBytes else {
+            if let size = values.fileSize, size > maximumBackupBytes {
                 notifyBackupOpened("")
                 return
             }
