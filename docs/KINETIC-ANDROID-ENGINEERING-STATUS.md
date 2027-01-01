@@ -9,7 +9,7 @@
 
 ## 1. Purpose and scope
 
-This document records the Android-native diagnostic foundation implemented in Kinetic Car, the automated evidence available, and the capabilities that remain unverified. It is an engineering status record, not a declaration that XTOOL A30M integration is complete.
+This document records the Android-native diagnostic foundation implemented in Kinetic Car, the automated evidence available, and the capabilities that remain unverified. It is an engineering status record, 
 
 The Android work is additive to the existing application. Build #377 is the current user-approved Android development baseline. Its approval does not authorize merging PR #68 or changing `main`.
 
@@ -27,7 +27,7 @@ The repository contains an Android Gradle application module:
 - Android version: `V6.0.0 beta android- release- test167` (`versionCode` 15)
 - Configured application ID: `com.kineticcar.app.preview574.test165` (`namespace`: `com.kineticcar.app`)
 
-The Android launcher hosts the packaged Kinetic web UI through a restricted WebView. The Android asset copy is platform-specific and includes Android-specific cleanup and OBD2 integration. Native Bluetooth Classic SPP transport, an ELM327 protocol engine, and a strict diagnostic session gate are implemented. Generic ELM327 operation is not evidence of XTOOL A30M compatibility.
+The Android launcher hosts the packaged Kinetic web UI through a restricted WebView. The Android asset copy is platform-specific and includes Android-specific cleanup and OBD2 integration. Native Bluetooth Classic SPP transport, an ELM327 protocol engine, and a strict diagnostic session gate are implemented. Physical adapter/ECU interoperability remains unverified until field validation.
 
 ## 3. Diagnostic architecture
 
@@ -42,7 +42,7 @@ The Android launcher hosts the packaged Kinetic web UI through a restricted WebV
 
 `AndroidBluetoothClassicTransport` implements Android Bluetooth Classic RFCOMM socket handling. The current bridge uses the standard SPP UUID and routes protocol traffic through `Elm327ProtocolEngine` / `DiagnosticTransportElmChannel`.
 
-The standard SPP UUID and generic ELM327 protocol must not be treated as a verified XTOOL A30M UUID or protocol. A30M-specific interoperability remains unverified.
+The standard SPP UUID and ELM327 protocol define the current generic adapter path; they are not a claim of compatibility with every Bluetooth OBD2 adapter.
 
 ### 3.2 Connection manager
 
@@ -81,13 +81,13 @@ The controller uses these states:
 - `SESSION_READY`
 - `ERROR`
 
-The command gate is intentionally strict: `canSendDiagnosticCommands` is true only in `SESSION_READY`, after the generic ELM327 adapter verification succeeds. This is not an A30M-specific protocol verification and must not be represented as proof of A30M compatibility.
+The command gate is intentionally strict: `canSendDiagnosticCommands` is true only in `SESSION_READY`, after the generic ELM327 adapter verification succeeds. 
 
 ## 5. Android Bluetooth permissions and UI
 
-The Android manifest includes legacy Bluetooth permissions with their SDK bounds and the Android 12+ connect permission. The current Android launcher hosts the app-owned Kinetic web UI in a restricted WebView. The Android bridge can list already-paired Classic devices and initiate a standard SPP connection. The ELM327 protocol handshake must complete before the session becomes ready. No A30M-specific service UUID or protocol has been enabled; a paired-device listing alone does not prove adapter compatibility.
+The Android manifest includes legacy Bluetooth permissions with their SDK bounds and the Android 12+ connect permission. The current Android launcher hosts the app-owned Kinetic web UI in a restricted WebView. The Android bridge can list already-paired Classic devices and initiate a standard SPP connection. The ELM327 protocol handshake must complete before the session becomes ready. A paired-device listing alone does not prove adapter compatibility.
 
-The user interface reports session/transport states and does not fabricate live vehicle data, DTC results or a successful A30M connection.
+The user interface reports session/transport states and does not fabricate live vehicle data or DTC results.
 
 ## 6. Automated verification
 
@@ -116,43 +116,20 @@ The JVM test suite includes:
 - connection-attempt single-winner lifecycle tests;
 - fake-transport connection-manager tests for successful connection, pending disconnect, timeout cleanup, transport failure, overlapping attempts, queued callback suppression after close, timeout/disconnect race behavior and retry after timeout.
 
-These are automated unit tests with fake transports and controlled callbacks. They do **not** prove physical Bluetooth interoperability, connection to a real A30M, ECU communication, or correctness of a vendor diagnostic protocol.
+These are automated unit tests with fake transports and controlled callbacks. They do **not** prove physical Bluetooth interoperability, ECU communication, or correctness of vehicle-specific diagnostic data.
 
-## 7. XTOOL A30M — explicit integration boundary
+## 7. ELM327-compatible OBD2 scope
 
-The target hardware is the user's earlier XTOOL A30M unit, not an assumed A30M V2.0 or later revision.
-
-The reviewed public XTOOL materials describe Bluetooth connectivity and diagnostic capabilities of the vendor's product/application. They do not establish a public third-party SDK, the exact RFCOMM service UUID for this unit, protocol framing, authentication, command payloads or response formats.
-
-Therefore, the following remain **not implemented / not verified**:
-
-- exact device hardware and firmware identification;
-- verified service UUID and Bluetooth profile for this unit;
-- vendor SDK/API or authorized interoperability specification;
-- protocol handshake, framing, authentication and error model;
-- ECU discovery and vehicle-specific diagnostic request/response decoding;
-- comparison of read-only results with the official XTOOL Anyscan application on the same vehicle.
-
-No guessed UUID, ELM327 assumption, undocumented byte sequence or unverified diagnostic command may be introduced as a shortcut.
-
-Official references:
-- https://www.xtooltech.com/products/diagnostic-tools-a30m/
-- https://www.xtooltech.com/obd2-code-reader-a30m-user-manual.pdf
-- https://developer.android.com/reference/android/bluetooth/BluetoothDevice#createRfcommSocketToServiceRecord(java.util.UUID)
+The current implementation targets generic ELM327-compatible Bluetooth Classic SPP adapters. Vendor-specific adapter integrations are outside the active project scope. The ELM327 handshake is not proof that every adapter or vehicle ECU is compatible; physical pairing, protocol initialization, read-only data, reconnect and failure behavior must be validated on supported hardware.
 
 ## 8. Release and safety gates
 
-Before enabling an A30M diagnostic session:
-
-1. Record the exact hardware revision, label details and firmware version.
-2. Obtain XTOOL's written SDK/API or protocol documentation for that revision, or an authorized and reproducible interoperability specification.
-3. Verify pairing, reconnect, permission denial/regrant and app-restart behavior on physical Android hardware.
-4. Verify the service/profile and handshake without sending unsupported diagnostic operations.
-5. Validate ECU identification and read-only values against the official XTOOL application on the same vehicle.
-6. Test malformed responses, disconnects, timeouts, duplicate responses and unsupported ECUs.
-7. Expose each diagnostic capability only after vehicle/ECU-specific validation.
-
-DTC clearing, active tests, resets, coding, adaptations and actuator operations require separate capability checks, explicit user confirmation and safe preconditions. A transport connection must never unlock them.
+Before treating the ELM327-compatible OBD2 path as field-validated:
+1. Verify Bluetooth Classic SPP pairing and Android permission behavior.
+2. Verify adapter handshake and ECU protocol initialization on a real vehicle.
+3. Compare read-only live data with an independent trusted diagnostic reference.
+4. Test disconnect/reconnect, timeouts, malformed responses and unsupported ECUs.
+5. Keep destructive or vehicle-specific operations behind separate capability checks, explicit user confirmation and safe preconditions.
 
 ## 9. Current status summary
 
@@ -165,9 +142,7 @@ DTC clearing, active tests, resets, coding, adaptations and actuator operations 
 | Asynchronous connection manager | Implemented |
 | Timeout, cancellation and stale-callback protections | Implemented with JVM tests |
 | Session state and diagnostic command gate | Implemented |
-| XTOOL A30M UUID / vendor protocol | Not verified; not implemented |
-| Real A30M connection | Not verified |
-| ECU data / DTC / live-data decoding | Not implemented in the native A30M path |
+| ECU data / DTC / live-data decoding | Requires vehicle/ECU field validation |
 | Production release readiness | Not established |
 
 ## 10. Change control
@@ -187,7 +162,7 @@ The trusted local WebView exposes a versioned native bridge named `KineticNative
 - diagnostic command execution through the native ELM327 protocol engine, gated by a verified `SESSION_READY` state;
 - a native confirmation step for the destructive Mode 04 clear-codes operation.
 
-The bridge does not expose arbitrary socket access, caller-selected UUIDs, raw transport streams, or arbitrary navigation. The current Classic connection uses the standard SPP UUID and ELM327 protocol engine. This is generic ELM327 support; it does **not** establish XTOOL A30M protocol compatibility. BLE scanning/connection through the native bridge remains unavailable.
+The bridge does not expose arbitrary socket access, caller-selected UUIDs, raw transport streams, or arbitrary navigation. The current Classic connection uses the standard SPP UUID and ELM327 protocol engine. This is generic ELM327 support; physical adapter/ECU compatibility remains subject to field validation. BLE scanning/connection through the native bridge remains unavailable.
 
 ## 12. Local WebView host and security boundary
 
@@ -205,7 +180,7 @@ The bridge does not expose arbitrary socket access, caller-selected UUIDs, raw t
 - Diagnostic commands are rejected until the adapter handshake/protocol verification succeeds and the session reaches `SESSION_READY`.
 - Clearing DTCs requires an explicit native confirmation and a short-lived approval token.
 - BLE native connection is not implemented in the current bridge.
-- The user's exact XTOOL A30M hardware revision, service behavior and vendor protocol are not verified. Do not claim A30M support or infer compatibility from a successful generic ELM327 handshake.
+- Do not infer compatibility with every adapter or vehicle ECU from a successful generic ELM327 handshake.
 
 ## 14. Build #317 verification and next regression gates
 
@@ -220,5 +195,5 @@ The user's visual approval does not by itself validate every Bluetooth adapter, 
 - The user physically tested pinch-to-zoom prevention and touch response on **Home, Reports, My Vehicles and Settings**; all four passed. User feedback: touch response was excellent and this was the most stable version tested.
 - The user also confirmed full Android-device review and successful operation of **notifications and backup/restore**. Preserve these accepted behaviors; do not make unrelated changes without a concrete defect and regression coverage.
 - PR #90 remains a Draft and must not be merged until the review findings are resolved and the final CI/review gates pass.
-- The OBD2 implementation remains generic Bluetooth Classic SPP/ELM327. Physical adapter/ECU interoperability is still a separate gate; do not claim XTOOL A30M support without exact-device validation.
+- The OBD2 implementation remains generic Bluetooth Classic SPP/ELM327. Physical adapter/ECU interoperability is still a separate gate.
 - Follow-up hardening now aborts protocol fallback after a missing prompt/stream desynchronization and moves the FCM test cooldown to a database-backed atomic RPC. The migration and Edge Function changes are **not deployed**; they require migration review, deployment approval and integration verification.
