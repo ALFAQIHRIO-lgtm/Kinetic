@@ -6276,13 +6276,13 @@ function voice(v, from) {
 
 window.onNativeBiometricEnrolled = (success, value) => {
   if (success) toast(L('تم تفعيل الدخول بالبصمة بنجاح.','Biometric unlock enabled.'));
-  else if (value === '10' || value === '13') toast(L('تم إلغاء إعداد البصمة. لم تتغير بيانات الخزنة.','Biometric setup was cancelled. Vault data was not changed.'));
+  else if (value === '10' || value === '13' || value === 'cancelled') toast(L('تم إلغاء إعداد البصمة. لم تتغير بيانات الخزنة.','Biometric setup was cancelled. Vault data was not changed.'));
   else toast(L('تعذر تفعيل البصمة. تحقق من إعدادات بصمة الهاتف وحاول مجدداً.','Could not enable biometrics. Check phone biometric settings and try again.'));
   if (kcVaultManagementScreenActive) vaultManagementScreen(); else kcVaultGate();
 };
 window.onNativeBiometricUnlocked = async (success, value) => {
   if (!success) {
-    const cancelled = value === '10' || value === '13';
+    const cancelled = value === '10' || value === '13' || value === 'cancelled';
     toast(cancelled ? L('تم إلغاء الدخول بالبصمة. يمكنك استخدام كلمة المرور.','Biometric sign-in was cancelled. You can use your password.') : L('تعذر التحقق بالبصمة. استخدم كلمة المرور لفتح الخزنة.','Biometric verification failed. Use your password to unlock the vault.'));
     kcVaultGate(); return;
   }
