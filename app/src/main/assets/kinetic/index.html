@@ -3574,6 +3574,7 @@ const kcScreenScrollStack = [];
 let kcPendingClickScrollY = null;
 let kcRestoreParentScroll = false;
 let kcResetScrollHistoryForNextScreen = false;
+let kcCurrentScreenTitle = null;
 let kcLastKnownScrollY = window.scrollY || 0;
 
 window.addEventListener('scroll', () => {
@@ -3592,7 +3593,7 @@ document.addEventListener('click', event => {
   Promise.resolve().then(() => { kcPendingClickScrollY = null; });
 }, true);
 
-function kcPrepareScreenScroll(back) {
+function kcPrepareScreenScroll(back, screenTitle) {
   const isReturning = kcRestoreParentScroll;
   const savedY = isReturning
     ? (kcScreenScrollStack.pop() ?? 0)
@@ -3601,9 +3602,10 @@ function kcPrepareScreenScroll(back) {
   if (kcResetScrollHistoryForNextScreen) {
     kcScreenScrollStack.length = 0;
     kcResetScrollHistoryForNextScreen = false;
-  } else if (!isReturning) {
+  } else if (!isReturning && screenTitle !== kcCurrentScreenTitle) {
     kcScreenScrollStack.push(savedY);
   }
+  kcCurrentScreenTitle = screenTitle;
 
   kcRestoreParentScroll = false;
   kcPendingClickScrollY = null;
@@ -3646,7 +3648,7 @@ function appendMicIcon(parent, strokeWidth = '2') {
 }
 
 function renderTopBar(titleText, back, { isHome = false, showSettings = isHome } = {}) {
-  const navigation = kcPrepareScreenScroll(back);
+  const navigation = kcPrepareScreenScroll(back, titleText);
   const wrappedBack = navigation.back;
   if (navigation.restoreY !== null) kcRestoreRenderedScreenScroll(navigation.restoreY);
   // Keep Android system-back behavior aligned with the visible in-app back button.
