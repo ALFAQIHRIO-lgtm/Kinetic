@@ -8,4 +8,14 @@ final class BridgeContractTests: XCTestCase {
         XCTAssertFalse(KineticBridgeContract.allowedMethods.contains("bluetooth.rawSocket"))
         XCTAssertFalse(KineticBridgeContract.allowedMethods.contains("native.invoke"))
     }
+
+    func testRequestEnvelopeRequiresSupportedVersionAndOpaqueId() {
+        XCTAssertEqual(
+            KineticBridgeContract.validatedRequestId("request_123", version: 1),
+            "request_123"
+        )
+        XCTAssertNil(KineticBridgeContract.validatedRequestId("bad id", version: 1))
+        XCTAssertNil(KineticBridgeContract.validatedRequestId("request_123", version: 2))
+        XCTAssertNil(KineticBridgeContract.validatedRequestId(123, version: 1))
+    }
 }
