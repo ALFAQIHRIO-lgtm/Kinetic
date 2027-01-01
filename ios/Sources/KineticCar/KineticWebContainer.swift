@@ -30,17 +30,7 @@ struct KineticWebContainer: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
-        private let allowedMethods: Set<String> = [
-            "notification.permission.status",
-            "notification.permission.request",
-            "notification.reminders.sync",
-            "backup.export",
-            "backup.import",
-            "biometric.status",
-            "biometric.enroll",
-            "biometric.authenticate",
-            "biometric.disable"
-        ]
+        private let allowedMethods = KineticBridgeContract.allowedMethods;
 
         func webView(
             _ webView: WKWebView,
