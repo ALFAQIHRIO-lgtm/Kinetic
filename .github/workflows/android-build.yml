@@ -6,6 +6,8 @@ on:
     paths:
       - "app/**"
       - "tests/**"
+      - "docs/**"
+      - "ANDROID-README.md"
       - "supabase/**"
       - "index.html"
       - "*.gradle.kts"
