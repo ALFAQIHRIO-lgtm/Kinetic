@@ -3805,11 +3805,11 @@ function addMainNavigation(activeKey) {
   app.classList.add('main-nav-visible');
   const unread = unreadNotificationCount() + remoteUnreadCount();
   [
-    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
     {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => pick()},
-    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection('reports')},
+    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:() => openMainVehicleSection('services')},
+    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
     {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => notices()},
-    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:() => openMainVehicleSection('services')}
+    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection('reports')}
   ].forEach(item => {
     const b = el('button', null, mainNav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
     b.type = 'button';
