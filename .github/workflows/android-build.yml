@@ -61,9 +61,9 @@ jobs:
       - name: Run OBD decoder tests
         run: node tests/obd-decoder.test.js
       - name: Run diagnostic session unit tests
-        run: gradle :app:testDebugUnitTest
+        run: gradle :app:testDebugUnitTest --warning-mode all
       - name: Assemble debug APK
-        run: gradle :app:assembleDebug
+        run: gradle :app:assembleDebug --warning-mode all
       - name: Configure persistent Android signing
         env:
           KINETIC_ANDROID_KEYSTORE_BASE64: ${{ secrets.KINETIC_ANDROID_KEYSTORE_BASE64 }}
@@ -88,7 +88,7 @@ jobs:
           KINETIC_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEYSTORE_PASSWORD }}
           KINETIC_ANDROID_KEY_ALIAS: ${{ secrets.KINETIC_ANDROID_KEY_ALIAS }}
           KINETIC_ANDROID_KEY_PASSWORD: ${{ secrets.KINETIC_ANDROID_KEY_PASSWORD }}
-        run: gradle :app:assembleRelease
+        run: gradle :app:assembleRelease --warning-mode all
 
       - name: Verify release APK signature and manifest
         shell: bash
