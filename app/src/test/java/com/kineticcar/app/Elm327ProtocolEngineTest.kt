@@ -302,9 +302,9 @@ class Elm327ProtocolEngineTest {
 
     @Test fun stopsProtocolFallbackWhenCandidateResponseLosesPromptSynchronization() {
         val channel = FakeChannel(listOf(
-            "ELM327 v1.5\\r>",
-            "OK\\r>", "OK\\r>", "OK\\r>", "OK\\r>", "OK\\r>",
-            "OK\\r>"
+            "ELM327 v1.5\r>",
+            "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
+            "OK\r>"
         ))
         val engine = Elm327ProtocolEngine(channel, responseTimeoutMs = 250)
 
@@ -316,7 +316,7 @@ class Elm327ProtocolEngineTest {
         }
 
         assertEquals(
-            listOf("ATZ\\r", "ATE0\\r", "ATL0\\r", "ATS0\\r", "ATH0\\r", "ATSP0\\r", "0100\\r"),
+            listOf("ATZ\r", "ATE0\r", "ATL0\r", "ATS0\r", "ATH0\r", "ATSP0\r", "0100\r"),
             channel.writes
         )
         assertNull(engine.verifiedProtocol)
