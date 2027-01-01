@@ -78,7 +78,8 @@ final class KineticBiometricService {
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: self.service,
-                kSecAttrAccount as String: self.account
+                kSecAttrAccount as String: self.account,
+                kSecUseAuthenticationContext as String: context
             ]
             let update: [String: Any] = [kSecValueData as String: data]
             let updateStatus = SecItemUpdate(query as CFDictionary, update as CFDictionary)
