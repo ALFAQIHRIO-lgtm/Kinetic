@@ -2048,6 +2048,71 @@ html[data-theme="light"] .kc-ref-trip-copy>span:not(.kc-ref-trip-action){color:#
 html[data-theme="light"] .kc-ref-tile{background:linear-gradient(145deg,#fff,#e8f4f7);color:#102b3b;border-color:#b5d2dc}
 html[data-theme="light"] .kc-ref-tile-copy small,html[data-theme="light"] .kc-ref-obd-copy small{color:#496b78}
 html[data-theme="light"] .kc-ref-obd{background:linear-gradient(120deg,#e9f7fa,#d7edf3);color:#102b3b;border-color:#a5d4df}
+
+/* Build #318 — restore the approved thin gold frame system across every app screen. */
+:root{
+  --icon-gold:#d8b65c;
+  --icon-gold-soft:rgba(216,182,92,.72);
+}
+.card,
+.kpi-card,
+.veh-card,
+.hero,
+.pretrip-btn,
+.menu-tile,
+.menu-row,
+.kc-home-backup,
+.kc-home-empty,
+.kc-home-action,
+.kc-home-modern-tile,
+.kc-home-vehicle,
+.kc-home-stats,
+.kc-ref-trip,
+.kc-ref-tile,
+.kc-ref-obd,
+.kc-home-bottom-nav,
+.settings-compact-card,
+.attachment-card,
+.kc-notification-card,
+.kc-notification-stat,
+.kc-obd-hero,
+.kc-obd-action,
+.kc-obd-code,
+.kc-obd-live-item,
+.kc-obd-freeze,
+.kc-obd-history-row{
+  border:1.5px solid var(--icon-gold-soft) !important;
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.07),0 7px 18px rgba(0,0,0,.18);
+}
+.icon-btn,
+.menu-tile .m-ico,
+.menu-row .m-ico,
+.veh-thumb,
+.log-ico,
+.kc-home-action-icon,
+.kc-home-modern-icon,
+.kc-obd-engine-icon,
+.kc-obd-action-icon,
+.kc-ref-tile-icon,
+.kc-home-nav-item .kc-home-nav-icon{
+  border:1.5px solid var(--icon-gold-soft) !important;
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.08),0 2px 8px rgba(0,0,0,.12);
+}
+.kc-home-nav-item.active .kc-home-nav-icon{
+  outline:1.5px solid var(--icon-gold) !important;
+  outline-offset:2px;
+}
+main:not(.home-layout) .field input,
+main:not(.home-layout) .field select,
+main:not(.home-layout) .field textarea,
+main:not(.home-layout) textarea,
+main:not(.home-layout) .form-control,
+main:not(.home-layout) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+main:not(.home-layout) select{
+  border:1.5px solid var(--icon-gold-soft) !important;
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.07);
+}
+
 </style>
 </head>
 <body>
