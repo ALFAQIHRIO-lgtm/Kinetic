@@ -5835,16 +5835,17 @@ function settings(returnTo = home) {
   addMainNavigation(null);
 }
 
-function settingsSubpage(title, returnTo, render) {
+function settingsSubpage(title, back, render) {
   app.textContent = '';
   scrollTo(0, 0);
-  renderTopBar(title, () => settings(returnTo));
+  // Use the immediate parent screen for both the in-app and Android system back actions.
+  renderTopBar(title, back);
   render();
   addMainNavigation(null);
 }
 
 function settingsGeneral(returnTo = home) {
-  settingsSubpage(L('عام','General'), returnTo, () => {
+  settingsSubpage(L('عام','General'), () => settings(returnTo), () => {
     const list = el('div', null, app, 'menu-list');
     addMenuRow(list, { icon:'ℹ️', title:L('حول التطبيق','About'), sub:L('الإصدار ومعلومات التحديث','Version and update information'), onclick:() => settingsAbout(returnTo) });
     addMenuRow(list, { icon:'🌐', title:L('اللغة','Language'), sub:AR ? 'العربية' : 'English', onclick:() => {
@@ -5864,7 +5865,7 @@ function settingsGeneral(returnTo = home) {
 }
 
 function settingsAbout(returnTo = home) {
-  settingsSubpage(L('حول التطبيق','About'), returnTo, () => {
+  settingsSubpage(L('حول التطبيق','About'), () => settingsGeneral(returnTo), () => {
     const card = el('div', null, app, 'card settings-compact-card about-settings-card');
     el('p', 'KINETIC CAR', card, 'about-brand');
     el('p', L('متابعة صيانة السيارات','Garage & Maintenance'), card, 'note-text');
@@ -5875,7 +5876,7 @@ function settingsAbout(returnTo = home) {
 }
 
 function settingsPrivacy(returnTo = home) {
-  settingsSubpage(L('الخصوصية والبيانات','Privacy & data'), returnTo, () => {
+  settingsSubpage(L('الخصوصية والبيانات','Privacy & data'), () => settingsGeneral(returnTo), () => {
     const card = el('div', null, app, 'card settings-compact-card privacy-settings-card');
     el('p', L('بيانات المركبات وسجلاتها محفوظة داخل الخزنة المشفّرة على هذا الجهاز. المزامنة السحابية غير مفعّلة في هذه النسخة.','Vehicle records are stored in the encrypted vault on this device. Cloud sync is not enabled in this build.'), card, 'note-text');
     const points = el('div', null, card, 'privacy-points');
@@ -5921,7 +5922,7 @@ function renderPhoneAccountCard(back) {
 }
 
 function settingsSecurity(returnTo = home) {
-  settingsSubpage(L('الأمان والخزنة','Security & Vault'), returnTo, () => {
+  settingsSubpage(L('الأمان والخزنة','Security & Vault'), () => settings(returnTo), () => {
     const card = el('div', null, app, 'card settings-compact-card vault-settings-card');
     const vault = kcVault.status();
     let biometric = { available:false, enabled:false };
@@ -6131,7 +6132,7 @@ function renderFcmConnectionDiagnostics(parent = app) {
 }
 
 function settingsNotifications(returnTo = home) {
-  settingsSubpage(L('الإشعارات','Notifications'), returnTo, () => {
+  settingsSubpage(L('الإشعارات','Notifications'), () => settings(returnTo), () => {
     const list = el('div', null, app, 'menu-list');
     addMenuRow(list, { icon:'🔊', title:L('طريقة وصول الإشعارات','Notification delivery'), sub:L('إشعار بصوت أو بدون صوت أو صوت فقط','Visible with sound, silent, or sound only'), onclick:() => settingsNotificationDelivery(returnTo) });
     addMenuRow(list, { icon:'🎚️', title:L('التفضيلات وحفظها','Preferences & saving'), sub:L('اختيار أنواع التنبيهات وحفظها للحساب والجهاز','Choose notification types and save them'), onclick:() => settingsNotificationPreferences(returnTo) });
@@ -6140,7 +6141,7 @@ function settingsNotifications(returnTo = home) {
 }
 
 function settingsNotificationDelivery(returnTo = home) {
-  settingsSubpage(L('طريقة وصول الإشعارات','Notification delivery'), returnTo, () => {
+  settingsSubpage(L('طريقة وصول الإشعارات','Notification delivery'), () => settingsNotifications(returnTo), () => {
     const card = el('div', null, app, 'card');
     el('p', L('اختر طريقة وصول التنبيهات المحلية. لن تتغير تفضيلات أنواع التنبيهات.','Choose how local reminders are delivered. Notification-category preferences will not change.'), card, 'note-text');
     const stored = readLocalReminderPreferences();
@@ -6164,14 +6165,14 @@ function settingsNotificationDelivery(returnTo = home) {
 }
 
 function settingsNotificationPreferences(returnTo = home) {
-  settingsSubpage(L('التفضيلات وحفظها','Preferences & saving'), returnTo, () => {
+  settingsSubpage(L('التفضيلات وحفظها','Preferences & saving'), () => settingsNotifications(returnTo), () => {
     el('p', L('حدد أنواع الإشعارات التي تريد استقبالها ثم احفظها.','Choose the notification types you want to receive, then save them.'), app, 'note-text');
     renderPushPreferencesCard();
   });
 }
 
 function settingsNotificationDiagnostics(returnTo = home) {
-  settingsSubpage(L('فحص التنبيهات المحلية','Local notification diagnostics'), returnTo, () => {
+  settingsSubpage(L('فحص التنبيهات المحلية','Local notification diagnostics'), () => settingsNotifications(returnTo), () => {
     const card = el('div', null, app, 'card');
     el('p', L('يعرض الفحص حالة جدولة التنبيهات وآخر تنفيذ مسجل. اختبار الخلفية يرسل إشعاراً تجريبياً مستقلاً بعد 45 ثانية إذا سمح Android بذلك.','This check reports reminder scheduling and the latest recorded execution. The background test schedules a separate test notification after 45 seconds when Android permits it.'), card, 'note-text');
     const status = el('p', L('لم يتم تشغيل الفحص بعد.','Diagnostics have not been run yet.'), card, 'note-text');
@@ -6202,7 +6203,7 @@ function settingsNotificationDiagnostics(returnTo = home) {
 }
 
 function settingsStorage(returnTo = home) {
-  settingsSubpage(L('التخزين','Storage'), returnTo, () => {
+  settingsSubpage(L('التخزين','Storage'), () => settings(returnTo), () => {
     const cloud = el('div', null, app, 'card settings-compact-card cloud-settings-card');
     el('h3', L('الاتصال السحابي','Cloud connection'), cloud, 'card-title');
     el('p', L('اختبار اتصال Supabase فقط؛ لا يرفع بيانات المركبات ولا يفعّل المزامنة.','Tests Supabase connectivity only; it does not upload vehicle data or enable sync.'), cloud, 'note-text');
