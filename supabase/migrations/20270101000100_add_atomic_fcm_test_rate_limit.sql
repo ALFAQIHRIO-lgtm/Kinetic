@@ -12,7 +12,7 @@ grant all on table public.user_fcm_test_rate_limits to service_role;
 create or replace function public.claim_fcm_test_rate_limit(p_user_id uuid)
 returns table (allowed boolean, retry_after_seconds integer)
 language plpgsql
-security definer
+security invoker
 set search_path = pg_catalog, public
 as $$
 declare
