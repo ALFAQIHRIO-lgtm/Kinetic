@@ -3919,9 +3919,7 @@ function home() {
 
   const greeting = el('section', null, app, 'kc-ref-greeting');
   el('h1', L('مرحباً بك.. كل أدواتك هنا جاهزة', 'Welcome — everything you need is here'), greeting);
-  const status = el('div', null, greeting, 'kc-ref-status' + (primary ? ' has-vehicle' : ''));
-  el('span', primary ? '✓' : '＋', status);
-  el('span', primary ? (primary.name || carTitle(primary)) : L('ابدأ بإضافة سيارتك', 'Start by adding your vehicle'), status);
+  // Keep the greeting clean; vehicle context is shown in the vehicle section.
 
   if (backupDue()) {
     const backupBtn = el('button', null, app, 'kc-home-backup');
@@ -3953,7 +3951,7 @@ function home() {
     {icon:'📊',title:L('تقارير الصيانة','Maintenance reports'),sub:L('المصاريف والأداء','Costs & performance'),fn:fleet},
     {icon:'🔔',title:L('الإشعارات','Notifications'),sub:unread ? L(unread + ' غير مقروء','' + unread + ' unread') : L('التنبيهات والتحديثات','Alerts and updates'),fn:notices},
     {icon:'📅',title:L('مواعيد الصيانة','Maintenance schedule'),sub:L('التقويم والتذكيرات','Calendar and reminders'),fn:reminders},
-    {icon:'⚙️',title:L('الصيانة الدورية','Periodic maintenance'),sub:L('الخدمات وسجل الصيانة','Services and maintenance history'),fn:()=>openMainVehicleSection('services')}
+    {icon:'⚙️',title:L('الإعدادات','Settings'),sub:L('إعدادات التطبيق والتفضيلات','App settings and preferences'),fn:()=>settings(home)}
   ];
   items.forEach(item => {
     const b = el('button', null, tiles, 'kc-ref-tile');
