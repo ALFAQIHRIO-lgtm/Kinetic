@@ -34,6 +34,9 @@ android {
 
     buildTypes {
         getByName("debug") {
+            // Keep PR/device-test builds installable alongside the production app.
+            // This package is already registered in google-services.json for Firebase.
+            applicationId = "com.kineticcar.app.preview574.test165"
             if (signingConfigs.findByName("stableSigning") != null) {
                 signingConfig = signingConfigs.getByName("stableSigning")
             }
