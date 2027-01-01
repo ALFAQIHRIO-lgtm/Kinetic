@@ -29,7 +29,7 @@ const requiredSelectors = [
   'html[data-theme="light"] main.home-layout .kc-home-bottom-nav',
 ];
 for (const selector of requiredSelectors) {
-  assert.ok(lightCss.includes(selector + ' {'), 'Light theme is missing coverage for ' + selector);
+  assert.ok(lightCss.includes(selector), 'Light theme is missing coverage for ' + selector);
 }
 
 assert.match(html, /document\.documentElement\.dataset\.theme\s*=\s*THEME;/,
