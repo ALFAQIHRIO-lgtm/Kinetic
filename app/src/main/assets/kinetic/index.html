@@ -3567,6 +3567,65 @@ function logLabel(item) {
 
 // UI Shell Helpers
 
+// Preserve the exact parent-page scroll position across screen replacement.
+// A capture-phase click snapshot is taken before screen handlers clear the DOM;
+// back handlers mark the next render as a restoration rather than a new visit.
+const kcScreenScrollStack = [];
+let kcPendingClickScrollY = null;
+let kcRestoreParentScroll = false;
+let kcResetScrollHistoryForNextScreen = false;
+let kcCurrentScreenTitle = null;
+let kcLastKnownScrollY = window.scrollY || 0;
+
+window.addEventListener('scroll', () => {
+  kcLastKnownScrollY = window.scrollY || 0;
+}, { passive: true });
+
+document.addEventListener('click', event => {
+  if (event.target?.closest?.('[data-main-section]')) {
+    kcScreenScrollStack.length = 0;
+    kcResetScrollHistoryForNextScreen = true;
+    kcPendingClickScrollY = null;
+    kcRestoreParentScroll = false;
+    return;
+  }
+  kcPendingClickScrollY = window.scrollY || kcLastKnownScrollY;
+  Promise.resolve().then(() => { kcPendingClickScrollY = null; });
+}, true);
+
+function kcPrepareScreenScroll(back, screenTitle) {
+  const isReturning = kcRestoreParentScroll;
+  const savedY = isReturning
+    ? (kcScreenScrollStack.pop() ?? 0)
+    : (kcPendingClickScrollY ?? kcLastKnownScrollY);
+
+  if (kcResetScrollHistoryForNextScreen) {
+    kcScreenScrollStack.length = 0;
+    kcResetScrollHistoryForNextScreen = false;
+  } else if (!isReturning && screenTitle !== kcCurrentScreenTitle) {
+    kcScreenScrollStack.push(savedY);
+  }
+  kcCurrentScreenTitle = screenTitle;
+
+  kcRestoreParentScroll = false;
+  kcPendingClickScrollY = null;
+  return {
+    restoreY: isReturning ? savedY : null,
+    back: typeof back === 'function' ? function(...args) {
+      kcRestoreParentScroll = true;
+      return back.apply(this, args);
+    } : null
+  };
+}
+
+function kcRestoreRenderedScreenScroll(y) {
+  if (!Number.isFinite(y)) return;
+  requestAnimationFrame(() => {
+    window.scrollTo(0, y);
+    kcLastKnownScrollY = y;
+  });
+}
+
 // Build the microphone SVG with DOM APIs; avoid parsing markup through innerHTML.
 function appendMicIcon(parent, strokeWidth = '2') {
   const ns = 'http://www.w3.org/2000/svg';
@@ -3589,11 +3648,14 @@ function appendMicIcon(parent, strokeWidth = '2') {
 }
 
 function renderTopBar(titleText, back, { isHome = false, showSettings = isHome } = {}) {
+  const navigation = kcPrepareScreenScroll(back, titleText);
+  const wrappedBack = navigation.back;
+  if (navigation.restoreY !== null) kcRestoreRenderedScreenScroll(navigation.restoreY);
   // Keep Android system-back behavior aligned with the visible in-app back button.
   // Edge navigation has a narrowly-scoped home rule for the two primary sections.
   window.__kineticEdgeHomeSection = false;
   window.__kineticIsHome = Boolean(isHome);
-  window.__kineticBackHandler = typeof back === 'function' ? back : null;
+  window.__kineticBackHandler = wrappedBack;
   window.__kineticHandleSystemBack = () => {
     const handler = window.__kineticBackHandler;
     if (typeof handler !== 'function') return window.__kineticIsHome ? 'HOME' : false;
@@ -3614,7 +3676,7 @@ function renderTopBar(titleText, back, { isHome = false, showSettings = isHome }
   if (back) {
     const bk = el('button', AR ? '→' : '←', start, 'icon-btn');
     bk.setAttribute('aria-label', L('رجوع', 'Back'));
-    bk.onclick = back;
+    bk.onclick = wrappedBack;
   }
   if (isHome) {
     // Home renders its own dedicated brand block; the generic topbar is intentionally empty here.
