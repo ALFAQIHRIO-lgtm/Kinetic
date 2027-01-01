@@ -19,16 +19,16 @@ const requiredDirectives = new Map([
 
 function readViewport(file) {
   const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-  const tags = [...html.matchAll(/<meta\\b(?=[^>]*\\bname\\s*=\\s*["']viewport["'])[^>]*>/gi)];
+  const tags = [...html.matchAll(/<meta\b(?=[^>]*\bname\s*=\s*["']viewport["'])[^>]*>/gi)];
 
   assert.equal(
     tags.length,
     1,
-    `${file}: expected exactly one viewport meta tag, found ${tags.length}`
+    file + ': expected exactly one viewport meta tag, found ' + tags.length
   );
 
-  const contentMatch = tags[0][0].match(/\\bcontent\\s*=\\s*(["'])(.*?)\\1/i);
-  assert.ok(contentMatch, `${file}: viewport meta tag is missing its content attribute`);
+  const contentMatch = tags[0][0].match(/\bcontent\s*=\s*(["'])(.*?)\1/i);
+  assert.ok(contentMatch, file + ': viewport meta tag is missing its content attribute');
 
   const directives = new Map(
     contentMatch[2]
@@ -49,7 +49,7 @@ function readViewport(file) {
     assert.equal(
       directives.get(key),
       expected,
-      `${file}: viewport directive "${key}" must be "${expected}"`
+      file + ': viewport directive "' + key + '" must be "' + expected + '"'
     );
   }
 
