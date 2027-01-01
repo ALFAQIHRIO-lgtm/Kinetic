@@ -218,6 +218,7 @@ class MainActivity : FragmentActivity() {
         val view = EdgeSwipeWebView(this) { dispatchEdgeBack() }
         webView = view
         view.setBackgroundColor(Color.rgb(7, 27, 34))
+        KineticWebViewZoomPolicy.disableZoom(view)
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
