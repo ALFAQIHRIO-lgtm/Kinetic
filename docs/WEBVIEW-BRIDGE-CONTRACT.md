@@ -1,8 +1,8 @@
 # Kinetic Car — WebView Bridge Contract
 
-**Status:** Implemented Android bridge, version 3. Build #317 passed CI and its OBD2 UI was confirmed on a physical Android device. Broader native lifecycle and adapter regression remains required.  
+**Status:** Implemented Android bridge, version 3. Build #377 is the current user-approved Android baseline; physical-device touch/zoom, notifications and backup/restore checks passed. OBD2 adapter interoperability remains a separate hardware gate.  
 **Platform:** Android Native / Kotlin  
-**User-tested baseline:** Build #317 (`b9ceb8916955de2283108aa538b55df1329a0a2c`)
+**User-tested baseline:** Build #377 (`V6.0.0-beta.349`, versionCode `15`)
 
 ## 1. Purpose and trust boundary
 
@@ -19,7 +19,7 @@ The Android app loads its packaged, app-owned Kinetic UI through AndroidX `WebVi
 - Bluetooth Classic SPP: supported for already-paired devices, subject to Android permissions and protocol verification.
 - BLE scan/connect through this bridge: unavailable.
 - Diagnostic command API: available only after the native session reaches `SESSION_READY`.
-- XTOOL A30M protocol verified: **false**.
+- Vendor-specific adapter integrations: outside the active project scope.
 
 The capability response must be treated as a declaration of implemented code paths, not proof that a particular physical adapter or vehicle is compatible.
 
@@ -61,7 +61,7 @@ Connection requests accept only a syntactically valid address belonging to an al
 
 Diagnostic commands are gated by `DiagnosticSessionController`; the bridge rejects them unless the session is `SESSION_READY`. The Mode 04 clear-codes operation additionally requires an explicit native confirmation and a short-lived, one-use approval.
 
-A successful generic ELM327 handshake does not prove XTOOL A30M compatibility. Do not label the user's A30M as supported until its exact hardware revision, protocol and behavior are independently verified.
+A successful generic ELM327 handshake does not prove compatibility with every adapter or vehicle ECU. Validate each supported adapter/ECU combination on physical hardware.
 
 ## 4. WebView security controls
 
@@ -97,4 +97,16 @@ Before release, validate on a physical Android device:
 6. diagnostic commands only after verified session readiness, including cancellation of clear-codes confirmation;
 7. exact adapter identity and protocol compatibility before claiming support for a named vendor device.
 
-Build #317 passed CI and the user confirmed its OBD2 screen layout/theme on a physical device. That confirmation is visual acceptance of the screen, not a blanket sign-off for all bridge capabilities.
+Build #317 is historical evidence only. Build #377 is the current user-approved baseline. The user's physical-device acceptance of notifications and backup/restore is recorded below; it does not establish adapter/ECU protocol compatibility.
+
+
+## 7. Latest physical-device acceptance
+
+The user confirmed successful Android-device review of:
+- pinch-to-zoom prevention and touch behavior on Home, Reports, My Vehicles and Settings;
+- notifications;
+- backup and restore.
+
+Preserve these accepted behaviors and require targeted regression tests for any change affecting them. These results do not establish Bluetooth adapter or ECU protocol compatibility. Generic ELM327 operation remains subject to physical adapter/ECU validation.
+
+PR #90 remains a Draft pending completion of code review, CI and required OBD2 hardware validation. The database-backed FCM test rate-limit migration is not deployed and must not be treated as active until deployment and integration checks are completed.
