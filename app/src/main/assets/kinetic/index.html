@@ -1779,6 +1779,228 @@ main.home-layout .kc-home-vehicle{
   border:1.5px solid var(--icon-gold-soft);
 }
 
+
+
+/* Release acceptance fix — make every screen honor the selected light theme. */
+html[data-theme="light"] {
+  --kc-page:#eef5f7;
+  --kc-panel:#ffffff;
+  --kc-panel-2:#f0f7f9;
+  --kc-line:#cbdde5;
+  --kc-text:#0b262e;
+  --kc-muted:#53737c;
+  --kc-blue:#0d9488;
+  --kc-shadow:0 8px 22px rgba(11,38,46,.08);
+}
+html[data-theme="light"] body {
+  color:var(--ink);
+  background:radial-gradient(100% 55% at 50% 0%,#dcebef 0%,#eef5f7 72%) fixed;
+}
+html[data-theme="light"] main:not(.home-layout) {
+  color:var(--kc-text);
+}
+html[data-theme="light"] main:not(.home-layout) > .topbar {
+  background:linear-gradient(135deg,#ffffff,#f0f7f9);
+  border-color:var(--kc-line);
+  box-shadow:var(--kc-shadow);
+}
+html[data-theme="light"] main:not(.home-layout) .page-title,
+html[data-theme="light"] main:not(.home-layout) .card-title,
+html[data-theme="light"] main:not(.home-layout) .info-row b,
+html[data-theme="light"] main:not(.home-layout) .menu-row .m-tx b,
+html[data-theme="light"] main:not(.home-layout) .stat-cell b,
+html[data-theme="light"] main:not(.home-layout) .kc-notification-card,
+html[data-theme="light"] main:not(.home-layout) .attachment-card,
+html[data-theme="light"] main:not(.home-layout) .history-row {
+  color:var(--kc-text);
+}
+html[data-theme="light"] main:not(.home-layout) .icon-btn {
+  background:var(--kc-panel);
+  border-color:var(--kc-line);
+  color:var(--kc-text);
+}
+html[data-theme="light"] main:not(.home-layout) .card,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-shell,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-hero,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-connection,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-results,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-history {
+  background:linear-gradient(155deg,var(--kc-panel),var(--kc-panel-2));
+  border-color:var(--kc-line);
+  color:var(--kc-text);
+  box-shadow:var(--kc-shadow);
+}
+html[data-theme="light"] main:not(.home-layout) .note-text,
+html[data-theme="light"] main:not(.home-layout) .info-row span,
+html[data-theme="light"] main:not(.home-layout) .field label,
+html[data-theme="light"] main:not(.home-layout) .menu-row .m-tx small,
+html[data-theme="light"] main:not(.home-layout) .menu-row .chev {
+  color:var(--kc-muted);
+}
+html[data-theme="light"] main:not(.home-layout) .info-row {
+  border-color:var(--kc-line);
+}
+html[data-theme="light"] main:not(.home-layout) .menu-row,
+html[data-theme="light"] main:not(.home-layout) .kc-notification-card,
+html[data-theme="light"] main:not(.home-layout) .attachment-card,
+html[data-theme="light"] main:not(.home-layout) .history-row {
+  background:linear-gradient(115deg,#ffffff,#f0f7f9);
+  border-color:var(--kc-line);
+  color:var(--kc-text);
+  box-shadow:0 5px 14px rgba(11,38,46,.06);
+}
+html[data-theme="light"] main:not(.home-layout) .menu-row:active {
+  background:#e3f0f4;
+}
+html[data-theme="light"] main:not(.home-layout) .menu-row.danger {
+  background:#fff1f2;
+  border-color:#fecdd3;
+}
+html[data-theme="light"] main:not(.home-layout) .menu-row.danger .m-tx b,
+html[data-theme="light"] main:not(.home-layout) .btn.danger {
+  color:var(--red);
+}
+html[data-theme="light"] main:not(.home-layout) .btn.secondary,
+html[data-theme="light"] main:not(.home-layout) .btn.ghost {
+  background:var(--kc-panel);
+  border-color:var(--kc-line);
+  color:var(--kc-text);
+}
+html[data-theme="light"] main:not(.home-layout) .btn.danger {
+  background:var(--red-soft);
+  border-color:#fecdd3;
+}
+html[data-theme="light"] main:not(.home-layout) input,
+html[data-theme="light"] main:not(.home-layout) select,
+html[data-theme="light"] main:not(.home-layout) textarea,
+html[data-theme="light"] main:not(.home-layout) .form-control,
+html[data-theme="light"] main:not(.home-layout) .field input,
+html[data-theme="light"] main:not(.home-layout) .field select,
+html[data-theme="light"] main:not(.home-layout) .field textarea {
+  background:#ffffff;
+  border-color:var(--kc-line);
+  color:var(--kc-text);
+}
+html[data-theme="light"] main:not(.home-layout) input::placeholder,
+html[data-theme="light"] main:not(.home-layout) textarea::placeholder {
+  color:var(--kc-muted);
+  opacity:1;
+}
+html[data-theme="light"] main:not(.home-layout) .tab {
+  background:var(--kc-panel);
+  border-color:var(--kc-line);
+  color:var(--kc-muted);
+}
+html[data-theme="light"] main:not(.home-layout) .empty-state,
+html[data-theme="light"] main:not(.home-layout) .stat-cell {
+  background:linear-gradient(155deg,#ffffff,#f0f7f9);
+  border-color:var(--kc-line);
+  color:var(--kc-text);
+}
+html[data-theme="light"] main:not(.home-layout) .empty-state .e-ico {
+  background:#e3f0f4;
+  color:var(--kc-text);
+}
+html[data-theme="light"] main:not(.home-layout) .kc-obd-hero h2,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-section-head h3,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-result-head h3,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-history h3,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-connection-copy b,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-metric b,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-live-item b,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-code-top b {
+  color:var(--kc-text);
+}
+html[data-theme="light"] main:not(.home-layout) .kc-obd-hero p,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-section-note,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-connection-copy span,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-device-label,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-adapter,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-muted,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-code small,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-live-item small,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-freeze small {
+  color:var(--kc-muted);
+}
+html[data-theme="light"] main:not(.home-layout) .kc-obd-metric,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-action,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-code,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-live-item,
+html[data-theme="light"] main:not(.home-layout) .kc-obd-freeze {
+  background:var(--kc-panel-2);
+  border-color:var(--kc-line);
+  color:var(--kc-text);
+}
+html[data-theme="light"] main:not(.home-layout) .kc-obd-device-select {
+  background:#ffffff;
+  border-color:var(--kc-line);
+  color:var(--kc-text);
+}
+html[data-theme="light"] main.home-layout {
+  background:#eef5f7;
+  color:#0b262e;
+}
+html[data-theme="light"] main.home-layout > .topbar .icon-btn {
+  background:#ffffff;
+  border-color:#cbdde5;
+  color:#0b262e;
+  box-shadow:0 3px 10px rgba(11,38,46,.07);
+}
+html[data-theme="light"] main.home-layout .kc-home-showcase {
+  background:linear-gradient(145deg,#ffffff,#e5f0f3);
+  border-color:#cbdde5;
+  box-shadow:0 8px 22px rgba(11,38,46,.08);
+}
+html[data-theme="light"] main.home-layout .kc-home-showcase-visual {
+  background:radial-gradient(ellipse at 50% 70%,#dcebef 0%,#c4dce3 48%,#a8c7d1 100%);
+}
+html[data-theme="light"] main.home-layout .kc-home-brand-title,
+html[data-theme="light"] main.home-layout .kc-home-greeting,
+html[data-theme="light"] main.home-layout .kc-home-section-title,
+html[data-theme="light"] main.home-layout .kc-home-modern-copy b {
+  color:#0b262e;
+}
+html[data-theme="light"] main.home-layout .kc-home-brand-subtitle,
+html[data-theme="light"] main.home-layout .kc-home-brand-version,
+html[data-theme="light"] main.home-layout .kc-home-greeting small,
+html[data-theme="light"] main.home-layout .kc-home-section-title small,
+html[data-theme="light"] main.home-layout .kc-home-modern-copy small,
+html[data-theme="light"] main.home-layout .kc-home-modern-arrow,
+html[data-theme="light"] main.home-layout > .legal {
+  color:#53737c;
+}
+html[data-theme="light"] main.home-layout .kc-home-modern-tile,
+html[data-theme="light"] main.home-layout .kc-home-backup,
+html[data-theme="light"] main.home-layout .kc-home-action,
+html[data-theme="light"] main.home-layout .kc-home-empty,
+html[data-theme="light"] main.home-layout .kc-home-stats,
+html[data-theme="light"] main.home-layout .kc-home-vehicle {
+  background:linear-gradient(120deg,#ffffff,#f0f7f9);
+  border-color:#cbdde5;
+  color:#0b262e;
+  box-shadow:0 5px 14px rgba(11,38,46,.07);
+}
+html[data-theme="light"] .kc-home-bottom-nav {
+  background:rgba(255,255,255,.96);
+  border-color:#d1e0e6;
+  box-shadow:0 -6px 24px rgba(34,72,91,.10);
+}
+html[data-theme="light"] .kc-home-nav-item {
+  color:#69828e;
+}
+html[data-theme="light"] .kc-home-nav-item.active {
+  color:#087f91;
+}
+html[data-theme="light"] .kc-home-nav-item.active .kc-home-nav-icon {
+  background:linear-gradient(145deg,#20a9b7,#087f91);
+  color:#ffffff;
+}
+
+html[data-theme="light"] main:not(.home-layout) .kc-notification-card.is-unread {
+  border-color:var(--kc-blue);
+  background:#e6f4ff;
+}
+
 </style>
 </head>
 <body>
@@ -2412,7 +2634,7 @@ const KCSupabase = (() => {
 })();
 
 
-const APP_VERSION = 'V6.0.0-beta.349';
+const APP_VERSION = 'V6.0.0';
 const DATA_SCHEMA_VERSION = 1; // First explicit schema marker; legacy 5.0.5 data is schema 1.
 const KEY = 'kia-garage-pro';
 const RESTORE_SNAPSHOT_KEY = KEY + '-pre-restore';

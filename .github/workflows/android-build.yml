@@ -6,6 +6,8 @@ on:
     paths:
       - "app/**"
       - "tests/**"
+      - "docs/**"
+      - "ANDROID-README.md"
       - "supabase/**"
       - "index.html"
       - "*.gradle.kts"
@@ -58,6 +60,8 @@ jobs:
           gradle-version: "8.14.8"
       - name: Run WebView zoom regression tests
         run: node tests/webview-zoom-regression.test.js
+      - name: Run light theme regression tests
+        run: node tests/theme-regression.test.js
       - name: Run OBD decoder tests
         run: node tests/obd-decoder.test.js
       - name: Run diagnostic session unit tests
@@ -98,8 +102,8 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "versionCode='15' versionName='V6.0.0-beta.349'"
-          grep -F "const APP_VERSION = 'V6.0.0-beta.349';" app/src/main/assets/kinetic/index.html
+          echo "$BADGING" | grep -F "package: name='com.kineticcar.app' versionCode='16' versionName='V6.0.0'"
+          grep -F "const APP_VERSION = 'V6.0.0';" app/src/main/assets/kinetic/index.html
           if echo "$BADGING" | grep -q "application-debuggable"; then
             echo "Release APK must not be debuggable"
             exit 1
