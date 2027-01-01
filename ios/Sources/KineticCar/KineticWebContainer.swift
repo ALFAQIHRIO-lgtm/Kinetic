@@ -44,7 +44,7 @@ struct KineticWebContainer: UIViewRepresentable {
             let statusJSON = String(data: data, encoding: .utf8) ?? "{}"
             return """
             (() => {
-              const status = (statusJSON);
+              const status = \\(statusJSON);
               let sequence = 0;
               const invoke = (method, payload = {}) => {
                 const requestId = 'ios_' + Date.now().toString(36) + '_' + (++sequence).toString(36);
