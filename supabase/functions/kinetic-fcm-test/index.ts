@@ -7,10 +7,10 @@ const corsHeaders = {
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
-function parseNamedKeys(raw: string, variableName: string): Record<string, unknown> {
+function parseNamedKeys(raw: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(raw);
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`${variableName} must be a JSON object`);
+    throw new Error("Supabase named API keys must be a JSON object");
   }
   return parsed as Record<string, unknown>;
 }
@@ -26,9 +26,9 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
   const authorization = req.headers.get("authorization") ?? "";
-  if (!/^Bearer\\s+\\S+$/i.test(authorization)) return json({ error: "unauthorized" }, 401);
+  if (!/^Bearer\s+\S+$/i.test(authorization)) return json({ error: "unauthorized" }, 401);
 
-  const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\\/+$/, "");
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
   const dispatchSecret = Deno.env.get("FCM_DISPATCH_SECRET") ?? "";
 
   // Keep legacy JWT keys compatible, but also support the current named-key
@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
     if (!publicKey) {
       const rawPublishableKeys = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
       if (rawPublishableKeys) {
-        const publishableKeys = parseNamedKeys(rawPublishableKeys, "SUPABASE_PUBLISHABLE_KEYS");
+        const publishableKeys = parseNamedKeys(rawPublishableKeys);
         const candidate = publishableKeys.default;
         if (typeof candidate === "string") publicKey = candidate;
       }
@@ -50,7 +50,7 @@ Deno.serve(async (req: Request) => {
     if (!serviceKey) {
       const rawSecretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
       if (rawSecretKeys) {
-        const secretKeys = parseNamedKeys(rawSecretKeys, "SUPABASE_SECRET_KEYS");
+        const secretKeys = parseNamedKeys(rawSecretKeys);
         const candidate = secretKeys.default;
         if (typeof candidate === "string") serviceKey = candidate;
       }
@@ -86,7 +86,7 @@ Deno.serve(async (req: Request) => {
       apikey: serviceKey,
       "Content-Type": "application/json",
     };
-    if (legacyServiceKey) rateLimitHeaders.Authorization = `Bearer ${serviceKey}`;
+    if (legacyServiceKey) rateLimitHeaders.Authorization = "Bearer " + serviceKey;
     const rateLimitResponse = await fetch(
       supabaseUrl + "/rest/v1/rpc/claim_fcm_test_rate_limit",
       {
