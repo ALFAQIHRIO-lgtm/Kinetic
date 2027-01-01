@@ -62,7 +62,21 @@ Use a native iOS application shell with a reviewed WebKit integration for the sh
 | OBD2 | CoreBluetooth for supported BLE adapters; Bluetooth Classic SPP is not a drop-in iOS capability and must not be promised without supported hardware/MFi evidence |
 | Backend | Reuse existing Supabase services where contracts and authorization are platform-neutral |
 
-## 5. Security and compatibility requirements
+## 5. Existing vault format findings
+
+The packaged Android web UI contains a Web Crypto vault implementation. The source review confirms these format characteristics:
+
+- Envelope format identifier: `kinetic-car-encrypted`, version `1`.
+- Payload cipher: AES-256-GCM.
+- Key derivation for password/recovery wraps: PBKDF2-SHA-256 with 600,000 iterations.
+- Vault password policy in the current UI: six digits.
+- A random 32-byte recovery key is generated for the recovery wrap.
+- A random data-encryption key encrypts the serialized garage payload; password and recovery envelopes wrap that key separately.
+- AES-GCM uses 12-byte IVs and 128-bit authentication tags, with purpose/version-specific additional authenticated data.
+
+**Porting rule:** do not redesign or silently migrate this format. First extract the complete format contract and build cross-platform test vectors. The iOS implementation must open Android-generated backups and Android must be able to restore iOS-generated backups. Native biometric convenience credentials are platform-specific and must be re-enrolled on each platform; they must never replace the vault password or recovery key.
+
+## 6. Security and compatibility requirements
 
 - Keep the WebView restricted to the app-owned bundled UI and explicitly approved remote API origins.
 - Never expose arbitrary URL loading, raw sockets, arbitrary Bluetooth UUIDs, or unrestricted native method invocation to JavaScript.
@@ -73,7 +87,7 @@ Use a native iOS application shell with a reviewed WebKit integration for the sh
 - Preserve Arabic RTL, typography, theme consistency, accessibility, and responsive behavior.
 - Do not claim OBD2 adapter compatibility until the exact adapter transport is verified on a physical iPhone.
 
-## 6. Delivery stages
+## 7. Delivery stages
 
 1. **Inventory and scope freeze:** map screens, navigation, web/native calls, data storage, encryption, backup format, and backend contracts; record sections to retain, simplify, or omit.
 2. **iOS shell:** create the iOS project, app identity, lifecycle, WKWebView container, strict content policy, and build/test workflow.
@@ -84,7 +98,7 @@ Use a native iOS application shell with a reviewed WebKit integration for the sh
 7. **OBD2 decision and implementation:** choose supported BLE/MFi adapter scope based on hardware evidence, then implement and test the iOS transport separately.
 8. **Release verification:** automated CI, TestFlight candidate, physical iPhone regression, issue remediation, and release approval.
 
-## 7. Acceptance gates
+## 8. Acceptance gates
 
 - Android V6.0.0 source and release identity remain untouched.
 - iOS source is developed only on the dedicated branch until reviewed.
@@ -94,7 +108,7 @@ Use a native iOS application shell with a reviewed WebKit integration for the sh
 - OBD2 support is stated only for tested adapter models and protocols.
 - No production backend changes are made without a separately approved and isolated verification plan.
 
-## 8. Open decisions for the scope matrix
+## 9. Open decisions for the scope matrix
 
 The initial inventory is not yet a final decision to ship every Android section on iOS. Before implementation of the UI scope, create a screen-by-screen matrix with one of:
 
