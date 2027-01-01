@@ -15,6 +15,7 @@ on:
     paths:
       - "app/**"
       - "tests/**"
+      - "supabase/**"
       - "index.html"
       - "*.gradle.kts"
       - "gradle.properties"
