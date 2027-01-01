@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1066897282217",
+    "project_id": "studio-253433091-53a88",
+    "storage_bucket": "studio-253433091-53a88.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1066897282217:android:9c470a3feebec4e54145b8",
+        "android_client_info": {
+          "package_name": "com.kineticcar.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcRfmujWYV023bmhsmiaUaFPx-nWznvIA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1066897282217:android:51df7a998080e4cc4145b8",
+        "android_client_info": {
+          "package_name": "com.kineticcar.app.preview574.test165"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcRfmujWYV023bmhsmiaUaFPx-nWznvIA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
