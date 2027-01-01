@@ -97,7 +97,7 @@ Before release, validate on a physical Android device:
 6. diagnostic commands only after verified session readiness, including cancellation of clear-codes confirmation;
 7. exact adapter identity and protocol compatibility before claiming support for a named vendor device.
 
-Build #317 passed CI and the user confirmed its OBD2 screen layout/theme on a physical device. That confirmation is visual acceptance of the screen, not a blanket sign-off for all bridge capabilities.
+Build #317 is historical evidence only. Build #377 is the current user-approved baseline. The user's physical-device acceptance of notifications and backup/restore is recorded below; it does not establish adapter/ECU protocol compatibility.
 
 
 ## 7. Latest physical-device acceptance
