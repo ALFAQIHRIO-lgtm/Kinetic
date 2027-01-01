@@ -30,6 +30,9 @@ final class KineticBiometricService {
         completion: @escaping ([String: Any]) -> Void
     ) {
         switch method {
+        case "biometric.status":
+            completion(["ok": true, "result": status()])
+
         case "biometric.enroll":
             guard let secret = payload["secret"] as? String,
                   !secret.isEmpty,
