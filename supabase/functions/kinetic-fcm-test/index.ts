@@ -1,3 +1,4 @@
+import { createClient } from "npm:@supabase/supabase-js@2.89.0";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -6,7 +7,6 @@ const corsHeaders = {
 };
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
-import { createClient } from "npm:@supabase/supabase-js@2.89.0";
 async function secretFingerprint(value: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
