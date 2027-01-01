@@ -5235,11 +5235,14 @@ function renderBackupScreen(from) {
   const exportRow = el('div', null, exportCard, 'btn-row');
   const saveBtn = el('button', L('اختيار مكان الحفظ', 'Choose save location'), exportRow, 'btn primary');
   saveBtn.type = 'button';
-  saveBtn.onclick = () => {
+  saveBtn.onclick = async () => {
     try {
       const filename = 'kinetic-car-backup-' + toISODate() + '.json';
       const content = exportData();
-      if (window.KineticNative && typeof window.KineticNative.saveBackupFile === 'function') {
+      if (window.KineticBackup && typeof window.KineticBackup.exportFile === 'function') {
+        const result = await window.KineticBackup.exportFile(filename, content);
+        if (!result || !result.ok) toast(L('تعذر فتح مدير الملفات.', 'Could not open the file manager.'));
+      } else if (window.KineticNative && typeof window.KineticNative.saveBackupFile === 'function') {
         const result = window.KineticNative.saveBackupFile(filename, content);
         if (result !== 'accepted') toast(L('تعذر فتح مدير الملفات.', 'Could not open the file manager.'));
       } else {
@@ -5262,8 +5265,11 @@ function renderBackupScreen(from) {
   const chooseRow = el('div', null, importCard, 'btn-row');
   const chooseBtn = el('button', L('📂 اختيار ملف JSON', '📂 Choose JSON file'), chooseRow, 'btn primary');
   chooseBtn.type = 'button';
-  chooseBtn.onclick = () => {
-    if (window.KineticNative && typeof window.KineticNative.openBackupFile === 'function') {
+  chooseBtn.onclick = async () => {
+    if (window.KineticBackup && typeof window.KineticBackup.importFile === 'function') {
+      const result = await window.KineticBackup.importFile();
+      if (!result || !result.ok) status.textContent = L('تعذر فتح مدير الملفات.', 'Could not open the file manager.');
+    } else if (window.KineticNative && typeof window.KineticNative.openBackupFile === 'function') {
       const result = window.KineticNative.openBackupFile();
       if (result !== 'accepted') status.textContent = L('تعذر فتح مدير الملفات.', 'Could not open the file manager.');
     } else {
