@@ -2002,7 +2002,7 @@ html[data-theme="light"] main:not(.home-layout) .kc-notification-card.is-unread 
 }
 
 /* Reference-inspired Kinetic home dashboard — scoped to home only. */
-main.home-layout>.topbar{display:none!important}
+main.home-layout>.topbar{display:flex!important}
 main.home-layout{gap:12px;padding:14px 16px calc(104px + env(safe-area-inset-bottom,0px));}
 .kc-ref-brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:3px 0 0}
 .kc-ref-brand-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #67d9f477;border-radius:50%;color:#7ce8ff;font-size:27px;box-shadow:0 0 20px #27c8ef44,inset 0 0 12px #27c8ef22}
@@ -2017,7 +2017,7 @@ main.home-layout{gap:12px;padding:14px 16px calc(104px + env(safe-area-inset-bot
 .kc-ref-trip{position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:190px;display:flex;align-items:center;gap:10px;padding:17px 14px;border:1px solid #77d6ee66;border-radius:21px;background:radial-gradient(ellipse at 18% 90%,#1b718b88,transparent 48%),linear-gradient(135deg,#19384b,#102438 70%,#0b1c2b);color:#f4fbff;text-align:start;box-shadow:0 9px 26px #0005,inset 0 0 0 1px #ffffff0a}
 .kc-ref-trip:before{content:"";position:absolute;z-index:-1;width:210px;height:110px;left:-35px;bottom:-35px;border:1px solid #7bd9f733;border-radius:50%;transform:rotate(-20deg);box-shadow:0 0 0 13px #7bd9f70a,0 0 0 27px #7bd9f708}
 .kc-ref-trip-visual{position:relative;flex:0 0 38%;min-height:130px;display:grid;place-items:center}
-.kc-ref-car-art{font-size:clamp(54px,16vw,82px);filter:drop-shadow(0 8px 8px #0008)}
+.kc-ref-car-art{font-size:43px;filter:drop-shadow(0 8px 8px #0008)}
 .kc-ref-shield{position:absolute;top:4px;right:7px;width:39px;height:43px;display:grid;place-items:center;border:2px solid #78e5f5;border-radius:13px 13px 18px 18px;color:#8fffe0;background:#12465b;font-size:23px;box-shadow:0 0 14px #42d7ef66}
 .kc-ref-trip-copy{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:7px}
 .kc-ref-trip-copy>b{font-size:clamp(18px,5vw,23px);font-weight:900;line-height:1.25}
@@ -3544,6 +3544,16 @@ function renderTopBar(titleText, back, { isHome = false, showSettings = isHome }
 
   const actions = el('div', null, bar, 'topbar-actions');
   if (isHome) {
+    const bell = el('button', '🔔', actions, 'icon-btn kc-home-bell');
+    bell.type = 'button';
+    bell.title = L('الإشعارات', 'Notifications');
+    bell.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
+    bell.onclick = notices;
+    const unread = unreadNotificationCount() + remoteUnreadCount();
+    if (unread > 0) {
+      const badge = el('span', String(unread > 99 ? '99+' : unread), bell, 'badge-count');
+      badge.setAttribute('aria-hidden', 'true');
+    }
     const lang = el('button', AR ? 'EN' : 'AR', actions, 'icon-btn lang-btn');
     lang.title = L('تغيير اللغة', 'Switch language');
     lang.setAttribute('aria-label', L('تغيير اللغة', 'Switch language'));
@@ -3835,8 +3845,6 @@ function home() {
 
   // Reference-inspired home dashboard: retain existing application routes and data.
   const brand = el('section', null, app, 'kc-ref-brand');
-  const mark = el('div', '✦', brand, 'kc-ref-brand-mark');
-  mark.setAttribute('aria-hidden', 'true');
   el('div', 'KINETIC CAR', brand, 'kc-ref-brand-title');
   el('div', L('متابعة صيانة السيارات الذكية', 'Smart vehicle maintenance'), brand, 'kc-ref-brand-subtitle');
   const version = el('div', null, brand, 'kc-ref-version');
