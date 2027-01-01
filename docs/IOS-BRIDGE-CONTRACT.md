@@ -76,7 +76,9 @@ Implemented in source (not yet build- or device-validated):
 - The vault password shortcut is stored as a Keychain generic-password item protected by `biometryCurrentSet` and `WhenUnlockedThisDeviceOnly`; authentication releases it to the trusted page only after Keychain biometric authorization.
 - Disabling the shortcut deletes only the Keychain item and its local enabled marker; it does not touch the encrypted vault or recovery material.
 - Biometric cancellation is translated into the existing web callback flow.
+- Native encrypted-backup export/import uses UIDocumentPickerViewController; export writes only the encrypted JSON envelope to a temporary file, and import reads a user-selected JSON file with a 10 MiB bound before returning it to the existing web-layer validator.
+- Backup callbacks preserve the existing onNativeBackupSaved / onNativeBackupOpened web contract; the iOS copy of the backup screen uses a Promise-based adapter rather than Android's synchronous bridge.
 
-Still not implemented: native backup document picker, UserNotifications scheduling / permission handling, APNs / Firebase Messaging, and OBD2. These must not be presented as working iOS capabilities until implemented and validated.
+Still not implemented: UserNotifications scheduling / permission handling, APNs / Firebase Messaging, and OBD2. These must not be presented as working iOS capabilities until implemented and validated.
 
 Build and tests remain pending because the current GitHub-hosted macOS runner has not started the workflow job. Face ID / Touch ID behavior and Keychain invalidation must still be tested on a physical iPhone before release.
