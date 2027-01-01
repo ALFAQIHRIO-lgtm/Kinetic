@@ -6,8 +6,7 @@ const corsHeaders = {
 };
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
-const lastTestByUser = new Map<string, number>();
-const COOLDOWN_MS = 60_000;
+import { createClient } from "npm:@supabase/supabase-js@2.89.0";
 async function secretFingerprint(value: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
@@ -24,7 +23,17 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const publicKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
   const dispatchSecret = Deno.env.get("FCM_DISPATCH_SECRET") ?? "";
-  if (!supabaseUrl || !publicKey || !dispatchSecret) {
+  const rawSecretKeys = Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}";
+  let serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  try {
+    const secretKeys = JSON.parse(rawSecretKeys);
+    const candidate = secretKeys.default ?? Object.values(secretKeys)[0];
+    if (typeof candidate === "string" && candidate.length > 20) serviceKey = candidate;
+  } catch {
+    console.error("FCM test notification has invalid Supabase secret-key configuration");
+    return json({ error: "server_not_configured" }, 503);
+  }
+  if (!supabaseUrl || !publicKey || !dispatchSecret || !serviceKey) {
     console.error("FCM test notification is missing required server configuration");
     return json({ error: "server_not_configured" }, 503);
   }
@@ -42,12 +51,26 @@ Deno.serve(async (req: Request) => {
       return json({ error: "unauthorized" }, 401);
     }
 
-    const now = Date.now();
-    const previous = lastTestByUser.get(userId) ?? 0;
-    if (now - previous < COOLDOWN_MS) {
-      return json({ error: "rate_limited", retry_after_seconds: Math.ceil((COOLDOWN_MS - (now - previous)) / 1000) }, 429);
+    // Claim the per-user cooldown in PostgreSQL. The RPC uses one atomic
+    // conditional upsert, so parallel requests and separate Edge isolates share
+    // the same 60-second limit.
+    const admin = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: rateLimitRows, error: rateLimitError } = await admin
+      .rpc("claim_fcm_test_rate_limit", { p_user_id: userId });
+    if (rateLimitError) {
+      console.error("FCM test rate-limit claim failed", rateLimitError.message);
+      return json({ error: "rate_limit_unavailable" }, 503);
     }
-    lastTestByUser.set(userId, now);
+    const rateLimit = Array.isArray(rateLimitRows) ? rateLimitRows[0] : rateLimitRows;
+    if (rateLimit?.allowed !== true) {
+      const retryAfter = Number(rateLimit?.retry_after_seconds);
+      return json({
+        error: "rate_limited",
+        retry_after_seconds: Number.isFinite(retryAfter) ? Math.max(1, retryAfter) : 60,
+      }, 429);
+    }
 
     // Fixed test content; the client cannot choose a recipient or message.
     const dispatchResponse = await fetch(supabaseUrl + "/functions/v1/kinetic-fcm-send", {
