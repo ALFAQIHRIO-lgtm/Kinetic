@@ -6,6 +6,8 @@ create table if not exists public.user_fcm_test_rate_limits (
   last_requested_at timestamptz not null
 );
 
+alter table public.user_fcm_test_rate_limits enable row level security;
+
 revoke all on table public.user_fcm_test_rate_limits from public, anon, authenticated;
 grant all on table public.user_fcm_test_rate_limits to service_role;
 
