@@ -122,7 +122,7 @@ final class KineticBackupDocumentService: NSObject, UIDocumentPickerDelegate {
         let value = success ? "true" : "false"
         DispatchQueue.main.async { [weak self] in
             self?.webView?.evaluateJavaScript(
-                "window.onNativeBackupSaved && window.onNativeBackupSaved(\\(value));",
+                "window.onNativeBackupSaved && window.onNativeBackupSaved(\(value));",
                 completionHandler: nil
             )
         }
@@ -133,7 +133,7 @@ final class KineticBackupDocumentService: NSObject, UIDocumentPickerDelegate {
               let literal = String(data: data, encoding: .utf8) else { return }
         DispatchQueue.main.async { [weak self] in
             self?.webView?.evaluateJavaScript(
-                "window.onNativeBackupOpened && window.onNativeBackupOpened(\\(literal));",
+                "window.onNativeBackupOpened && window.onNativeBackupOpened(\(literal));",
                 completionHandler: nil
             )
         }
