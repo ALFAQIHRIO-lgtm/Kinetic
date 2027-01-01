@@ -108,13 +108,15 @@ The packaged Android web UI contains a Web Crypto vault implementation. The sour
 - OBD2 support is stated only for tested adapter models and protocols.
 - No production backend changes are made without a separately approved and isolated verification plan.
 
-## 9. Open decisions for the scope matrix
+## 9. Scope matrix and implementation defaults
 
-The initial inventory is not yet a final decision to ship every Android section on iOS. Before implementation of the UI scope, create a screen-by-screen matrix with one of:
+The observed Android navigation and feature inventory have now been mapped in [IOS-SCOPE-MATRIX.md](./IOS-SCOPE-MATRIX.md). It proposes the first-release navigation and classifies each area as Keep, Simplify, Defer, or Remove. Wallet and billing are excluded as already cancelled. Other Simplify/Defer classifications are conservative implementation defaults, not permanent removal authorization.
+
+The working classifications are:
 
 - **Keep:** preserve the Android capability.
 - **Simplify:** retain the primary user outcome with a smaller workflow.
 - **Defer:** leave out of the first iOS release but keep documented.
-- **Remove:** omit from the iOS product scope after explicit confirmation.
+- **Remove:** wallet and billing only, based on the existing product decision.
 
-Wallet and billing are already excluded. All other reductions must be explicit and traceable.
+Before a workflow is permanently removed, identify it explicitly and obtain confirmation. The next engineering stage is the iOS shell and bridge contract, with OBD2 kept out of the initial iOS release until a BLE/MFi adapter is selected and physically verified.
