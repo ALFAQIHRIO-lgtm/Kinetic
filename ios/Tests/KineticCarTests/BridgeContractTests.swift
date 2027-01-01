@@ -4,6 +4,8 @@ import XCTest
 final class BridgeContractTests: XCTestCase {
     func testOnlyDeclaredNativeMethodsAreAllowed() {
         XCTAssertTrue(KineticBridgeContract.allowedMethods.contains("backup.export"))
+        XCTAssertTrue(KineticBridgeContract.allowedMethods.contains("backup.export"))
+        XCTAssertTrue(KineticBridgeContract.allowedMethods.contains("backup.import"))
         XCTAssertTrue(KineticBridgeContract.allowedMethods.contains("biometric.status"))
         XCTAssertTrue(KineticBridgeContract.allowedMethods.contains("biometric.enroll"))
         XCTAssertTrue(KineticBridgeContract.allowedMethods.contains("biometric.authenticate"))
