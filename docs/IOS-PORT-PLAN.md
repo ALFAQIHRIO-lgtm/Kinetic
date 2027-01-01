@@ -108,6 +108,12 @@ The packaged Android web UI contains a Web Crypto vault implementation. The sour
 - OBD2 support is stated only for tested adapter models and protocols.
 - No production backend changes are made without a separately approved and isolated verification plan.
 
+## 8.5 Current iOS foundation implementation status
+
+The initial iOS target now packages the current Android web UI source as `ios/Resources/Web/index.html` and loads that local copy from the SwiftUI-hosted WKWebView. The packaged iOS copy only changes the user-facing biometric-unavailable wording; the Android source remains untouched.
+
+The iOS target currently provides a fail-closed, origin-restricted WebKit message boundary and a typed method allowlist. The allowlisted backup, biometric and notification methods still return `capability-not-implemented`; no native iOS backup, biometric, notification scheduler, or OBD2 transport should be considered implemented yet. The full Android `KineticNative` synchronous interface is not source-compatible with WebKit's asynchronous reply model and requires an explicit Promise-based adapter plus audited call-site changes.
+
 ## 9. Scope matrix and implementation defaults
 
 The observed Android navigation and feature inventory have now been mapped in [IOS-SCOPE-MATRIX.md](./IOS-SCOPE-MATRIX.md). It proposes the first-release navigation and classifies each area as Keep, Simplify, Defer, or Remove. Wallet and billing are excluded as already cancelled. Other Simplify/Defer classifications are conservative implementation defaults, not permanent removal authorization.
