@@ -104,13 +104,15 @@ The workflow uses JDK 17 and Android SDK 35 and now runs:
 6. `:app:assembleDebug` and debug APK artifact upload.
 7. Release APK assembly and signature/manifest verification when release-signing secrets are available.
 
-### Latest verified run
+### Historical verified run (not V6.0.2)
 
 - Run: [Android build #55](https://github.com/ALFAQIHR-lgtm/Kinetic/actions/runs/52187893807)
 - Commit: `b9e651c09285c45c3456e9e65103559e2e9b67c8`
 - Result: **success**
 - Verified steps: diagnostic session JVM unit tests, debug APK assembly and artifact upload.
 - Artifact: `KineticCar-debug-apk` (approximately 1.31 MB).
+
+The historical run above is not evidence that the current V6.0.2 audit branch passes. Current branch validation is tracked by PR #102.
 
 ### Test coverage represented in this branch
 
