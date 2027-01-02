@@ -214,6 +214,10 @@ class KineticWebBridge(
                             .putLong("fcm_token_updated_at", System.currentTimeMillis())
                             .remove("fcm_token_error")
                             .apply()
+                        activity.sendBroadcast(
+                            android.content.Intent(KineticFirebaseMessagingService.ACTION_FCM_TOKEN_CHANGED)
+                                .setPackage(activity.packageName)
+                        )
                     }
                 }
                 .addOnFailureListener { error ->
@@ -238,6 +242,7 @@ class KineticWebBridge(
      */
     @JavascriptInterface
     fun rotateFcmTokenForDiagnostics(): String {
+        if (!BuildConfig.DEBUG) return "unavailable"
         return try {
             FirebaseMessaging.getInstance().deleteToken()
                 .addOnSuccessListener {
