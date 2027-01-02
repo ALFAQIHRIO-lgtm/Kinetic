@@ -85,6 +85,14 @@ assert.match(html, /main\.home-layout>\.kc-ref-obd\{[\s\S]*?flex:0 1 132px[\s\S]
   'The home OBD2 card must stay within a compact height and avoid overlapping the version line or bottom navigation');
 assert.match(html, /main\.home-layout>\.kc-home-app-version\{[\s\S]*?flex:none/,
   'The small application version line must remain compact below the expanded OBD2 card');
+assert.match(html, /main\.home-layout>\.kc-ref-obd \.kc-ref-obd-copy\{[\s\S]*?translateY\(-3px\)/,
+  'The OBD2 copy must be shifted slightly upward without changing its font or icon size');
+assert.match(html, /main\.home-layout>\.kc-home-app-version\{[\s\S]*?translateY\(3px\)/,
+  'The home version line must sit slightly lower than the OBD2 copy');
+assert.match(html, /main\.home-layout\{[\s\S]*?inset 0 0 0 1\.25px rgba\(240,207,117,\.78\)/,
+  'The complete home viewport must have a visible thin gold edge glow');
+assert.match(html, /main\.home-layout>\.kc-ref-trip,[\s\S]*?0 0 11px rgba\(226,183,77,\.19\)/,
+  'Home panels and navigation must share the strengthened gold edge glow');
 
 
 console.log('ok Android asset regression guards cover version, Bluetooth, maintenance, vehicle overview, and localization');
