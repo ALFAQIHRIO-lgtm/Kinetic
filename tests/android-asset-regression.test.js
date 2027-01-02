@@ -59,6 +59,9 @@ assert.doesNotMatch(html, /settingsBtn = el\('button', '⚙️'/,
 
 assert.match(html, /function renderVehicleNowCard\(v\)/, 'Home must render the live vehicle summary card');
 assert.match(html, /renderVehicleNowCard\(primary\)/, 'The vehicle card must sit between greeting and pre-trip inspection');
+assert.match(html, /title:L\('فحص ما قبل السفر','Pre-trip inspection'\)/, 'Pre-trip inspection must be a compact tile in the home grid');
+assert.match(html, /main\.home-layout\{height:100dvh;max-height:100dvh;overflow:hidden/, 'Home dashboard must fit a single viewport without vertical scrolling');
+assert.match(html, /main\.vehicle-now-layout\{height:100dvh;max-height:100dvh;overflow:hidden/, 'Vehicle detail screen must fit a single viewport without vertical scrolling');
 assert.match(html, /function vehicleNowScreen\(v, back = home\)/, 'The vehicle card must open its interactive detail screen');
 assert.match(html, /function vehicleNowAssistant\(v, back(?:, embedded = false)?\)/, 'The vehicle detail screen must provide contextual assistant prompts');
 assert.ok(html.includes("['insurance',L('التأمين','Insurance')]") && html.includes("['inspection',L('الفحص الفني','Inspection')]") && html.includes("['registration',L('الرخصة','Registration')]"), 'The vehicle card must summarize insurance, inspection, and registration independently');
