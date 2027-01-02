@@ -1,17 +1,17 @@
 # Kinetic Car — Android Engineering Status
 
-**Document status:** Active engineering record — refreshed for Build #377 acceptance and PR #90 hardening  
-**User-tested Android baseline:** Build #377 — `V6.0.0-beta.349` (`versionCode` 15)  
-**Android version:** `V6.0.0-beta.349` (versionCode `15`)  
+**Document status:** Active engineering record — aligned with stable release V6.0.1  
+**Current Android release:** `V6.0.1` (`versionCode` 17)  
+**Current main commit:** `bee8654dfe6df7f35c8e7e426a1ed1f9254169c4`  
+**Latest Android CI:** [Run #437](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53220241080) — successful  
 **Repository:** `ALFAQIHRIO-lgtm/Kinetic`  
-**Current review:** PR #90; follow-up hardening branch `fix/pr90-obd2-fcm-hardening`  
-**Build #377 CI:** [Run 53154316750](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53154316750) — successful build, signing and manifest verification. The user confirmed the touch/zoom regression checks on a physical Android device.
+**Historical device-tested baseline:** Build #377 — `V6.0.0-beta.349` (`versionCode` 15); retained below as historical acceptance evidence.
 
 ## 1. Purpose and scope
 
 This document records the Android-native diagnostic foundation implemented in Kinetic Car, the automated evidence available, and the capabilities that remain unverified. It is an engineering status record, 
 
-The Android work is additive to the existing application. Build #377 is the current user-approved Android development baseline. Its approval does not authorize merging PR #68 or changing `main`.
+The Android work is additive to the existing application. V6.0.1 is the current stable source baseline on `main`. Build #377 and earlier PR references in this document are historical engineering evidence, not current release identifiers.
 
 ## 2. Current implementation
 
@@ -24,8 +24,9 @@ The repository contains an Android Gradle application module:
 - Compile / target SDK: 35
 - Minimum SDK: 26
 - Java toolchain in CI: JDK 17
-- Android version: `V6.0.0 beta android- release- test167` (`versionCode` 15)
-- Configured application ID: `com.kineticcar.app.preview574.test165` (`namespace`: `com.kineticcar.app`)
+- Android version: `V6.0.1` (`versionCode` 17)
+- Stable application ID: `com.kineticcar.app` (`namespace`: `com.kineticcar.app`)
+- Debug preview application ID suffix: `.preview574.test165`
 
 The Android launcher hosts the packaged Kinetic web UI through a restricted WebView. The Android asset copy is platform-specific and includes Android-specific cleanup and OBD2 integration. Native Bluetooth Classic SPP transport, an ELM327 protocol engine, and a strict diagnostic session gate are implemented. Physical adapter/ECU interoperability remains unverified until field validation.
 
@@ -186,14 +187,24 @@ The bridge does not expose arbitrary socket access, caller-selected UUIDs, raw t
 
 Build #317 commit `b9ceb8916955de2283108aa538b55df1329a0a2c` passed Android CI, including JVM tests, signed release APK assembly, APK signature verification, and manifest/version checks. The user subsequently confirmed the OBD2 screen's layout and theme on a physical Android device.
 
-The user's visual approval does not by itself validate every Bluetooth adapter, diagnostic command, notification lifecycle, vault lifecycle, or backup/restore edge case. These remain in the staged physical-device regression plan. Build #317 is the current development baseline; PR #68 remains separate and is not merged into `main`.
+The user's visual approval does not by itself validate every Bluetooth adapter, diagnostic command, notification lifecycle, vault lifecycle, or backup/restore edge case. These remain in the staged physical-device regression plan. Build #317 is historical development evidence; it is not the current release baseline.
 
 
-## 15. Build #377 acceptance and current regression evidence
+## 15. Historical Build #377 acceptance evidence (V6.0.0-beta.349)
 
-- **Build #377:** `V6.0.0-beta.349`, `versionCode 15`; CI run [53154316750](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53154316750) passed.
+- **Historical Build #377:** `V6.0.0-beta.349`, `versionCode 15`; CI run [53154316750](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53154316750) passed. This is not the current release.
 - The user physically tested pinch-to-zoom prevention and touch response on **Home, Reports, My Vehicles and Settings**; all four passed. User feedback: touch response was excellent and this was the most stable version tested.
 - The user also confirmed full Android-device review and successful operation of **notifications and backup/restore**. Preserve these accepted behaviors; do not make unrelated changes without a concrete defect and regression coverage.
-- PR #90 remains a Draft and must not be merged until the review findings are resolved and the final CI/review gates pass.
+- PR #90 status and its integration work are historical; consult the live GitHub pull request record for current state.
 - The OBD2 implementation remains generic Bluetooth Classic SPP/ELM327. Physical adapter/ECU interoperability is still a separate gate.
 - Follow-up hardening now aborts protocol fallback after a missing prompt/stream desynchronization and moves the FCM test cooldown to a database-backed atomic RPC. The migration and Edge Function changes are **not deployed**; they require migration review, deployment approval and integration verification.
+
+
+## 16. V6.0.1 current release alignment
+
+- Stable Android `versionName`: `V6.0.1`.
+- Stable Android `versionCode`: `17`.
+- Stable package / namespace: `com.kineticcar.app`.
+- Current `main` commit: `bee8654dfe6df7f35c8e7e426a1ed1f9254169c4`.
+- Android CI Run #437 passed: https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53220241080.
+- V6.0.0-beta.349 / Build #377 details above are retained solely as historical test evidence and must not be presented as the current release version.
