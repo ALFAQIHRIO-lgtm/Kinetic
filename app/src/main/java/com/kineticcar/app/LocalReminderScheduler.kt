@@ -235,7 +235,7 @@ internal object LocalReminderScheduler {
             .putString("reminder_id", "lr-$eventId")
             .putString("reminder_fingerprint", fingerprint)
             .putString("category", "maintenance")
-            .putBoolean("arabic", true)
+            .putBoolean("arabic", arabic)
             .putBoolean("diagnostic_test", true)
             .build()
         val request = OneTimeWorkRequestBuilder<LocalReminderWorker>()
