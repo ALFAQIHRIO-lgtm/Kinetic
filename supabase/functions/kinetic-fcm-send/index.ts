@@ -11,7 +11,9 @@ function base64url(input: Uint8Array | string): string {
 function pemToBytes(pem: string): Uint8Array {
   const clean = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   const binary = atob(clean);
-  return Uint8Array.from(binary, c => c.charCodeAt(0));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
 }
 async function secretFingerprint(value: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
@@ -106,7 +108,20 @@ Deno.serve(async (req: Request) => {
     if (!account.project_id || !account.client_email || !account.private_key) {
       return json({ error: "invalid_firebase_service_account" }, 503);
     }
-    const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    let secretKeys: Record<string, string> = {};
+    const rawSecretKeys = Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}";
+    try {
+      const parsed: unknown = JSON.parse(rawSecretKeys);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        secretKeys = Object.fromEntries(
+          Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === "string")
+        );
+      } else {
+        throw new Error("supabase_secret_keys_invalid");
+      }
+    } catch {
+      return json({ error: "supabase_secret_keys_invalid" }, 503);
+    }
     const supabaseKey = secretKeys.default ?? Object.values(secretKeys)[0] ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     if (!supabaseUrl || typeof supabaseKey !== "string") throw new Error("supabase_admin_not_configured");
@@ -139,7 +154,10 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       if (preferencesError) throw preferencesError;
       const preferenceKey = categoryPreference[notificationType] ?? "account_enabled";
-      if (preferences && (preferences.push_enabled === false || preferences[preferenceKey] === false)) {
+      if (preferences && (
+        preferences.push_enabled === false ||
+        preferences[preferenceKey as keyof typeof preferences] === false
+      )) {
         return json({
           sent: 0,
           failed: 0,
