@@ -6886,13 +6886,7 @@ const KC_OBD2 = (() => {
     state.supportedPids.clear();
     throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic وتم إيقاف محاولة الاتصال.');
   }
-  async function connectClassic(address) {
-    if(!window.KineticNative) throw new Error('الاتصال الأصلي متاح داخل تطبيق Kinetic Android فقط.');
-    const started=JSON.parse(window.KineticNative.connectClassic(address));
-    if(!started.accepted) throw new Error(started.error||'تعذر بدء اتصال Bluetooth Classic.');
-    return waitForClassicSession(address);
-  }
-  async function connectPairedClassic(handle, displayName) {
+async function connectPairedClassic(handle, displayName) {
     if(!window.KineticNative || typeof window.KineticNative.connectPairedClassic!=='function')
       throw new Error('الاتصال بجهاز مقترن غير متاح في مكوّن Bluetooth الأصلي.');
     const started=JSON.parse(window.KineticNative.connectPairedClassic(String(handle||'')));
@@ -7003,7 +6997,7 @@ const KC_OBD2 = (() => {
     state.connected=false; state.server=null; state.characteristic=null; state.notifyChar=null; state.readChar=null;
     state.supportedPids.clear(); rx=''; notifyHandler=null;
   }
-  return {state,connect,connectClassic,connectPairedClassic,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
+  return {state,connect,connectPairedClassic,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
 })();
 
 function obd2Screen(v, back = () => carScreen(v)) {
