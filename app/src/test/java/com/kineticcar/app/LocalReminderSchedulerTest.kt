@@ -156,4 +156,25 @@ class LocalReminderSchedulerTest {
             LocalReminderScheduler.parseSchedules(items.toString(), 1_900_000_000_000L)
         }
     }
+    @Test
+    fun sentFingerprintHistoryKeepsNewestEntriesInChronologicalOrder() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val first = "rf-" + 1.toString(16).padStart(24, '0')
+        val second = "rf-" + 2.toString(16).padStart(24, '0')
+        LocalReminderScheduler.rememberSentFingerprint(context, first)
+        LocalReminderScheduler.rememberSentFingerprint(context, second)
+        LocalReminderScheduler.rememberSentFingerprint(context, first)
+
+        assertEquals(listOf(second, first), LocalReminderScheduler.sentFingerprints(context))
+
+        repeat(1001) { index ->
+            val fingerprint = "rf-" + (index + 10).toString(16).padStart(24, '0')
+            LocalReminderScheduler.rememberSentFingerprint(context, fingerprint)
+        }
+        val retained = LocalReminderScheduler.sentFingerprints(context)
+        assertEquals(1000, retained.size)
+        assertEquals("rf-" + (11).toString(16).padStart(24, '0'), retained.first())
+        assertEquals("rf-" + (1010).toString(16).padStart(24, '0'), retained.last())
+    }
+
 }
