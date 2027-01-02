@@ -61,7 +61,7 @@ assert.match(html, /function renderVehicleNowCard\(v\)/, 'Home must render the l
 assert.match(html, /renderVehicleNowCard\(primary\)/, 'The vehicle card must sit between greeting and pre-trip inspection');
 assert.match(html, /function vehicleNowScreen\(v, back = home\)/, 'The vehicle card must open its interactive detail screen');
 assert.match(html, /function vehicleNowAssistant\(v, back(?:, embedded = false)?\)/, 'The vehicle detail screen must provide contextual assistant prompts');
-assert.match(html, /\['insurance',[^\\]]*\['inspection',[^\\]]*\['registration'/, 'The vehicle card must summarize insurance, inspection, and registration independently');
+assert.match(html, /const docsBox = el\('div',[\\s\\S]*?\['insurance',L\('التأمين','Insurance'\)\],\['inspection',L\('الفحص الفني','Inspection'\)\],\['registration',L\('الرخصة','Registration'\)\]/, 'The vehicle card must summarize insurance, inspection, and registration independently');
 assert.match(html, /100 - oil\.pct/, 'Oil remaining percentage must be calculated as the inverse of used interval');
 assert.match(html, /setActiveVehicle\(selected\)/, 'Changing the selected vehicle must persist the active vehicle');
 console.log('ok Android asset regression guards cover version, Bluetooth, maintenance, vehicle overview, and localization');
