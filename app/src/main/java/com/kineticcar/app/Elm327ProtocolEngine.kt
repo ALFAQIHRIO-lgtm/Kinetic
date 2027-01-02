@@ -17,6 +17,9 @@ interface Elm327Channel : Closeable {
 
 data class Elm327Reply(val command: String, val raw: String, val lines: List<String>)
 
+/** The ELM byte stream cannot safely accept another command until a fresh session is established. */
+class StreamDesynchronizedException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
 class Elm327ProtocolEngine(
     private val channel: Elm327Channel,
     private val responseTimeoutMs: Long = DEFAULT_RESPONSE_TIMEOUT_MS
@@ -75,7 +78,8 @@ class Elm327ProtocolEngine(
                 response.append(part)
             }
             if (response.length > MAX_RESPONSE_CHARS) {
-                throw IOException("استجابة قارئ OBD2 تجاوزت الحد المسموح.")
+                staleResponsePossible = true
+                throw StreamDesynchronizedException("استجابة قارئ OBD2 تجاوزت الحد المسموح؛ أعد الاتصال بالقارئ.")
             }
         }
 
@@ -115,7 +119,7 @@ class Elm327ProtocolEngine(
         }
         // Without the previous prompt, never send another command: a delayed
         // response could otherwise be mistaken for the next command's reply.
-        throw IOException("لم تصل نهاية الاستجابة السابقة؛ افصل قارئ OBD2 وأعد الاتصال.")
+        throw StreamDesynchronizedException("لم تصل نهاية الاستجابة السابقة؛ افصل قارئ OBD2 وأعد الاتصال.")
     }
 
     /**
@@ -159,7 +163,7 @@ class Elm327ProtocolEngine(
                 // synchronized. Trying another protocol would issue commands into
                 // an ambiguous response stream; require a fresh transport instead.
                 if (staleResponsePossible) {
-                    throw IOException(
+                    throw StreamDesynchronizedException(
                         "لم تصل نهاية الاستجابة السابقة؛ افصل قارئ OBD2 وأعد الاتصال.",
                         error
                     )
