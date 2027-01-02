@@ -6355,7 +6355,7 @@ function parseVoice(v, raw) {
   const nums = (s.match(/\d+(\.\d+)?/g) || []).map(Number);
   const pick = re => { const m = s.match(re); return m ? +m[1] : null; };
   const cost = pick(/(\d+(?:\.\d+)?)\s*(?:دينار|دنانير|دولار|ريال|جنيه)/) ?? pick(/(?:بسعر|بقيمة|تكلفة|ب)\s*(\d+(?:\.\d+)?)/) ?? pick(/(?:oil\s*change|cost|for)\s*(\d+(?:\.\d+)?)(?!\d)/i) ?? pick(/lit(?:er|re)s?\s+(\d+(?:\.\d+)?)/i) ?? 0;
-  const explicitOdo = pick(/(?:العداد|قراءة العداد|odometer|mileage)\\s*(?:هو|يساوي|is|:)?\\s*(\\d+(?:\\.\\d+)?)/i);
+  const explicitOdo = pick(/(?:العداد|قراءة العداد|odometer|mileage)\s*(?:هو|يساوي|is|:)?\s*(\d+(?:\.\d+)?)/i);
   const odo = explicitOdo ?? nums.find(n => n >= 1000 && n !== cost) ?? null;
   const at = odo ?? v.current;
   const big = at - v.current > 5000 ? '\n' + L('⚠️ الفرق كبير، تأكد من الرقم', '⚠️ Large jump — double-check') : '';
