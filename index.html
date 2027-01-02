@@ -2131,6 +2131,11 @@ main:not(.home-layout) select{
 }
 
 </style>
+<!-- KINETIC_PWA_WEB_ONLY_START -->
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-touch-icon" href="./icons/kinetic-192.svg">
+<!-- KINETIC_PWA_WEB_ONLY_END -->
 </head>
 <body>
 <main id="app"></main>
@@ -7332,5 +7337,18 @@ boot();
   // Native Android assets intentionally omit PWA-only manifest, icon, and service-worker resources.
 })();
 </script>
+
+<!-- KINETIC_PWA_WEB_ONLY_START -->
+<script>
+(() => {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
+      // PWA installation is optional; the web application remains usable without it.
+    });
+  }, { once: true });
+})();
+</script>
+<!-- KINETIC_PWA_WEB_ONLY_END -->
 </body>
 </html>
