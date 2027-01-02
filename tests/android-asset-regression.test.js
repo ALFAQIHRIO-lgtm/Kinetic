@@ -45,4 +45,15 @@ for (const feature of ['function preTrip(', 'function docsScreen(', 'function pa
   assert.ok(html.includes(feature), `Removing Services must preserve ${feature}`);
 }
 
+assert.doesNotMatch(html, /kc-home-bell|noticeAction|langAction|settingsAction/,
+  'Top-level home header must not duplicate notifications, language, or settings shortcuts');
+assert.match(html, /\{key:'settings',icon:'⚙️',label:L\('الإعدادات','Settings'\),fn:\(\) => settings\(home\)\}/,
+  'Settings must be available in the persistent main navigation');
+assert.match(html, /function settingsGeneral\([\s\S]*?title:L\('اللغة','Language'\)/,
+  'Language switching must remain inside General settings');
+assert.doesNotMatch(html, /\{icon:'⚙️',title:L\('الإعدادات','Settings'\)/,
+  'The duplicate Settings tile must not remain on the home screen');
+assert.doesNotMatch(html, /settingsBtn = el\('button', '⚙️'/,
+  'Secondary top bars must not show a duplicate Settings shortcut');
+
 console.log('ok Android asset regression guards cover version, Bluetooth, maintenance, voice, and localization');
