@@ -141,7 +141,7 @@ Deno.serve(async (req: Request) => {
     } catch {
       return json({ error: "supabase_secret_keys_invalid" }, 503);
     }
-    const supabaseKey = secretKeys.default ?? Object.values(secretKeys)[0] ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const supabaseKey = secretKeys.default ?? secretKeys.service_role ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     if (!supabaseUrl || typeof supabaseKey !== "string") throw new Error("supabase_admin_not_configured");
 
