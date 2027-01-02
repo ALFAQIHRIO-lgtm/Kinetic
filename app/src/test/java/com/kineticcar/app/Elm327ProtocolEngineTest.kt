@@ -348,4 +348,24 @@ class Elm327ProtocolEngineTest {
         queue.add("41 0C 1A F8\r>")
         assertEquals(listOf("41 0D 2A"), engine.execute("010D").lines)
     }
+    @Test
+    fun oversizedResponseMarksStreamDesynchronizedAndBlocksFollowingCommand() {
+        val channel = FakeChannel(listOf("X".repeat(8_193)))
+        val engine = Elm327ProtocolEngine(channel)
+
+        try {
+            engine.execute("010C")
+            fail("Oversized response must be rejected")
+        } catch (error: StreamDesynchronizedException) {
+            assertTrue(error.message!!.contains("أعد الاتصال"))
+        }
+
+        try {
+            engine.execute("010D")
+            fail("A desynchronized stream must not accept another command")
+        } catch (_: StreamDesynchronizedException) { }
+
+        assertEquals(listOf("010C\\r"), channel.writes)
+    }
+
 }
