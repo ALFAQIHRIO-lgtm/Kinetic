@@ -1,6 +1,7 @@
 package com.kineticcar.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -46,6 +47,7 @@ class AndroidObdDeviceDiscovery(context: Context) {
     @Volatile private var activeCallback: ScanCallback? = null
     @Volatile private var stopTask: Runnable? = null
 
+    @SuppressLint("MissingPermission") // ensureConnectPermission() checks BLUETOOTH_CONNECT immediately before the platform call.
     fun pairedClassicDevices(): List<DeviceInfo> {
         ensureConnectPermission()
         val bonded = adapter?.bondedDevices ?: emptySet()
