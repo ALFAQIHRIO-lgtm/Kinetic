@@ -2404,6 +2404,30 @@ main.home-layout>.kc-home-app-version{
   main.home-layout>.kc-ref-obd{flex-basis:108px;min-height:92px;max-height:108px;gap:6px;padding:9px 10px}
   main.home-layout>.kc-home-app-version{font-size:7px}
 }
+
+/* Build #528 — fine-tune OBD2 copy alignment and strengthen the home-wide gold edge glow. */
+main.home-layout{
+  box-shadow:inset 0 0 0 1.25px rgba(240,207,117,.78),
+    inset 0 0 18px rgba(226,183,77,.10);
+}
+main.home-layout>.kc-ref-obd .kc-ref-obd-copy{
+  transform:translateY(-3px);
+}
+main.home-layout>.kc-home-app-version{
+  transform:translateY(3px);
+}
+main.home-layout>.kc-ref-trip,
+main.home-layout .kc-ref-tile,
+main.home-layout>.kc-ref-obd,
+main.home-layout>.kc-home-bottom-nav{
+  box-shadow:inset 0 0 0 1px rgba(255,238,190,.16),
+    0 0 11px rgba(226,183,77,.19),
+    0 7px 18px rgba(0,0,0,.18);
+}
+main.home-layout .kc-home-nav-item .kc-home-nav-icon{
+  box-shadow:inset 0 0 0 1px rgba(255,238,190,.14),
+    0 0 9px rgba(226,183,77,.22);
+}
 </style>
 </head>
 <body>
