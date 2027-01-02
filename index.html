@@ -2424,6 +2424,28 @@ main.home-layout .kc-home-nav-item .kc-home-nav-icon{
   box-shadow:inset 0 0 0 1px rgba(255,238,190,.20),
     0 0 12px rgba(226,183,77,.30);
 }
+
+
+/* V6.0.1 follow-up — make the live vehicle card theme-aware, including its nested surfaces. */
+html[data-theme="light"] .kc-vehicle-now{
+  background:radial-gradient(ellipse at 12% 90%,#d5edf455,transparent 48%),linear-gradient(135deg,#ffffff,#e8f3f7 72%,#dcecf1)!important;
+  color:#102b3b!important;border-color:#a9cbd6!important;
+  box-shadow:0 7px 18px rgba(25,72,91,.12),inset 0 1px 0 #fff!important;
+}
+html[data-theme="light"] .kc-vehicle-now-title,
+html[data-theme="light"] .kc-vehicle-now-oil-copy b,
+html[data-theme="light"] .kc-vehicle-now-assistant b{color:#123746!important}
+html[data-theme="light"] .kc-vehicle-now-select{background:#fff!important;color:#173b4b!important;border-color:#b7d2dc!important}
+html[data-theme="light"] .kc-vehicle-now-ring{background:conic-gradient(#0d9488 var(--oil-progress),#cbdde3 0)!important}
+html[data-theme="light"] .kc-vehicle-now-ring:before{background:#f5fbfc!important}
+html[data-theme="light"] .kc-vehicle-now-ring b{color:#123746!important}
+html[data-theme="light"] .kc-vehicle-now-oil-copy small,
+html[data-theme="light"] .kc-vehicle-now-doc small,
+html[data-theme="light"] .kc-vehicle-now-assistant small,
+html[data-theme="light"] .kc-vehicle-now-empty{color:#557582!important}
+html[data-theme="light"] .kc-vehicle-now-doc{background:#ffffffb8!important;border-color:#c5dce3!important;color:#173b4b!important}
+html[data-theme="light"] .kc-vehicle-now-assistant{border-top-color:#bfd6de!important}
+html[data-theme="light"] .kc-vehicle-now-assistant>span:last-child{color:#087f91!important}
 </style>
 <!-- KINETIC_PWA_WEB_ONLY_START -->
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4269,12 +4291,13 @@ function home() {
 
   const tiles = el('section', null, app, 'kc-ref-tiles');
   const items = [
+    {icon:'🛡️',title:L('فحص ما قبل السفر','Pre-trip inspection'),sub:L('ابدأ الفحص السريع','Start quick check'),fn:()=>primary ? preTrip(primary, home) : null,disabled:!primary},
     {icon:'🚘',title:L('مركباتي','My vehicles'),sub:L('إدارة مركباتك','Manage your vehicles'),fn:pick},
     {icon:'＋',title:L('إضافة سيارة','Add a vehicle'),sub:L('تسجيل مركبة جديدة','Register a vehicle'),fn:()=>editVehicle()},
     {icon:'📊',title:L('تقارير الصيانة','Maintenance reports'),sub:L('المصاريف والأداء','Costs & performance'),fn:fleet},
     {icon:'🔔',title:L('الإشعارات','Notifications'),sub:unread ? L(unread + ' غير مقروء','' + unread + ' unread') : L('التنبيهات والتحديثات','Alerts and updates'),fn:notices},
     {icon:'📅',title:L('مواعيد الصيانة','Maintenance schedule'),sub:L('التقويم والتذكيرات','Calendar and reminders'),fn:reminders},
-    {icon:'🛡️',title:L('فحص ما قبل السفر','Pre-trip inspection'),sub:L('ابدأ الفحص السريع','Start quick check'),fn:()=>primary ? preTrip(primary, home) : null,disabled:!primary},
+    {icon:'🔌',title:L('تشخيص OBD2 مباشر','Live OBD2 diagnostics'),sub:L('اتصال بالسيارة • فحص الأعطال والبيانات الحية','Connect to vehicle • fault scan and live data'),fn:openObd2FromHome},
   ];
   items.forEach(item => {
     const b = el('button', null, tiles, 'kc-ref-tile');
@@ -4284,13 +4307,6 @@ function home() {
     el('b', item.title, tx);
     el('small', item.sub, tx);
   });
-
-  const obd = el('button', null, app, 'kc-ref-obd');
-  obd.type = 'button'; obd.onclick = openObd2FromHome;
-  el('span', '🔌', obd, 'kc-ref-obd-icon');
-  const obdCopy = el('span', null, obd, 'kc-ref-obd-copy');
-  el('b', L('تشخيص OBD2 مباشر', 'Live OBD2 diagnostics'), obdCopy);
-  el('small', L('اتصال بالسيارة • فحص الأعطال والبيانات الحية', 'Connect to vehicle • fault scan and live data'), obdCopy);
   const versionLine = el('p', `KINETIC CAR • ${APP_VERSION}`, app, 'kc-home-app-version');
   versionLine.setAttribute('aria-label', L(`اسم التطبيق والإصدار ${APP_VERSION}`, `Application name and version ${APP_VERSION}`));
 
