@@ -1,5 +1,6 @@
 package com.kineticcar.app
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import java.io.Closeable
