@@ -5,6 +5,34 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+/** Stable, collision-free Android integer IDs for string-keyed notifications. */
+object KineticNotificationIds {
+    private const val PREFS = "kinetic_notification_ids"
+    private const val NEXT_ID = "next_id"
+    private const val ID_PREFIX = "id:"
+    private val lock = Any()
+
+    fun idFor(context: Context, key: String): Int = synchronized(lock) {
+        require(key.isNotBlank() && key.length <= 128)
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val storageKey = ID_PREFIX + key
+        prefs.getInt(storageKey, 0).takeIf { it > 0 } ?: run {
+            val used = prefs.all
+                .filterKeys { it.startsWith(ID_PREFIX) }
+                .values.mapNotNull { it as? Int }.toHashSet()
+            var candidate = prefs.getInt(NEXT_ID, 1).coerceAtLeast(1)
+            val start = candidate
+            while (candidate in used) {
+                candidate = if (candidate == Int.MAX_VALUE) 1 else candidate + 1
+                check(candidate != start) { "notification_id_space_exhausted" }
+            }
+            val next = if (candidate == Int.MAX_VALUE) 1 else candidate + 1
+            prefs.edit().putInt(storageKey, candidate).putInt(NEXT_ID, next).apply()
+            candidate
+        }
+    }
+}
+
 /** Private, bounded on-device history for received push notifications. */
 object KineticNotificationStore {
     const val ACTION = "com.kineticcar.app.ACTION_NOTIFICATIONS_CHANGED"
