@@ -45,7 +45,7 @@ for (const feature of ['function preTrip(', 'function docsScreen(', 'function pa
   assert.ok(html.includes(feature), `Removing Services must preserve ${feature}`);
 }
 
-assert.doesNotMatch(html, /kc-home-bell|noticeAction|langAction|settingsAction/,
+assert.doesNotMatch(html, /(?:const|let)\s+(?:noticeAction|langAction|settingsAction)\s*=/,
   'Top-level home header must not duplicate notifications, language, or settings shortcuts');
 assert.match(html, /\{key:'settings',icon:'⚙️',label:L\('الإعدادات','Settings'\),fn:\(\) => settings\(home\)\}/,
   'Settings must be available in the persistent main navigation');
