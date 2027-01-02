@@ -2021,6 +2021,31 @@ main.home-layout{gap:12px;padding:14px 16px calc(104px + env(safe-area-inset-bot
 .kc-ref-trip-copy>b{font-size:16px;font-weight:900;line-height:1.25}
 .kc-ref-trip-copy>span:not(.kc-ref-trip-action){font-size:11.5px;line-height:1.35;color:#c5dce7}
 .kc-ref-trip-action{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:0;padding:0;border:0;border-radius:0;background:transparent;color:#8cecff;font-size:11px;font-weight:900;box-shadow:none}
+
+/* Home: compact live vehicle overview */
+.kc-vehicle-now{width:100%;min-height:96px;margin:0 0 12px;padding:10px 12px;border:1px solid #65cfe977;border-radius:17px;background:radial-gradient(ellipse at 12% 90%,#1b718b55,transparent 48%),linear-gradient(135deg,#1b3447,#10283b 72%,#0b1c2b);color:#f4fbff;box-shadow:0 7px 18px #0003,inset 0 1px 0 #ffffff0c;text-align:start;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;align-items:center;}
+.kc-vehicle-now-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.kc-vehicle-now-title{font-size:14px;font-weight:900;white-space:nowrap}
+.kc-vehicle-now-select{max-width:58%;min-width:0;padding:4px 8px;border:1px solid #65cfe966;border-radius:9px;background:#0b2233;color:#eaf8ff;font-size:11px;font-weight:800}
+.kc-vehicle-now-oil{display:flex;align-items:center;gap:8px;min-width:0}
+.kc-vehicle-now-ring{--oil-progress:0%;width:43px;height:43px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#2dd4bf var(--oil-progress),#ffffff20 0);position:relative}
+.kc-vehicle-now-ring:before{content:"";position:absolute;inset:4px;border-radius:50%;background:#10283b}
+.kc-vehicle-now-ring b{position:relative;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums}
+.kc-vehicle-now-oil-copy{display:grid;gap:1px;min-width:0}
+.kc-vehicle-now-oil-copy b{font-size:12px;font-weight:900}
+.kc-vehicle-now-oil-copy small{font-size:10px;color:#b6d2e0;white-space:nowrap}
+.kc-vehicle-now-docs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;min-width:0}
+.kc-vehicle-now-doc{min-width:0;padding:6px 5px;border:1px solid #ffffff20;border-radius:10px;background:#ffffff0b;text-align:center;display:grid;gap:1px}
+.kc-vehicle-now-doc b{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc-vehicle-now-doc small{font-size:9px;color:#c3d8e4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc-vehicle-now-assistant{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px solid #ffffff18}
+.kc-vehicle-now-assistant b{font-size:11px;font-weight:900}
+.kc-vehicle-now-assistant small{font-size:10px;color:#b6d2e0}
+.kc-vehicle-now-assistant span{font-size:17px;color:#64d8f5}
+.kc-vehicle-now-empty{grid-column:1/-1;font-size:11px;color:#c3d8e4}
+.kc-vehicle-now:focus-visible{outline:2px solid #2dd4bf;outline-offset:3px}
+@media(max-width:360px){.kc-vehicle-now{gap:6px 8px;padding:9px}.kc-vehicle-now-ring{width:38px;height:38px}.kc-vehicle-now-doc{padding:5px 3px}.kc-vehicle-now-doc b{font-size:9px}}
+
 .kc-ref-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kc-ref-tile{width:100%;min-width:0;min-height:96px;display:flex;align-items:center;gap:9px;padding:12px 10px;border:1px solid #5e849b66;border-radius:17px;background:linear-gradient(145deg,#1b3447,#14283a);color:#f4fbff;text-align:start;box-shadow:0 6px 15px #0003,inset 0 1px 0 #ffffff0c}
 .kc-ref-tile:active,.kc-ref-obd:active,.kc-ref-trip:active{transform:scale(.98)}
@@ -2047,6 +2072,76 @@ html[data-theme="light"] .kc-ref-tile{background:linear-gradient(145deg,#fff,#e8
 html[data-theme="light"] .kc-ref-tile-copy small,html[data-theme="light"] .kc-ref-obd-copy small{color:#496b78}
 html[data-theme="light"] .kc-ref-obd{background:linear-gradient(120deg,#e9f7fa,#d7edf3);color:#102b3b;border-color:#a5d4df}
 
+/* Compact single-viewport home dashboard and vehicle detail screen. */
+main.home-layout{height:100dvh;max-height:100dvh;overflow:hidden;gap:clamp(4px,.8vh,8px);padding:7px 12px calc(70px + env(safe-area-inset-bottom,0px))}
+.kc-home-brand-block{min-height:54px;padding:0;gap:2px}
+.kc-home-brand-title{font-size:clamp(24px,6.4vw,30px)!important;line-height:1}
+.kc-home-brand-tagline{font-size:9px!important;line-height:1.15}
+.kc-home-brand-version{font-size:9px!important;padding:1px 7px}
+.kc-home-header-row{margin:0 0 1px}
+.kc-ref-greeting h1{font-size:clamp(13px,3.5vw,15px)!important;line-height:1.25}
+.kc-vehicle-now{min-height:0;margin:0;padding:7px 9px;gap:4px 8px;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-areas:"head head" "oil docs" "assistant assistant"}
+.kc-vehicle-now-head{grid-area:head}
+.kc-vehicle-now-oil{grid-area:oil;gap:6px}
+.kc-vehicle-now-ring{width:36px;height:36px}
+.kc-vehicle-now-ring:before{inset:3px}
+.kc-vehicle-now-docs{grid-area:docs;gap:4px}
+.kc-vehicle-now-doc{padding:4px 3px}
+.kc-vehicle-now-doc b{font-size:9px}
+.kc-vehicle-now-doc small{font-size:8px}
+.kc-vehicle-now-assistant{grid-area:assistant;padding-top:3px}
+.kc-vehicle-now-assistant b{font-size:10px}
+.kc-vehicle-now-assistant small{font-size:9px}
+.kc-ref-tiles{gap:6px}
+.kc-ref-tile{min-height:clamp(62px,8.2vh,74px);padding:7px 8px;gap:7px}
+.kc-ref-tile-icon{width:35px;height:35px;font-size:20px;border-radius:11px}
+.kc-ref-tile-copy{gap:2px}
+.kc-ref-tile-copy b{font-size:12px;line-height:1.2}
+.kc-ref-tile-copy small{font-size:9px;line-height:1.2}
+.kc-ref-tile:disabled{opacity:.58;cursor:not-allowed}
+.kc-ref-obd{min-height:52px;padding:6px 10px;gap:9px}
+.kc-ref-obd-icon{font-size:29px}
+.kc-ref-obd-copy{gap:2px}
+.kc-ref-obd-copy b{font-size:13px}
+.kc-ref-obd-copy small{font-size:9px;line-height:1.2}
+main.home-layout>.legal{display:none}
+main.vehicle-now-layout{height:100dvh;max-height:100dvh;overflow:hidden;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:8px;padding:10px 12px 12px}
+main.vehicle-now-layout.main-nav-visible{padding-bottom:70px!important}
+main.vehicle-now-layout>.topbar{grid-column:1/-1;min-height:40px;margin:0}
+main.vehicle-now-layout>.kc-vehicle-now-selector,
+main.vehicle-now-layout>.kc-vehicle-now-intro,
+main.vehicle-now-layout>.kc-vehicle-now-answer,
+main.vehicle-now-layout>.menu-list{grid-column:1/-1}
+main.vehicle-now-layout>.kc-vehicle-now-oil-detail{grid-column:1}
+main.vehicle-now-layout>.kc-vehicle-now-docs-detail{grid-column:2}
+main.vehicle-now-layout>.card{padding:10px;min-width:0}
+main.vehicle-now-layout .card-title{margin-bottom:6px;font-size:13px}
+main.vehicle-now-layout .note-text{font-size:11px;line-height:1.35}
+main.vehicle-now-layout .stats-grid{gap:6px}
+main.vehicle-now-layout .stat-cell{padding:7px}
+main.vehicle-now-layout .info-row{padding:6px 0;font-size:11px}
+main.vehicle-now-layout>.menu-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+main.vehicle-now-layout .menu-row{min-height:42px;padding:6px;font-size:10px;line-height:1.25}
+@media(max-height:720px){
+ main.home-layout{gap:4px;padding-top:4px;padding-bottom:66px}
+ .kc-home-brand-block{min-height:47px}
+ .kc-vehicle-now{padding:5px 8px;gap:3px 6px}
+ .kc-vehicle-now-ring{width:32px;height:32px}
+ .kc-ref-tiles{gap:5px}
+ .kc-ref-tile{min-height:58px;padding:5px 7px}
+ .kc-ref-tile-icon{width:31px;height:31px;font-size:18px}
+ .kc-ref-obd{min-height:46px;padding:4px 8px}
+ main.vehicle-now-layout{gap:5px;padding:6px 10px}
+ main.vehicle-now-layout>.card{padding:8px}
+}
+@media(max-width:360px){
+ .kc-vehicle-now-doc b{font-size:8px}
+ .kc-vehicle-now-doc small{font-size:7px}
+ .kc-ref-tile-copy b{font-size:11px}
+ main.vehicle-now-layout>.menu-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+
 
 /* Home header hierarchy follows the approved paper layout. */
 main.home-layout>.topbar{display:none!important}
@@ -2054,9 +2149,9 @@ main.home-layout>.topbar{display:none!important}
 .kc-home-brand-title{display:inline-block!important;visibility:visible!important;opacity:1!important;font-family:var(--brand);font-size:clamp(27px,7vw,34px)!important;font-style:italic;font-weight:900;letter-spacing:1px;line-height:1.05;color:#e8faff!important;text-shadow:0 0 16px #47c9ee44;direction:ltr;transform:skewX(-12deg);transform-origin:center}
 .kc-home-brand-tagline{display:block!important;visibility:visible!important;opacity:1!important;font-size:10px!important;line-height:1.3;font-weight:600;color:#b7d2df!important}
 .kc-home-brand-version{display:inline-flex!important;visibility:visible!important;opacity:1!important;align-items:center;font-size:10px!important;line-height:1.2;font-weight:800;letter-spacing:.2px;padding:2px 8px;margin:0;background:#14364a;color:#bfefff;border:1px solid #5bcde966;border-radius:99px;direction:ltr;unicode-bidi:isolate}
-.kc-home-header-row{width:100%;display:flex;flex-direction:row;direction:ltr;align-items:center;justify-content:space-between;gap:14px;margin:8px 0 4px}
-.kc-ref-greeting{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;text-align:right;gap:2px;padding:0;margin:0;direction:rtl;position:relative;left:8px}
-.kc-ref-greeting h1{font-size:clamp(14px,3.8vw,16px)!important;line-height:1.45;font-weight:750!important;margin:0;color:#f4fbff}
+.kc-home-header-row{width:100%;display:flex;flex-direction:column;direction:rtl;align-items:center;justify-content:center;gap:0;margin:4px 0 9px}
+.kc-ref-greeting{width:100%;flex:none;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;gap:2px;padding:0;margin:0;direction:rtl;position:static;left:auto}
+.kc-ref-greeting h1{width:100%;font-size:clamp(14px,3.8vw,16px)!important;line-height:1.45;font-weight:750!important;margin:0;color:#f4fbff;text-align:center}
 .kc-home-header-actions{flex:0 0 auto;display:flex;direction:ltr;justify-content:flex-start;align-items:center;gap:7px;margin:0}
 .kc-home-header-actions .icon-btn{width:34px;height:34px;min-width:34px;min-height:34px;font-size:16px}
 .kc-home-header-actions .lang-btn{font-size:11px;font-weight:800}
@@ -2130,6 +2225,205 @@ main:not(.home-layout) select{
   box-shadow:inset 0 0 0 1px rgba(255,232,170,.07);
 }
 
+
+/* Build #519 — restore comfortable dashboard sizing without vertical scrolling. */
+.kc-vehicle-now{min-height:clamp(108px,15.5vh,132px);padding:10px 12px;border:1.5px solid var(--icon-gold-soft,#d8b65c)!important;box-shadow:inset 0 0 0 1px rgba(255,232,170,.10),0 7px 18px rgba(0,0,0,.22);gap:6px 9px}
+.kc-vehicle-now-ring{width:clamp(36px,5.5vh,44px);height:clamp(36px,5.5vh,44px)}
+.kc-vehicle-now-doc{padding:5px 4px}
+.kc-vehicle-now-doc b{font-size:clamp(9px,1.45vh,11px)}
+.kc-vehicle-now-doc small{font-size:clamp(8px,1.25vh,9px)}
+.kc-vehicle-now-assistant{padding-top:4px}
+.kc-vehicle-now-assistant b{font-size:clamp(10px,1.6vh,12px)}
+.kc-vehicle-now-assistant small{font-size:clamp(9px,1.35vh,10px)}
+.kc-ref-tiles{gap:7px}
+.kc-ref-tile{min-height:clamp(70px,10.2vh,88px);padding:9px 10px;gap:8px}
+.kc-ref-tile-icon{width:clamp(37px,5.5vh,44px);height:clamp(37px,5.5vh,44px);font-size:clamp(20px,3vh,24px)}
+.kc-ref-tile-copy b{font-size:clamp(12px,1.9vh,14px);line-height:1.25}
+.kc-ref-tile-copy small{font-size:clamp(9px,1.45vh,10.5px);line-height:1.25}
+.kc-ref-obd{min-height:clamp(50px,7.5vh,62px);padding:8px 11px}
+.kc-ref-obd-icon{font-size:clamp(29px,4.5vh,35px)}
+@media(max-height:720px){
+ .kc-vehicle-now{min-height:104px;padding:7px 9px;gap:4px 7px}
+ .kc-vehicle-now-ring{width:34px;height:34px}
+ .kc-ref-tiles{gap:6px}
+ .kc-ref-tile{min-height:clamp(64px,9.3vh,76px);padding:7px 8px;gap:6px}
+ .kc-ref-tile-icon{width:34px;height:34px;font-size:19px}
+ .kc-ref-tile-copy b{font-size:11.5px}
+ .kc-ref-tile-copy small{font-size:9px}
+ .kc-ref-obd{min-height:48px;padding:5px 9px}
+}
+
+
+/* Build #520 — enlarge the live vehicle card and give its inner modules matching gold edges. */
+.kc-vehicle-now{
+  min-height:clamp(128px,18.5vh,154px);
+  padding:12px 14px;
+  gap:8px 11px;
+}
+.kc-vehicle-now-head{gap:10px}
+.kc-vehicle-now-title{font-size:15px}
+.kc-vehicle-now-select{
+  border:1px solid var(--icon-gold-soft,#d8b65c)!important;
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.08);
+}
+.kc-vehicle-now-oil{
+  padding:5px 7px;
+  border:1px solid var(--icon-gold-soft,#d8b65c);
+  border-radius:12px;
+  background:rgba(255,232,170,.035);
+}
+.kc-vehicle-now-ring{
+  width:clamp(40px,6vh,48px);
+  height:clamp(40px,6vh,48px);
+  outline:1px solid rgba(216,182,92,.72);
+  outline-offset:2px;
+}
+.kc-vehicle-now-doc{
+  border:1px solid var(--icon-gold-soft,#d8b65c)!important;
+  box-shadow:inset 0 0 0 1px rgba(255,232,170,.06);
+  padding:6px 5px;
+}
+.kc-vehicle-now-assistant{
+  padding:7px 9px 0;
+  border:1px solid var(--icon-gold-soft,#d8b65c);
+  border-radius:11px;
+  background:rgba(255,232,170,.035);
+}
+.kc-home-app-version{
+  margin:0;
+  padding:0 0 1px;
+  color:var(--text-muted,#91a9b7);
+  font-size:8px;
+  font-weight:600;
+  line-height:1.1;
+  letter-spacing:.45px;
+  text-align:center;
+  opacity:.78;
+}
+@media(max-height:720px){
+  .kc-vehicle-now{min-height:116px;padding:8px 10px;gap:5px 8px}
+  .kc-vehicle-now-oil{padding:3px 5px}
+  .kc-vehicle-now-ring{width:36px;height:36px}
+  .kc-vehicle-now-doc{padding:4px 3px}
+  .kc-vehicle-now-assistant{padding:4px 7px 0}
+  .kc-home-app-version{font-size:7px}
+}
+@media(max-width:360px){
+  .kc-vehicle-now{padding:9px 10px}
+  .kc-vehicle-now-title{font-size:13px}
+  .kc-vehicle-now-oil{padding:3px 4px}
+  .kc-vehicle-now-doc{padding:4px 2px}
+}
+
+
+/* Build #521 — native-feeling fixed home, stable navigation, and brighter gold finish. */
+html,body{overscroll-behavior:none}
+body:has(> main.home-layout){
+  position:fixed!important;inset:0;width:100%;height:100%;
+  overflow:hidden!important;touch-action:none;
+}
+main.home-layout{
+  position:fixed!important;
+  inset:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
+  width:min(100%,520px);height:auto!important;max-height:none!important;
+  margin:0 auto!important;overflow:hidden!important;
+  overscroll-behavior:none;touch-action:none;
+}
+.kc-home-bottom-nav{
+  left:0!important;right:0!important;margin-inline:auto!important;
+  transform:none!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  transition:none!important;touch-action:manipulation;
+}
+.kc-home-nav-item,.kc-home-nav-item:active,.kc-home-nav-item:hover{
+  min-width:0;transform:none!important;transition:none!important;
+}
+.kc-home-nav-icon{
+  width:36px;height:36px;display:grid;place-items:center;
+  border-radius:50%;font-size:22px;line-height:1;
+}
+.kc-home-nav-item.active .kc-home-nav-icon{
+  background:linear-gradient(145deg,#3d9fff,#1463bd);
+  color:#fff;box-shadow:0 0 18px #288cf877;
+}
+.kc-vehicle-now{
+  min-height:clamp(138px,19.5vh,164px);
+  padding:13px 15px;
+  border:1.7px solid #f0cf75!important;
+  box-shadow:inset 0 0 0 1px rgba(255,238,190,.22),
+    inset 0 0 18px rgba(238,194,86,.10),
+    0 0 12px rgba(226,183,77,.20),0 8px 22px rgba(0,0,0,.28)!important;
+}
+.kc-vehicle-now-select,.kc-vehicle-now-oil,.kc-vehicle-now-doc,.kc-vehicle-now-assistant{
+  border-color:#e8c66d!important;
+  box-shadow:inset 0 0 0 1px rgba(255,237,180,.16),
+    0 0 9px rgba(226,183,77,.13)!important;
+}
+.kc-vehicle-now-oil,.kc-vehicle-now-assistant{
+  background:linear-gradient(135deg,rgba(255,231,164,.075),rgba(255,231,164,.025));
+}
+.kc-vehicle-now-ring{
+  outline:1.5px solid #e9c66d;
+  box-shadow:0 0 10px rgba(236,194,91,.32);
+}
+.kc-vehicle-now-doc{background:rgba(255,225,145,.055)}
+.kc-vehicle-now-assistant{padding-bottom:6px}
+@media(max-height:720px){
+  .kc-vehicle-now{min-height:126px;padding:9px 11px}
+}
+@media(max-width:360px){
+  .kc-vehicle-now{min-height:122px;padding:9px 10px}
+}
+
+
+/* Build #527 — keep the home OBD2 panel compact and clear of the version/footer. */
+main.home-layout>.kc-ref-obd{
+  flex:0 1 132px;
+  min-height:104px;
+  max-height:132px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  padding:12px 14px;
+  text-align:center;
+}
+main.home-layout>.kc-ref-obd .kc-ref-obd-copy{
+  align-items:center;
+  gap:6px;
+  text-align:center;
+}
+main.home-layout>.kc-ref-obd .kc-ref-obd-copy b{font-size:clamp(15px,2.2vh,18px)}
+main.home-layout>.kc-ref-obd .kc-ref-obd-copy small{font-size:clamp(10px,1.5vh,12px);line-height:1.5}
+main.home-layout>.kc-home-app-version{
+  flex:none;
+  margin:0 0 2px;
+  padding:0 0 1px;
+}
+@media(max-height:720px){
+  main.home-layout>.kc-ref-obd{flex-basis:108px;min-height:92px;max-height:108px;gap:6px;padding:9px 10px}
+  main.home-layout>.kc-home-app-version{font-size:7px}
+}
+
+/* Build #529 — remove the page frame, strengthen existing gold edges, and lower the version line. */
+main.home-layout>.kc-ref-obd .kc-ref-obd-copy{
+  transform:translateY(-3px);
+}
+main.home-layout>.kc-home-app-version{
+  transform:translateY(6px);
+}
+main.home-layout>.kc-ref-trip,
+main.home-layout .kc-ref-tile,
+main.home-layout>.kc-ref-obd,
+main.home-layout>.kc-home-bottom-nav{
+  box-shadow:inset 0 0 0 1px rgba(255,238,190,.22),
+    0 0 15px rgba(226,183,77,.30),
+    0 7px 18px rgba(0,0,0,.18);
+}
+main.home-layout .kc-home-nav-item .kc-home-nav-icon{
+  box-shadow:inset 0 0 0 1px rgba(255,238,190,.20),
+    0 0 12px rgba(226,183,77,.30);
+}
 </style>
 <!-- KINETIC_PWA_WEB_ONLY_START -->
 <link rel="manifest" href="./manifest.webmanifest">
@@ -3693,6 +3987,7 @@ function renderTopBar(titleText, back, { isHome = false, showSettings = isHome }
   // Edge-swipe and Android system-back share the same screen-level handler.
   window.__kineticHandleEdgeBack = () => window.__kineticHandleSystemBack();
   app.classList.toggle('home-layout', isHome);
+  app.classList.remove('vehicle-now-layout');
   // Hide the persistent navigation on secondary screens without destroying it.
   mainNav.hidden = true;
   app.classList.remove('main-nav-visible');
@@ -3924,8 +4219,8 @@ function addMainNavigation(activeKey) {
   const unread = unreadNotificationCount() + remoteUnreadCount();
   [
     {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => pick()},
-    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
     {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => notices()},
+    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
     {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection()},
     {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:() => settings(home)}
   ].forEach(item => {
@@ -3970,22 +4265,7 @@ function home() {
     el('span', '›', backupBtn, 'kc-home-chevron');
   }
 
-  const trip = el('button', null, app, 'kc-ref-trip');
-  trip.type = 'button';
-  // Pre-trip is never an entry point for vehicle registration.
-  // Without an active vehicle, keep this action unavailable; registration stays on its own home tile.
-  trip.disabled = !primary;
-  trip.setAttribute('aria-disabled', primary ? 'false' : 'true');
-  if (primary) trip.onclick = () => preTrip(primary, home);
-  const visual = el('div', null, trip, 'kc-ref-trip-visual');
-  el('span', '🚘', visual, 'kc-ref-car-art');
-  el('span', '✓', visual, 'kc-ref-shield');
-  const copy = el('div', null, trip, 'kc-ref-trip-copy');
-  el('b', L('فحص ما قبل السفر', 'Pre-trip inspection'), copy);
-  el('span', L('تحقق من جاهزية سيارتك للرحلات الطويلة', 'Check your vehicle before a long journey'), copy);
-  const action = el('span', null, copy, 'kc-ref-trip-action');
-  el('span', L('ابدأ الفحص السريع', 'Start quick check'), action);
-  el('span', '←', action);
+  renderVehicleNowCard(primary);
 
   const tiles = el('section', null, app, 'kc-ref-tiles');
   const items = [
@@ -3994,10 +4274,11 @@ function home() {
     {icon:'📊',title:L('تقارير الصيانة','Maintenance reports'),sub:L('المصاريف والأداء','Costs & performance'),fn:fleet},
     {icon:'🔔',title:L('الإشعارات','Notifications'),sub:unread ? L(unread + ' غير مقروء','' + unread + ' unread') : L('التنبيهات والتحديثات','Alerts and updates'),fn:notices},
     {icon:'📅',title:L('مواعيد الصيانة','Maintenance schedule'),sub:L('التقويم والتذكيرات','Calendar and reminders'),fn:reminders},
+    {icon:'🛡️',title:L('فحص ما قبل السفر','Pre-trip inspection'),sub:L('ابدأ الفحص السريع','Start quick check'),fn:()=>primary ? preTrip(primary, home) : null,disabled:!primary},
   ];
   items.forEach(item => {
     const b = el('button', null, tiles, 'kc-ref-tile');
-    b.type = 'button'; b.onclick = item.fn;
+    b.type = 'button'; b.onclick = item.fn; b.disabled = Boolean(item.disabled);
     el('span', item.icon, b, 'kc-ref-tile-icon');
     const tx = el('span', null, b, 'kc-ref-tile-copy');
     el('b', item.title, tx);
@@ -4010,10 +4291,112 @@ function home() {
   const obdCopy = el('span', null, obd, 'kc-ref-obd-copy');
   el('b', L('تشخيص OBD2 مباشر', 'Live OBD2 diagnostics'), obdCopy);
   el('small', L('اتصال بالسيارة • فحص الأعطال والبيانات الحية', 'Connect to vehicle • fault scan and live data'), obdCopy);
+  const versionLine = el('p', `KINETIC CAR • ${APP_VERSION}`, app, 'kc-home-app-version');
+  versionLine.setAttribute('aria-label', L(`اسم التطبيق والإصدار ${APP_VERSION}`, `Application name and version ${APP_VERSION}`));
 
   addMainNavigation('home');
   el('p', 'KINETIC CAR • Vehicle care, simplified', app, 'legal');
 }
+
+function vehicleNowAssistant(v, back, embedded = false) {
+  if (!embedded) { app.textContent = ''; scrollTo(0, 0); renderTopBar(L('مساعد Kinetic الذكي', 'Kinetic Smart Assistant'), back); }
+  const intro = el('section', null, app, 'card kc-vehicle-now-intro');
+  el('div', L('مساعدك المرتبط بالمركبة المختارة', 'Your assistant for the selected vehicle'), intro, 'card-title');
+  el('p', L('يمكنك الاستفسار عن بيانات الزيت والوثائق المسجلة لهذه السيارة.', 'Ask about the oil and document records for this vehicle.'), intro, 'note-text');
+  const oil = oilInfo(v);
+  const docs = [
+    ['insurance', L('التأمين', 'Insurance')],
+    ['inspection', L('الفحص الفني', 'Technical inspection')],
+    ['registration', L('الرخصة', 'Registration')]
+  ];
+  const answer = el('section', null, app, 'card kc-vehicle-now-answer');
+  const output = el('p', L('اختر سؤالاً لعرض ملخص مبني على بيانات المركبة المسجلة.', 'Choose a question to see an answer based on this vehicle’s saved data.'), answer, 'note-text');
+  const prompts = el('div', null, app, 'menu-list');
+  const ask = (question, response) => {
+    const b = el('button', question, prompts, 'menu-row');
+    b.type = 'button';
+    b.onclick = () => { output.textContent = response; };
+  };
+  ask(L('كم تبقى على تغيير الزيت؟', 'How long until the oil change?'),
+    !(v.lastDate || Number(v.lastService) > 0) ? L('لم يتم تسجيل تغيير زيت لهذه المركبة بعد.', 'No oil change has been recorded for this vehicle yet.') : oil.left <= 0 ? L('موعد تغيير الزيت مستحق أو متأخر. سجّل تغيير الزيت بعد تنفيذه لتحديث المؤشر.', 'The oil change is due or overdue. Record the change after servicing to update the indicator.')
+      : L('المتبقي المقدر: ' + fmt(oil.left) + ' ' + u(v) + ' (' + fmt(100 - oil.pct) + '% من الفترة).', 'Estimated remaining: ' + fmt(oil.left) + ' ' + u(v) + ' (' + fmt(100 - oil.pct) + '% of the interval).'));
+  ask(L('ما حالة وثائقي؟', 'What is my document status?'),
+    docs.map(([key, label]) => { const d=docDaysLabel(v.docs[key]); return label + ': ' + (d.days===null ? L('لم يُسجل تاريخ الانتهاء', 'expiry date not recorded') : d.days<0 ? L('منتهية منذ ', 'expired ') + (-d.days) + L(' يوم', ' days') : d.days===0 ? L('تنتهي اليوم', 'expires today') : L('متبقي ', '') + d.days + L(' يوم', ' days remaining')); }).join(' • '));
+  ask(L('ما اسم السيارة المختارة؟', 'Which vehicle is selected?'), carTitle(v));
+  addMainNavigation(null);
+}
+
+function renderVehicleNowCard(v) {
+  const card = el('section', null, app, 'kc-vehicle-now');
+  card.setAttribute('role', 'button');
+  card.setAttribute('tabindex', '0');
+  card.setAttribute('aria-label', L('سيارتك الآن، اضغط لعرض التفاصيل والمساعد الذكي', 'Your vehicle now. Open details and smart assistant'));
+  card.onclick = event => { if (event.target.closest('select')) return; vehicleNowScreen(getActiveVehicle(), home); };
+  card.onkeydown = event => { if (event.target === card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); vehicleNowScreen(getActiveVehicle(), home); } };
+  const head = el('div', null, card, 'kc-vehicle-now-head');
+  el('b', L('سيارتك الآن', 'Your vehicle now'), head, 'kc-vehicle-now-title');
+  if (v && cars.length > 1) {
+    const select = el('select', null, head, 'kc-vehicle-now-select');
+    select.setAttribute('aria-label', L('اختيار المركبة', 'Choose vehicle'));
+    cars.forEach(car => { const option=el('option', carTitle(car), select); option.value=String(car.id); option.selected=String(car.id)===String(v.id); });
+    select.onclick = event => event.stopPropagation();
+    select.onchange = event => { event.stopPropagation(); const selected=cars.find(car=>String(car.id)===select.value); if(selected){setActiveVehicle(selected);home();} };
+  } else if (v) {
+    el('span', carTitle(v), head, 'kc-vehicle-now-select');
+  }
+  if (!v) {
+    el('span', L('أضف مركبة لعرض بيانات الزيت والوثائق.', 'Add a vehicle to view oil and document status.'), card, 'kc-vehicle-now-empty');
+    return;
+  }
+  const oil = oilInfo(v);
+  const hasOilRecord = Boolean(v.lastDate || Number(v.lastService) > 0);
+  const oilRow = el('div', null, card, 'kc-vehicle-now-oil');
+  const ring = el('span', null, oilRow, 'kc-vehicle-now-ring');
+  ring.style.setProperty('--oil-progress', (hasOilRecord ? 100 - oil.pct : 0) + '%');
+  el('b', hasOilRecord ? Math.round(100 - oil.pct) + '%' : '—', ring);
+  const oilCopy = el('span', null, oilRow, 'kc-vehicle-now-oil-copy');
+  el('b', L('المتبقي من الزيت', 'Oil remaining'), oilCopy);
+  el('small', !hasOilRecord ? L('لم يُسجل تغيير الزيت', 'No oil change recorded') : oil.left <= 0 ? L('موعد التغيير مستحق', 'Oil change due') : fmt(oil.left) + ' ' + u(v) + ' ' + L('متبقية', 'left'), oilCopy);
+  const docsBox = el('div', null, card, 'kc-vehicle-now-docs');
+  [['insurance',L('التأمين','Insurance')],['inspection',L('الفحص الفني','Inspection')],['registration',L('الرخصة','Registration')]].forEach(([key,label])=>{
+    const info=docDaysLabel(v.docs[key]);
+    const item=el('span',null,docsBox,'kc-vehicle-now-doc');
+    el('b',label,item);
+    el('small',info.days===null?L('غير محدد','Not set'):info.days<0?L('منتهية','Expired'):info.days===0?L('اليوم','Today'):info.days+L(' يوم','d'),item);
+  });
+  const assistant=el('span',null,card,'kc-vehicle-now-assistant');
+  const assistantCopy=el('span',null,assistant);
+  el('b',L('مساعد Kinetic الذكي','Kinetic Smart Assistant'),assistantCopy);
+  el('small',L('اضغط لعرض الملخص والتفاعل','Tap to view summary and interact'),assistantCopy);
+  el('span','✦',assistant);
+}
+
+function vehicleNowScreen(v, back = home) {
+  if (!v) { back(); return; }
+  app.textContent = '';
+  scrollTo(0, 0);
+  renderTopBar(L('سيارتك الآن', 'Your vehicle now'), back);
+  app.classList.add('vehicle-now-layout');
+  const selector = el('div', null, app, 'card kc-vehicle-now-selector');
+  el('div', L('المركبة المعروضة', 'Vehicle shown'), selector, 'card-title');
+  const choose = el('select', null, selector, 'field');
+  cars.forEach(car => { const option=el('option',carTitle(car),choose); option.value=String(car.id); option.selected=String(car.id)===String(v.id); });
+  choose.onchange = () => { const selected=cars.find(car=>String(car.id)===choose.value); if(selected){setActiveVehicle(selected);vehicleNowScreen(selected,back);} };
+  const oil=oilInfo(v);
+  const hasOilRecord = Boolean(v.lastDate || Number(v.lastService) > 0);
+  const oilCard=el('section',null,app,'card kc-vehicle-now-oil-detail');
+  el('div',L('زيت المحرك','Engine oil'),oilCard,'card-title');
+  const oilLine=el('div',null,oilCard,'stats-grid');
+  oilLine.style.gridTemplateColumns='1fr 1fr';
+  [[L('النسبة المتبقية','Remaining'),hasOilRecord?Math.round(100-oil.pct)+'%':'—'],[L('المسافة المتبقية','Distance left'),hasOilRecord?fmt(Math.max(0,oil.left))+' '+u(v):'—']].forEach(([label,value])=>{const cell=el('div',null,oilLine,'stat-cell');el('span',label,cell,'s-lbl');el('b',value,cell);});
+  const ring=el('div',null,oilCard,'progress-bar');ring.style.marginTop='12px';
+  const fill=el('i',null,ring);fill.style.width=(hasOilRecord?100-oil.pct:0)+'%';fill.style.background=oil.color;
+  const docsCard=el('section',null,app,'card kc-vehicle-now-docs-detail');
+  el('div',L('الوثائق','Documents'),docsCard,'card-title');
+  [['insurance',L('التأمين','Insurance')],['inspection',L('الفحص الفني','Technical inspection')],['registration',L('الرخصة','Registration')]].forEach(([key,label])=>{const info=docDaysLabel(v.docs[key]);const row=el('div',null,docsCard,'info-row');el('span',label,row);el('b',info.days===null?L('غير محدد','Not set'):info.text,row);});
+  vehicleNowAssistant(v,back,true);
+}
+
 function openObd2FromHome() {
   const v = getActiveVehicle();
   if (!v) {
