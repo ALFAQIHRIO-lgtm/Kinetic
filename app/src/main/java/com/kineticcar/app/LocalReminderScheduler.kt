@@ -36,6 +36,7 @@ internal object LocalReminderScheduler {
     private const val KEY_TRIGGER_ATS = "scheduled_trigger_at_by_fingerprint"
     private const val KEY_NOTIFICATION_MODES = "scheduled_notification_mode_by_fingerprint"
     private const val KEY_SENT = "sent_fingerprints"
+    private const val KEY_SENT_ORDER = "sent_fingerprints_ordered"
     private const val WORK_PREFIX = "kinetic-local-reminder-"
     private const val WORK_TAG = "kinetic-local-reminders"
     private const val KEY_LAST_SYNC_AT = "last_sync_at"
@@ -78,7 +79,7 @@ internal object LocalReminderScheduler {
         val schedules = parseSchedules(payload)
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val oldFingerprints = prefs.getStringSet(KEY_IDS, emptySet())?.toSet() ?: emptySet()
-        val sentFingerprints = prefs.getStringSet(KEY_SENT, emptySet())?.toSet() ?: emptySet()
+        val sentFingerprints = sentFingerprints(app)
         val previousTriggerAt = runCatching {
             val json = JSONObject(prefs.getString(KEY_TRIGGER_ATS, "{}") ?: "{}")
             buildMap { json.keys().forEach { key -> put(key, json.optLong(key)) } }
@@ -141,6 +142,35 @@ internal object LocalReminderScheduler {
             .put("scheduled", pending.size).toString()
     }
 
+    /** Reads the ordered send history, migrating older unordered SharedPreferences data when needed. */
+    internal fun sentFingerprints(context: Context): List<String> {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val encoded = prefs.getString(KEY_SENT_ORDER, null)
+        if (!encoded.isNullOrBlank()) {
+            runCatching {
+                val array = JSONArray(encoded)
+                return (0 until array.length()).mapNotNull { index ->
+                    array.optString(index).takeIf { it.matches(Regex("rf-[a-f0-9]{24}")) }
+                }.distinct()
+            }
+        }
+        return (prefs.getStringSet(KEY_SENT, emptySet())?.toList() ?: emptyList()).sorted()
+    }
+
+    @Synchronized
+    fun rememberSentFingerprint(context: Context, fingerprint: String) {
+        require(fingerprint.matches(Regex("rf-[a-f0-9]{24}")))
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val ordered = LinkedHashSet(sentFingerprints(context))
+        ordered.remove(fingerprint)
+        ordered.add(fingerprint)
+        while (ordered.size > 1000) ordered.remove(ordered.first())
+        prefs.edit()
+            .putString(KEY_SENT_ORDER, JSONArray(ordered.toList()).toString())
+            .putStringSet(KEY_SENT, ordered)
+            .apply()
+    }
+
     internal fun changedTriggerFingerprints(
         previous: Map<String, Long>,
         current: List<LocalReminderSpec>
@@ -190,7 +220,7 @@ internal object LocalReminderScheduler {
             .put("workStates", states).toString()
     }
 
-    fun scheduleDiagnosticTest(context: Context): String {
+    fun scheduleDiagnosticTest(context: Context, arabic: Boolean = true): String {
         val app = context.applicationContext
         val permissionGranted = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -205,7 +235,7 @@ internal object LocalReminderScheduler {
             .putString("reminder_id", "lr-$eventId")
             .putString("reminder_fingerprint", fingerprint)
             .putString("category", "maintenance")
-            .putBoolean("arabic", true)
+            .putBoolean("arabic", arabic)
             .putBoolean("diagnostic_test", true)
             .build()
         val request = OneTimeWorkRequestBuilder<LocalReminderWorker>()
@@ -259,7 +289,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
                     CHANNEL_ID, "تنبيهات المركبة", NotificationManager.IMPORTANCE_DEFAULT
                 ).apply { description = "تذكيرات محلية للصيانة والزيت والوثائق" })
             }
-            val notificationId = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
+            val notificationId = (KineticNotificationIds.idFor(applicationContext, id) and 0x7fffffff).coerceAtLeast(1)
             val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_kinetic)
                 .setContentTitle("اختبار التنبيهات المحلية")
@@ -314,7 +344,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
         }
         val stored = KineticNotificationStore.add(applicationContext, title, body, category, "notifications")
         applicationContext.sendBroadcast(Intent(KineticNotificationStore.ACTION).setPackage(applicationContext.packageName))
-        val notificationId = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
+        val notificationId = (KineticNotificationIds.idFor(applicationContext, id) and 0x7fffffff).coerceAtLeast(1)
         val launch = applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)?.apply {
             putExtra("kinetic_notification_route", "notifications")
             putExtra("kinetic_notification_id", stored.optString("id"))
@@ -371,15 +401,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
     }
 
     private fun rememberSentFingerprint(fingerprint: String) {
-        synchronized(LocalReminderWorker::class.java) {
-            val prefs = applicationContext.getSharedPreferences(
-                "kinetic_local_reminder_schedule", Context.MODE_PRIVATE
-            )
-            val sent = prefs.getStringSet("sent_fingerprints", emptySet())?.toMutableSet() ?: mutableSetOf()
-            sent.add(fingerprint)
-            while (sent.size > 1000) sent.remove(sent.first())
-            prefs.edit().putStringSet("sent_fingerprints", sent).apply()
-        }
+        LocalReminderScheduler.rememberSentFingerprint(applicationContext, fingerprint)
     }
 
     companion object {

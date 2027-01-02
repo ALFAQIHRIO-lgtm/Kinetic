@@ -17,6 +17,10 @@ interface Elm327Channel : Closeable {
 
 data class Elm327Reply(val command: String, val raw: String, val lines: List<String>)
 
+/** The ELM byte stream cannot safely accept another command until a fresh session is established. */
+class StreamDesynchronizedException(message: String, cause: Throwable? = null) : IOException(message, cause)
+class Elm327CommandRejectedException(message: String) : IOException(message)
+
 class Elm327ProtocolEngine(
     private val channel: Elm327Channel,
     private val responseTimeoutMs: Long = DEFAULT_RESPONSE_TIMEOUT_MS
@@ -75,7 +79,8 @@ class Elm327ProtocolEngine(
                 response.append(part)
             }
             if (response.length > MAX_RESPONSE_CHARS) {
-                throw IOException("استجابة قارئ OBD2 تجاوزت الحد المسموح.")
+                staleResponsePossible = true
+                throw StreamDesynchronizedException("استجابة قارئ OBD2 تجاوزت الحد المسموح؛ أعد الاتصال بالقارئ.")
             }
         }
 
@@ -87,9 +92,11 @@ class Elm327ProtocolEngine(
         if (normalized in DTC_MODES && lines.any { it.equals("NO DATA", ignoreCase = true) }) {
             return Elm327Reply(normalized, raw, lines)
         }
+        if (lines.any { it.equals("?", ignoreCase = true) }) {
+            throw Elm327CommandRejectedException("قارئ OBD2 لم يقبل الأمر: ${lines.joinToString(" ")}")
+        }
         if (lines.any {
-                it.equals("?", ignoreCase = true) ||
-                    it.equals("NO DATA", ignoreCase = true) ||
+                it.equals("NO DATA", ignoreCase = true) ||
                     it.contains("UNABLE TO CONNECT", true) ||
                     it.contains("CAN ERROR", true) ||
                     (it.contains("BUS INIT", true) && it.contains("ERROR", true)) ||
@@ -115,7 +122,7 @@ class Elm327ProtocolEngine(
         }
         // Without the previous prompt, never send another command: a delayed
         // response could otherwise be mistaken for the next command's reply.
-        throw IOException("لم تصل نهاية الاستجابة السابقة؛ افصل قارئ OBD2 وأعد الاتصال.")
+        throw StreamDesynchronizedException("لم تصل نهاية الاستجابة السابقة؛ افصل قارئ OBD2 وأعد الاتصال.")
     }
 
     /**
@@ -130,10 +137,19 @@ class Elm327ProtocolEngine(
     fun verifyAdapter(): Elm327Reply = synchronized(commandLock) {
         verifiedProtocol = null
         execute("ATZ")
-        execute("ATE0")
-        execute("ATL0")
-        execute("ATS0")
-        execute("ATH0")
+        try {
+            Thread.sleep(350L)
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IOException("Adapter reset wait was interrupted", interrupted)
+        }
+        listOf("ATE0", "ATL0", "ATS0", "ATH0").forEach { command ->
+            try {
+                execute(command)
+            } catch (_: Elm327CommandRejectedException) {
+                // Some compatible adapters do not implement every optional formatting command.
+            }
+        }
 
         var lastFailure: IOException? = null
         for (protocol in PROTOCOL_CANDIDATES) {
@@ -159,7 +175,7 @@ class Elm327ProtocolEngine(
                 // synchronized. Trying another protocol would issue commands into
                 // an ambiguous response stream; require a fresh transport instead.
                 if (staleResponsePossible) {
-                    throw IOException(
+                    throw StreamDesynchronizedException(
                         "لم تصل نهاية الاستجابة السابقة؛ افصل قارئ OBD2 وأعد الاتصال.",
                         error
                     )

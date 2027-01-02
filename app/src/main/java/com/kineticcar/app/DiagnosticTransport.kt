@@ -1,5 +1,6 @@
 package com.kineticcar.app
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import java.io.Closeable
@@ -31,6 +32,7 @@ class AndroidBluetoothClassicTransport : DiagnosticTransport {
     override val isConnected: Boolean
         get() = socket?.isConnected == true
 
+    @SuppressLint("MissingPermission") // The native bridge checks BLUETOOTH_CONNECT before starting this transport.
     override fun connect(device: BluetoothDevice, serviceUuid: UUID) {
         val candidate = synchronized(lock) {
             closeLocked()

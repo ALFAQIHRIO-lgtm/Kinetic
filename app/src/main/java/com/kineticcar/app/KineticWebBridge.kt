@@ -6,6 +6,7 @@ import android.app.Activity
 import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.webkit.JavascriptInterface
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONArray
@@ -94,8 +95,11 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
-    fun scheduleLocalReminderDiagnosticTest(): String = try {
-        LocalReminderScheduler.scheduleDiagnosticTest(activity.applicationContext)
+    fun scheduleLocalReminderDiagnosticTest(language: String): String = try {
+        LocalReminderScheduler.scheduleDiagnosticTest(
+            activity.applicationContext,
+            arabic = language.trim().equals("ar", ignoreCase = true)
+        )
     } catch (_: Exception) {
         errorJson("LOCAL_REMINDER_DIAGNOSTIC_TEST_FAILED")
     }
@@ -113,7 +117,7 @@ class KineticWebBridge(
             val pendingIntent = launchIntent?.let {
                 android.app.PendingIntent.getActivity(
                     activity,
-                    notificationId.hashCode(),
+                    KineticNotificationIds.idFor(activity, notificationId),
                     it,
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or
                         if (Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_IMMUTABLE else 0
@@ -127,7 +131,7 @@ class KineticWebBridge(
                 .setAutoCancel(true)
                 .apply { if (pendingIntent != null) setContentIntent(pendingIntent) }
                 .build()
-            manager.notify(notificationId.hashCode(), notification)
+            manager.notify(KineticNotificationIds.idFor(activity, notificationId), notification)
             "shown"
         } catch (_: SecurityException) {
             "permission_required"
@@ -150,7 +154,7 @@ class KineticWebBridge(
         if (notificationId.isBlank() || notificationId.length > 128) return "rejected"
         return try {
             activity.getSystemService(android.app.NotificationManager::class.java)
-                .cancel(notificationId.hashCode())
+                .cancel(KineticNotificationIds.idFor(activity, notificationId))
             "cancelled"
         } catch (_: Exception) {
             "failed"
@@ -213,6 +217,10 @@ class KineticWebBridge(
                             .putLong("fcm_token_updated_at", System.currentTimeMillis())
                             .remove("fcm_token_error")
                             .apply()
+                        activity.sendBroadcast(
+                            android.content.Intent(KineticFirebaseMessagingService.ACTION_FCM_TOKEN_CHANGED)
+                                .setPackage(activity.packageName)
+                        )
                     }
                 }
                 .addOnFailureListener { error ->
@@ -237,6 +245,7 @@ class KineticWebBridge(
      */
     @JavascriptInterface
     fun rotateFcmTokenForDiagnostics(): String {
+        if ((activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return "unavailable"
         return try {
             FirebaseMessaging.getInstance().deleteToken()
                 .addOnSuccessListener {
@@ -353,8 +362,7 @@ class KineticWebBridge(
     }
 
     /** Starts a Classic SPP connection to a paired device; protocol verification runs off the UI thread. */
-    @JavascriptInterface
-    fun connectClassic(deviceAddress: String): String = synchronized(diagnosticCommandLock) {
+    private fun connectClassic(deviceAddress: String): String = synchronized(diagnosticCommandLock) {
         // Android's picker normally supplies a colon-separated MAC. Normalize harmless
         // formatting differences (surrounding whitespace / hyphen separators) before
         // validation so a valid paired adapter is not rejected by the bridge.
@@ -466,14 +474,20 @@ class KineticWebBridge(
 
     @JavascriptInterface
     fun requestClearCodesConfirmation(): String {
-        clearCodesApprovalExpiresAt = 0L
+        synchronized(diagnosticCommandLock) { clearCodesApprovalExpiresAt = 0L }
         activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) {
+                onClearCodesConfirmation(false)
+                return@runOnUiThread
+            }
             AlertDialog.Builder(activity)
                 .setTitle("تأكيد مسح أكواد الأعطال")
                 .setMessage("سيُرسل أمر Mode 04 إلى وحدة التحكم وقد يمسح Freeze Frame وبيانات الجاهزية. هل تريد المتابعة؟")
                 .setNegativeButton("إلغاء") { _, _ -> onClearCodesConfirmation(false) }
                 .setPositiveButton("تأكيد المسح") { _, _ ->
-                    clearCodesApprovalExpiresAt = System.currentTimeMillis() + 60_000L
+                    synchronized(diagnosticCommandLock) {
+                        clearCodesApprovalExpiresAt = SystemClock.elapsedRealtime() + 60_000L
+                    }
                     onClearCodesConfirmation(true)
                 }
                 .setOnCancelListener { onClearCodesConfirmation(false) }
@@ -483,8 +497,8 @@ class KineticWebBridge(
     }
 
     @JavascriptInterface
-    fun consumeClearCodesApproval(): String = synchronized(this) {
-        val approved = clearCodesApprovalExpiresAt >= System.currentTimeMillis()
+    fun consumeClearCodesApproval(): String = synchronized(diagnosticCommandLock) {
+        val approved = clearCodesApprovalExpiresAt >= SystemClock.elapsedRealtime()
         clearCodesApprovalExpiresAt = 0L
         if (approved) "approved" else "denied"
     }
@@ -514,7 +528,7 @@ class KineticWebBridge(
             else JSONObject().put("ok", true).put("command", reply.command)
                 .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
         } catch (error: Exception) {
-            if (error.message?.contains("لم تصل نهاية الاستجابة السابقة") == true) {
+            if (error is StreamDesynchronizedException) {
                 // The adapter stream is no longer synchronized. End the session
                 // and require a fresh connection rather than risking misattributed replies.
                 disconnectInternal()

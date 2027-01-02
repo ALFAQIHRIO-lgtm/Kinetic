@@ -1,5 +1,6 @@
 package com.kineticcar.app
 
+import android.annotation.SuppressLint
 import androidx.fragment.app.FragmentActivity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -28,6 +29,9 @@ import android.widget.TextView
 import org.json.JSONObject
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.Executors
 
 private class EdgeSwipeWebView(
     context: Context,
@@ -112,6 +116,8 @@ class MainActivity : FragmentActivity() {
     private val backupOpenRequestCode = 7404
     private var systemBackCallback: OnBackInvokedCallback? = null
     private var pendingBackupContent: String? = null
+    private var pendingBackupFilePath: String? = null
+    private val backupIoExecutor = Executors.newSingleThreadExecutor()
     private var pendingNotificationRoute: String? = null
     private var pendingNotificationId: String? = null
 
@@ -144,8 +150,10 @@ class MainActivity : FragmentActivity() {
     private val trustedHost = "appassets.androidplatform.net"
     private val trustedPrefix = "https://$trustedHost/assets/kinetic/"
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag") // API 33+ uses RECEIVER_NOT_EXPORTED; older releases do not expose receiver flags.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingBackupFilePath = savedInstanceState?.getString(STATE_PENDING_BACKUP_FILE_PATH)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         ensureNotificationChannel()
         pendingNotificationRoute = intent?.getStringExtra("kinetic_notification_route")
@@ -164,6 +172,10 @@ class MainActivity : FragmentActivity() {
                 .putString("fcm_token", token)
                 .putLong("fcm_token_updated_at", System.currentTimeMillis())
                 .remove("fcm_token_error").apply()
+            sendBroadcast(
+                Intent(KineticFirebaseMessagingService.ACTION_FCM_TOKEN_CHANGED)
+                    .setPackage(packageName)
+            )
         }
         if (Build.VERSION.SDK_INT >= 33) {
             systemBackCallback = OnBackInvokedCallback { dispatchSystemBack() }
@@ -380,6 +392,21 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingBackupContent?.let { content ->
+            try {
+                val file = File(cacheDir, "kinetic-pending-backup-${UUID.randomUUID()}.json")
+                file.writeText(content, Charsets.UTF_8)
+                pendingBackupFilePath = file.absolutePath
+                pendingBackupContent = null
+            } catch (_: Exception) {
+                // Keep the in-memory copy for the current Activity if persistence fails.
+            }
+        }
+        outState.putString(STATE_PENDING_BACKUP_FILE_PATH, pendingBackupFilePath)
+        super.onSaveInstanceState(outState)
+    }
+
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (Build.VERSION.SDK_INT < 33) dispatchSystemBack()
@@ -391,38 +418,53 @@ class MainActivity : FragmentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == backupSaveRequestCode) {
             val content = pendingBackupContent
+            val backupPath = pendingBackupFilePath
             pendingBackupContent = null
-            val success = resultCode == RESULT_OK && data?.data != null && content != null && try {
-                contentResolver.openOutputStream(data.data!!, "w")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) } ?: throw IllegalStateException("Unable to open destination")
-                true
-            } catch (_: Exception) { false }
-            notifyBackupSaveResult(success)
+            pendingBackupFilePath = null
+            val destination = data?.data
+            if (resultCode != RESULT_OK || destination == null || (content == null && backupPath == null)) {
+                backupPath?.let { File(it).delete() }
+                notifyBackupSaveResult(false)
+                return
+            }
+            backupIoExecutor.execute {
+                val success = try {
+                    val backupContent = content ?: File(backupPath!!).readText(Charsets.UTF_8)
+                    contentResolver.openOutputStream(destination, "w")?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(backupContent)
+                    } ?: throw IllegalStateException("Unable to open destination")
+                    true
+                } catch (_: Exception) { false }
+                backupPath?.let { File(it).delete() }
+                runOnUiThread { notifyBackupSaveResult(success) }
+            }
             return
         }
         if (requestCode == backupOpenRequestCode) {
-            if (resultCode != RESULT_OK || data?.data == null) {
+            val source = data?.data
+            if (resultCode != RESULT_OK || source == null) {
                 notifyBackupOpenResult(null)
                 return
             }
-            val content = try {
-                contentResolver.openInputStream(data.data!!)?.use { input ->
-                    // Enforce the limit while reading so a huge file cannot exhaust memory.
-                    val out = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        if (out.size() + count > 10 * 1024 * 1024) {
-                            throw IllegalStateException("Backup exceeds 10 MB")
+            backupIoExecutor.execute {
+                val content = try {
+                    contentResolver.openInputStream(source)?.use { input ->
+                        // Enforce the limit while reading so a huge file cannot exhaust memory.
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            if (out.size() + count > 10 * 1024 * 1024) {
+                                throw IllegalStateException("Backup exceeds 10 MB")
+                            }
+                            out.write(buffer, 0, count)
                         }
-                        out.write(buffer, 0, count)
-                    }
-                    String(out.toByteArray(), Charsets.UTF_8)
-                } ?: throw IllegalStateException("Unable to read selected backup")
-            } catch (_: Exception) {
-                null
+                        String(out.toByteArray(), Charsets.UTF_8)
+                    } ?: throw IllegalStateException("Unable to read selected backup")
+                } catch (_: Exception) { null }
+                runOnUiThread { notifyBackupOpenResult(content) }
             }
-            notifyBackupOpenResult(content)
             return
         }
         if (requestCode != fileChooserRequestCode) return
@@ -437,7 +479,9 @@ class MainActivity : FragmentActivity() {
 
 
     private fun requestBackupSave(filename: String, content: String): Boolean {
-        if (pendingBackupContent != null || content.toByteArray(Charsets.UTF_8).size > 10 * 1024 * 1024) return false
+        if (pendingBackupContent != null || pendingBackupFilePath != null ||
+            content.toByteArray(Charsets.UTF_8).size > 10 * 1024 * 1024
+        ) return false
         pendingBackupContent = content
         return try {
             val safeName = filename.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "kinetic-car-backup.json" }
@@ -450,6 +494,8 @@ class MainActivity : FragmentActivity() {
             true
         } catch (_: Exception) {
             pendingBackupContent = null
+            pendingBackupFilePath?.let { File(it).delete() }
+            pendingBackupFilePath = null
             false
         }
     }
@@ -565,6 +611,7 @@ class MainActivity : FragmentActivity() {
     }
 
     companion object {
+        private const val STATE_PENDING_BACKUP_FILE_PATH = "pending_backup_file_path"
         private const val KEY_PERMISSION_PROMPT_VERSION = "prompted_app_version"
         private const val KEY_LAST_PERMISSION_GRANTED = "last_permission_granted"
     }
@@ -587,6 +634,7 @@ class MainActivity : FragmentActivity() {
             destroy()
         }
         webView = null
+        backupIoExecutor.shutdown()
         super.onDestroy()
     }
 }

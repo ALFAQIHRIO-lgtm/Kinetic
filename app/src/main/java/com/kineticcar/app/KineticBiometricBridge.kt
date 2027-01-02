@@ -41,6 +41,7 @@ class KineticBiometricBridge(
     private var pendingEnrollmentSecret: ByteArray? = null
     private var activePrompt: BiometricPrompt? = null
     @Volatile private var closed = false
+    @Volatile private var arabic = true
 
     fun close() {
         closed = true
@@ -52,18 +53,22 @@ class KineticBiometricBridge(
     fun getStatus(): String {
         val result = BiometricManager.from(activity)
             .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-        val configured = hasStoredCredential() && hasKeystoreKey()
+        val keyAvailable = isKeystoreKeyUsable()
+        val credentialStored = hasStoredCredential()
+        val configured = credentialStored && keyAvailable
         return JSONObject()
             .put("available", result == BiometricManager.BIOMETRIC_SUCCESS)
             .put("enabled", configured)
             .put("canAuthenticate", result)
-            .put("keyAvailable", hasKeystoreKey())
-            .put("credentialStored", hasStoredCredential())
+            .put("keyAvailable", keyAvailable)
+            .put("credentialStored", credentialStored)
+            .put("credentialInvalidated", credentialStored && !keyAvailable)
             .toString()
     }
 
     @JavascriptInterface
-    fun enroll(secret: String) {
+    fun enroll(secret: String, language: String) {
+        arabic = language.trim().equals("ar", ignoreCase = true)
         activity.runOnUiThread { enrollOnMain(secret) }
     }
 
@@ -89,9 +94,9 @@ class KineticBiometricBridge(
             activePrompt = prompt
             prompt.authenticate(
                 BiometricPrompt.PromptInfo.Builder()
-                    .setTitle("تفعيل الدخول بالبصمة")
-                    .setSubtitle("أكد هويتك لحفظ اعتماد فتح الخزنة بأمان.")
-                    .setNegativeButtonText("إلغاء")
+                    .setTitle(if (arabic) "تفعيل الدخول بالبصمة" else "Enable biometric unlock")
+                    .setSubtitle(if (arabic) "أكد هويتك لحفظ اعتماد فتح الخزنة بأمان." else "Confirm your identity to securely save the vault unlock credential.")
+                    .setNegativeButtonText(if (arabic) "إلغاء" else "Cancel")
                     .build(),
                 BiometricPrompt.CryptoObject(cipher)
             )
@@ -102,7 +107,8 @@ class KineticBiometricBridge(
     }
 
     @JavascriptInterface
-    fun authenticate() {
+    fun authenticate(language: String) {
+        arabic = language.trim().equals("ar", ignoreCase = true)
         activity.runOnUiThread { authenticateOnMain() }
     }
 
@@ -136,9 +142,9 @@ class KineticBiometricBridge(
             activePrompt = prompt
             prompt.authenticate(
                 BiometricPrompt.PromptInfo.Builder()
-                    .setTitle("فتح خزنة Kinetic Car")
-                    .setSubtitle("استخدم البصمة للمتابعة.")
-                    .setNegativeButtonText("استخدام كلمة المرور")
+                    .setTitle(if (arabic) "فتح خزنة Kinetic Car" else "Unlock Kinetic Car Vault")
+                    .setSubtitle(if (arabic) "استخدم البصمة للمتابعة." else "Use your fingerprint to continue.")
+                    .setNegativeButtonText(if (arabic) "استخدام كلمة المرور" else "Use password")
                     .build(),
                 BiometricPrompt.CryptoObject(cipher)
             )
@@ -289,6 +295,19 @@ class KineticBiometricBridge(
         store.containsAlias(KEY_ALIAS)
     } catch (_: Exception) {
         false
+    }
+
+    private fun isKeystoreKeyUsable(): Boolean {
+        if (!hasKeystoreKey()) return false
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getExistingKey())
+            true
+        } catch (_: android.security.keystore.KeyPermanentlyInvalidatedException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun clearEnrollment() {

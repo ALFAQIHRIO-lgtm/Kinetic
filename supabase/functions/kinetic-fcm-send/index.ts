@@ -1,3 +1,5 @@
+import { createClient } from "npm:@supabase/supabase-js@2.89.0";
+
 const corsHeaders = { "Content-Type": "application/json" };
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
@@ -8,10 +10,12 @@ function base64url(input: Uint8Array | string): string {
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
-function pemToBytes(pem: string): Uint8Array {
+function pemToBytes(pem: string): Uint8Array<ArrayBuffer> {
   const clean = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   const binary = atob(clean);
-  return Uint8Array.from(binary, c => c.charCodeAt(0));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
 }
 async function secretFingerprint(value: string): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
@@ -44,9 +48,18 @@ function parseFirebaseServiceAccount(raw: string): {
   }
 }
 
+let cachedGoogleToken: { identity: string; token: string; expiresAt: number } | null = null;
+
 async function getGoogleAccessToken(serviceAccount: {
   project_id: string; client_email: string; private_key: string;
 }): Promise<string> {
+  const identity = await secretFingerprint(
+    serviceAccount.project_id + "\\n" + serviceAccount.client_email + "\\n" + serviceAccount.private_key
+  );
+  if (cachedGoogleToken && cachedGoogleToken.identity === identity &&
+      Date.now() < cachedGoogleToken.expiresAt - 60_000) {
+    return cachedGoogleToken.token;
+  }
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64url(JSON.stringify({
@@ -78,6 +91,14 @@ async function getGoogleAccessToken(serviceAccount: {
     console.error("Google OAuth token exchange failed", response.status);
     throw new Error("google_oauth_failed");
   }
+  const expiresIn = Number.isFinite(Number(data.expires_in))
+    ? Math.max(60, Number(data.expires_in))
+    : 3600;
+  cachedGoogleToken = {
+    identity,
+    token: data.access_token,
+    expiresAt: Date.now() + expiresIn * 1000,
+  };
   return data.access_token;
 }
 
@@ -106,12 +127,24 @@ Deno.serve(async (req: Request) => {
     if (!account.project_id || !account.client_email || !account.private_key) {
       return json({ error: "invalid_firebase_service_account" }, 503);
     }
-    const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
-    const supabaseKey = secretKeys.default ?? Object.values(secretKeys)[0] ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    let secretKeys: Record<string, string> = {};
+    const rawSecretKeys = Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}";
+    try {
+      const parsed: unknown = JSON.parse(rawSecretKeys);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        secretKeys = Object.fromEntries(
+          Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === "string")
+        );
+      } else {
+        throw new Error("supabase_secret_keys_invalid");
+      }
+    } catch {
+      return json({ error: "supabase_secret_keys_invalid" }, 503);
+    }
+    const supabaseKey = secretKeys.default ?? secretKeys.service_role ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     if (!supabaseUrl || typeof supabaseKey !== "string") throw new Error("supabase_admin_not_configured");
 
-    const { createClient } = await import("npm:@supabase/supabase-js@2.89.0");
     const admin = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const notificationType = typeof input.data?.type === "string"
       ? input.data.type.trim().toLowerCase()
@@ -139,7 +172,10 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       if (preferencesError) throw preferencesError;
       const preferenceKey = categoryPreference[notificationType] ?? "account_enabled";
-      if (preferences && (preferences.push_enabled === false || preferences[preferenceKey] === false)) {
+      if (preferences && (
+        preferences.push_enabled === false ||
+        preferences[preferenceKey as keyof typeof preferences] === false
+      )) {
         return json({
           sent: 0,
           failed: 0,
@@ -154,34 +190,34 @@ Deno.serve(async (req: Request) => {
     if (!rows?.length) return json({ sent: 0, failed: 0, reason: "no_registered_devices" });
 
     const accessToken = await getGoogleAccessToken(account);
+    const messageData = {
+      ...Object.fromEntries(Object.entries(input.data ?? {})
+        .filter(([k, v]) => /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(k) && typeof v === "string")
+        .slice(0, 10)),
+      title,
+      body,
+    };
     let sent = 0, failed = 0;
-    for (const row of rows) {
-      const response = await fetch(
-        "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(account.project_id) + "/messages:send",
-        {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + accessToken, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: {
-              token: row.token,
-              // Data-only delivery ensures Android's FirebaseMessagingService receives
-              // the push while the app is backgrounded, so it can persist the in-app history
-              // and render the system notification itself.
-              data: {
-                ...Object.fromEntries(Object.entries(input.data ?? {})
-                  .filter(([k, v]) => /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(k) && typeof v === "string")
-                  .slice(0, 10)),
-                title,
-                body,
+    const sendOne = async (row: { token: string }): Promise<boolean> => {
+      try {
+        const response = await fetch(
+          "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(account.project_id) + "/messages:send",
+          {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + accessToken, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: {
+                token: row.token,
+                // Data-only delivery ensures Android's FirebaseMessagingService receives
+                // the push while the app is backgrounded, so it can persist in-app history
+                // and render the system notification itself.
+                data: messageData,
+                android: { priority: "HIGH" },
               },
-              android: { priority: "HIGH" },
-            },
-          }),
-        }
-      );
-      if (response.ok) sent++;
-      else {
-        failed++;
+            }),
+          }
+        );
+        if (response.ok) return true;
         const failure = await response.json().catch(() => ({}));
         const code = failure?.error?.details?.find?.((x: { errorCode?: string }) =>
           x?.errorCode === "UNREGISTERED")?.errorCode;
@@ -189,7 +225,17 @@ Deno.serve(async (req: Request) => {
           await admin.from("user_fcm_tokens").delete().eq("token", row.token);
         }
         console.error("FCM send failed", response.status, failure?.error?.status ?? "unknown");
+        return false;
+      } catch (error) {
+        console.error("FCM send request failed", error instanceof Error ? error.message : "unknown");
+        return false;
       }
+    };
+    // Bound concurrency to avoid serial latency without flooding FCM or Supabase.
+    for (let offset = 0; offset < rows.length; offset += 5) {
+      const outcomes = await Promise.all(rows.slice(offset, offset + 5).map(sendOne));
+      sent += outcomes.filter(Boolean).length;
+      failed += outcomes.length - outcomes.filter(Boolean).length;
     }
     return json({ sent, failed });
   } catch (error) {

@@ -76,6 +76,28 @@ class Elm327ProtocolEngineTest {
         }
     }
 
+    @Test fun toleratesUnsupportedOptionalAdapterFormattingCommand() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\r>",
+            "OK\r>",
+            "?\r>",
+            "OK\r>",
+            "OK\r>",
+            "OK\r>",
+            "41 00 BE 3E B8 13\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel)
+
+        val reply = engine.verifyAdapter()
+
+        assertEquals("0100", reply.command)
+        assertEquals(
+            listOf("ATZ\r", "ATE0\r", "ATL0\r", "ATS0\r", "ATH0\r", "ATSP0\r", "0100\r"),
+            channel.writes
+        )
+        assertEquals("0", engine.verifiedProtocol)
+    }
+
     @Test fun verifiesAdapterOnlyAfterValidVehiclePidResponse() {
         val channel = FakeChannel(listOf(
             "ELM327 v1.5\r>",
@@ -348,4 +370,24 @@ class Elm327ProtocolEngineTest {
         queue.add("41 0C 1A F8\r>")
         assertEquals(listOf("41 0D 2A"), engine.execute("010D").lines)
     }
+    @Test
+    fun oversizedResponseMarksStreamDesynchronizedAndBlocksFollowingCommand() {
+        val channel = FakeChannel(listOf("X".repeat(8_193)))
+        val engine = Elm327ProtocolEngine(channel)
+
+        try {
+            engine.execute("010C")
+            fail("Oversized response must be rejected")
+        } catch (error: StreamDesynchronizedException) {
+            assertTrue(error.message!!.contains("أعد الاتصال"))
+        }
+
+        try {
+            engine.execute("010D")
+            fail("A desynchronized stream must not accept another command")
+        } catch (_: StreamDesynchronizedException) { }
+
+        assertEquals(listOf("010C\r"), channel.writes)
+    }
+
 }

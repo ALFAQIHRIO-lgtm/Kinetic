@@ -82,4 +82,16 @@ class KineticNotificationStoreTest {
             .edit().putString("items", "{not-json").commit()
         assertEquals(0, KineticNotificationStore.list(context).length())
     }
+    @Test
+    fun notificationIdsDoNotCollideForKnownJavaHashCollisionAndRemainStable() {
+        // "FB" and "Ea" have the same String.hashCode() on the JVM.
+        assertEquals("FB".hashCode(), "Ea".hashCode())
+        val first = KineticNotificationIds.idFor(context, "FB")
+        val second = KineticNotificationIds.idFor(context, "Ea")
+
+        assertTrue(first != second)
+        assertEquals(first, KineticNotificationIds.idFor(context, "FB"))
+        assertEquals(second, KineticNotificationIds.idFor(context, "Ea"))
+    }
+
 }

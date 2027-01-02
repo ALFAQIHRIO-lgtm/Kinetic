@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -21,6 +23,52 @@ internal object NotificationDeliveryPolicy {
 
     fun showVisual(mode: String): Boolean = mode != SOUND_ONLY
     fun playSoundOnly(mode: String): Boolean = mode == SOUND_ONLY
+}
+
+object KineticSoundOnlyPlayer {
+    private val lock = Any()
+    @Volatile private var player: MediaPlayer? = null
+
+    fun play(context: Context) {
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+        val next = MediaPlayer()
+        try {
+            next.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            next.setDataSource(context.applicationContext, uri)
+            next.setOnCompletionListener { completed ->
+                synchronized(lock) {
+                    if (player === completed) player = null
+                }
+                completed.release()
+            }
+            next.setOnErrorListener { failed, _, _ ->
+                synchronized(lock) {
+                    if (player === failed) player = null
+                }
+                failed.release()
+                true
+            }
+            next.prepare()
+            synchronized(lock) {
+                player?.let { previous ->
+                    try { previous.stop() } catch (_: Exception) { }
+                    previous.release()
+                }
+                player = next
+                next.start()
+            }
+        } catch (_: Exception) {
+            synchronized(lock) {
+                if (player === next) player = null
+            }
+            try { next.release() } catch (_: Exception) { }
+        }
+    }
 }
 
 class KineticFirebaseMessagingService : FirebaseMessagingService() {
@@ -49,17 +97,10 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         sendBroadcast(Intent(KineticNotificationStore.ACTION).setPackage(packageName))
 
         when (mode) {
-            NotificationDeliveryPolicy.SOUND_ONLY -> playSoundOnly()
+            NotificationDeliveryPolicy.SOUND_ONLY -> KineticSoundOnlyPlayer.play(applicationContext)
             NotificationDeliveryPolicy.VISUAL_SILENT -> showNotification(safeTitle, safeBody, stored.optString("id"), route, silent = true)
             else -> showNotification(safeTitle, safeBody, stored.optString("id"), route, silent = false)
         }
-    }
-
-    private fun playSoundOnly() {
-        try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
-            RingtoneManager.getRingtone(applicationContext, uri)?.play()
-        } catch (_: Exception) { }
     }
 
     private fun showNotification(title: String, body: String, notificationId: String, route: String, silent: Boolean) {
@@ -68,7 +109,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId, if (silent) "Kinetic Car — صامت" else "Kinetic Car",
-                NotificationManager.IMPORTANCE_HIGH
+                if (silent) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Kinetic Car remote notifications"
                 if (silent) setSound(null, null)
@@ -81,7 +122,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         val pending = launch?.let {
-            PendingIntent.getActivity(this, notificationId.hashCode(), it,
+            PendingIntent.getActivity(this, KineticNotificationIds.idFor(this, notificationId), it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
         val notification = NotificationCompat.Builder(this, channelId)
@@ -92,13 +133,13 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .apply { if (pending != null) setContentIntent(pending) }
             .build()
-        manager.notify(notificationId.hashCode(), notification)
+        manager.notify(KineticNotificationIds.idFor(this, notificationId), notification)
     }
 
     companion object {
         const val CHANNEL_ID = "kinetic_general_notifications"
         private const val SOUND_CHANNEL_ID = "kinetic_fcm_sound"
-        private const val SILENT_CHANNEL_ID = "kinetic_fcm_silent"
+        private const val SILENT_CHANNEL_ID = "kinetic_fcm_silent_v2"
         private const val PREFERENCES = "kinetic_fcm"
         private const val KEY_TOKEN = "fcm_token"
         private const val KEY_UPDATED = "fcm_token_updated_at"

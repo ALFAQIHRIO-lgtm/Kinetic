@@ -12,9 +12,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Kinetic Car">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <style>
 :root{
   color-scheme:dark;
@@ -3199,7 +3196,23 @@ function itemState(v, c) {
   const mo = ov.months > 0 ? ov.months : c.mo;
   const next = last !== null && dist ? last + dist : null;
   const rem = next === null ? null : next - v.current;
-  const dueDate = at ? (mo ? addM(at, mo) : dist ? addM(at, Math.max(1, Math.round(dist / Math.max(1, toU(v, 1000))))) : null) : null;
+  const readings = [...(v.readings || [])]
+    .filter(reading => Number.isFinite(+reading.t) && Number.isFinite(+reading.odo))
+    .sort((a, b) => a.t - b.t);
+  const firstRateReading = readings.find(reading => readings.length && readings[readings.length - 1].t - reading.t >= 7 * DAY);
+  const latestRateReading = readings[readings.length - 1];
+  const rateDays = firstRateReading && latestRateReading
+    ? (latestRateReading.t - firstRateReading.t) / DAY
+    : 0;
+  const monthlyDistance = firstRateReading && latestRateReading && rateDays >= 7 &&
+    latestRateReading.odo > firstRateReading.odo
+      ? ((latestRateReading.odo - firstRateReading.odo) / rateDays) * 30.4375
+      : 0;
+  const dueDate = at ? (mo
+    ? addM(at, mo)
+    : dist && monthlyDistance > 0
+      ? addM(at, Math.max(1, Math.round(dist / monthlyDistance)))
+      : null) : null;
   const days = at && mo && dueDate ? Math.ceil((dueDate - Date.now()) / DAY) : null;
   const soonRatio = linked ? 0.2 : 0.12;
   const st = (rem === null && days === null)
@@ -3245,10 +3258,20 @@ function docDaysLabel(t) {
 }
 
 function healthScore(v) {
+  const now = Date.now();
   const o = oilInfo(v);
-  const docsSoon = Object.values(v.docs).filter(d => d && (d - Date.now()) <= 30 * DAY).length;
-  const urgentTasks = maintTasks(v).filter(x => x.urgent && x.recorded).length;
-  return Math.max(0, 100 - (o.over ? 35 : o.soon ? 15 : 0) - urgentTasks * 8 - docsSoon * 15);
+  const documents = Object.values(v.docs).filter(d => Number.isFinite(+d) && +d > 0).map(Number);
+  const expiredDocuments = documents.filter(d => d < now).length;
+  const soonDocuments = documents.filter(d => d >= now && d - now <= 30 * DAY).length;
+  const tasks = maintTasks(v).filter(task => task.recorded);
+  const dueTasks = tasks.filter(task => task.due).length;
+  const soonTasks = tasks.filter(task => task.urgent && !task.due).length;
+  return Math.max(
+    0,
+    100 - (o.over ? 35 : o.soon ? 15 : 0) -
+      dueTasks * 8 - soonTasks * 4 -
+      expiredDocuments * 15 - soonDocuments * 8
+  );
 }
 
 function fuelEconomy(v) {
@@ -4766,10 +4789,13 @@ function maintItem(v, c, back) {
     onclick: () => {
       const o = v.customIntervals[c.id] || {};
       showForm(L('تخصيص الفترة', 'Custom interval'), [
-        { key: 'mi', label: L('أميال (0 = افتراضي)', 'Miles (0 = default)'), type: 'number', value: String(o.mi || 0) },
+        { key: 'mi', label: L('المسافة (' + u(v) + ') (0 = افتراضي)', 'Distance (' + u(v) + ') (0 = default)'), type: 'number', value: String(o.mi ? toU(v, o.mi) : 0) },
         { key: 'months', label: L('أشهر (0 = افتراضي)', 'Months (0 = default)'), type: 'number', value: String(o.months || 0) }
       ], me, r => {
-        if (r.mi || r.months) v.customIntervals[c.id] = r;
+        const enteredDistance = Math.max(0, Number(r.mi) || 0);
+        const storedMiles = v.unit === 'MI' ? enteredDistance : enteredDistance / KM_PER_MI;
+        const months = Math.max(0, Number(r.months) || 0);
+        if (storedMiles || months) v.customIntervals[c.id] = { mi: storedMiles, months };
         else delete v.customIntervals[c.id];
         save();
         me();
@@ -5788,7 +5814,7 @@ function vaultManagementScreen() {
         return;
       }
       enable.disabled = true;
-      window.KineticBiometric.enroll(kcVaultSecret);
+      window.KineticBiometric.enroll(kcVaultSecret, AR ? 'ar' : 'en');
     };
   }
   el('p', L('كلمة مرور الخزنة تظل متاحة كطريقة بديلة. تغيير البصمة أو حذفها من الهاتف لا يحذف بيانات مركباتك.', 'The vault password remains available as a fallback. Changing or removing fingerprints on the phone does not delete vehicle data.'), card, 'note-text');
@@ -6254,7 +6280,7 @@ function settingsNotificationDiagnostics(returnTo = home) {
     test.onclick = () => {
       try {
         if (!window.KineticNative || typeof window.KineticNative.scheduleLocalReminderDiagnosticTest !== 'function') throw new Error(L('يتطلب هذا الاختبار إصدار Android Preview المحدّث.','This test requires the updated Android Preview build.'));
-        const result = JSON.parse(window.KineticNative.scheduleLocalReminderDiagnosticTest());
+        const result = JSON.parse(window.KineticNative.scheduleLocalReminderDiagnosticTest(AR ? 'ar' : 'en'));
         if (result.status === 'scheduled') status.textContent = L('تمت جدولة اختبار مستقل بعد 45 ثانية. اخرج إلى الشاشة الرئيسية واترك التطبيق في الخلفية حتى يصل الإشعار. قد تؤثر قيود Android أو أذونات النظام في التنفيذ.','A standalone test is scheduled for 45 seconds. Return to the home screen and leave the app in the background until it arrives. Android restrictions or system permissions may affect delivery.');
         else if (result.status === 'permission_required') status.textContent = L('إذن إشعارات Android غير ممنوح. فعّله ثم أعد الاختبار.','Android notification permission is not granted. Enable it and retry.');
         else if (result.status === 'notifications_disabled') status.textContent = L('إشعارات التطبيق معطّلة من إعدادات Android.','App notifications are disabled in Android settings.');
@@ -6329,7 +6355,8 @@ function parseVoice(v, raw) {
   const nums = (s.match(/\d+(\.\d+)?/g) || []).map(Number);
   const pick = re => { const m = s.match(re); return m ? +m[1] : null; };
   const cost = pick(/(\d+(?:\.\d+)?)\s*(?:دينار|دنانير|دولار|ريال|جنيه)/) ?? pick(/(?:بسعر|بقيمة|تكلفة|ب)\s*(\d+(?:\.\d+)?)/) ?? pick(/(?:oil\s*change|cost|for)\s*(\d+(?:\.\d+)?)(?!\d)/i) ?? pick(/lit(?:er|re)s?\s+(\d+(?:\.\d+)?)/i) ?? 0;
-  const odo = nums.find(n => n >= 1000 && n !== cost) ?? null;
+  const explicitOdo = pick(/(?:العداد|قراءة العداد|odometer|mileage)\s*(?:هو|يساوي|is|:)?\s*(\d+(?:\.\d+)?)/i);
+  const odo = explicitOdo ?? nums.find(n => n >= 1000 && n !== cost) ?? null;
   const at = odo ?? v.current;
   const big = at - v.current > 5000 ? '\n' + L('⚠️ الفرق كبير، تأكد من الرقم', '⚠️ Large jump — double-check') : '';
 
@@ -6353,8 +6380,20 @@ function parseVoice(v, raw) {
       run: () => {
         if (at > v.current) setOdo(v, at);
         const prev = [v.lastService, v.lastDate];
+        const changedAt = Date.now();
         v.lastService = at;
-        v.lastDate = Date.now();
+        v.lastDate = changedAt;
+        const previousOil = v.maintenanceItems?.oil || {};
+        v.maintenanceItems = {
+          ...v.maintenanceItems,
+          oil: {
+            ...previousOil,
+            lastOdo: at,
+            installedAt: changedAt,
+            cost,
+            history: [...(previousOil.history || []), { t: changedAt, odo: at, cost, note: '' }].slice(-15)
+          }
+        };
         addLog(v, 'Oil change', at, cost).prev = prev;
       }
     };
@@ -6553,7 +6592,7 @@ function kcVaultGate() {
     const bioLogin = el('button', L('الدخول بالبصمة','Unlock with biometrics'), card, 'btn ghost');
     bioLogin.style.width='100%'; bioLogin.style.marginTop='10px';
     bioLogin.disabled = !biometricStatus.available;
-    bioLogin.onclick = () => { bioLogin.disabled=true; window.KineticBiometric.authenticate(); };
+    bioLogin.onclick = () => { bioLogin.disabled=true; window.KineticBiometric.authenticate(AR ? 'ar' : 'en'); };
     if (!biometricStatus.available) el('p', L('البصمة غير متاحة مؤقتاً. استخدم كلمة المرور للمتابعة.','Biometrics are temporarily unavailable. Use your password to continue.'), card, 'note-text');
   }
 
@@ -6886,13 +6925,7 @@ const KC_OBD2 = (() => {
     state.supportedPids.clear();
     throw new Error('انتهت مهلة تهيئة قارئ OBD2 عبر Bluetooth Classic وتم إيقاف محاولة الاتصال.');
   }
-  async function connectClassic(address) {
-    if(!window.KineticNative) throw new Error('الاتصال الأصلي متاح داخل تطبيق Kinetic Android فقط.');
-    const started=JSON.parse(window.KineticNative.connectClassic(address));
-    if(!started.accepted) throw new Error(started.error||'تعذر بدء اتصال Bluetooth Classic.');
-    return waitForClassicSession(address);
-  }
-  async function connectPairedClassic(handle, displayName) {
+async function connectPairedClassic(handle, displayName) {
     if(!window.KineticNative || typeof window.KineticNative.connectPairedClassic!=='function')
       throw new Error('الاتصال بجهاز مقترن غير متاح في مكوّن Bluetooth الأصلي.');
     const started=JSON.parse(window.KineticNative.connectPairedClassic(String(handle||'')));
@@ -7003,7 +7036,7 @@ const KC_OBD2 = (() => {
     state.connected=false; state.server=null; state.characteristic=null; state.notifyChar=null; state.readChar=null;
     state.supportedPids.clear(); rx=''; notifyHandler=null;
   }
-  return {state,connect,connectClassic,connectPairedClassic,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
+  return {state,connect,connectPairedClassic,disconnect,readCodes,readAllCodes,liveData,freezeFrame,clearCodes,describe,decodeDtc,decodeDtcResponse,parseHex,parsePidResponse,parseSupportedPids};
 })();
 
 function obd2Screen(v, back = () => carScreen(v)) {
@@ -7296,16 +7329,7 @@ boot();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', updateNetworkStatus, { once: true });
   else updateNetworkStatus();
 
-  // Service worker is an optional static-shell enhancement only.
-  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(registration => {
-      // Ask the browser to check for a newer shell; do not force-reload the app.
-      if (navigator.onLine && registration.update) registration.update().catch(() => {});
-    }).catch(() => {
-      // The app remains usable without PWA/offline installation support.
-    });
-  }, { once: true });
+  // Native Android assets intentionally omit PWA-only manifest, icon, and service-worker resources.
 })();
 </script>
 </body>

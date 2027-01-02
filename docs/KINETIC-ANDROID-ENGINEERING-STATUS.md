@@ -1,17 +1,17 @@
 # Kinetic Car — Android Engineering Status
 
-**Document status:** Active engineering record — aligned with stable release V6.0.1  
-**Current Android release:** `V6.0.1` (`versionCode` 17)  
-**Current main commit:** `bee8654dfe6df7f35c8e7e426a1ed1f9254169c4`  
-**Latest Android CI:** [Run #437](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53220241080) — successful  
+**Document status:** Active engineering record — V6.0.1 audit branch candidate  
+**Current Android release candidate on this branch:** `V6.0.1` (`versionCode` 18)  
+**Current main baseline:** `V6.0.1` (`versionCode` 17); this draft branch is not merged.  
+**Latest Android CI:** [PR #102 checks](https://github.com/ALFAQIHRIO-lgtm/Kinetic/pull/102) — pending final validation  
 **Repository:** `ALFAQIHRIO-lgtm/Kinetic`  
 **Historical device-tested baseline:** Build #377 — `V6.0.0-beta.349` (`versionCode` 15); retained below as historical acceptance evidence.
 
 ## 1. Purpose and scope
 
-This document records the Android-native diagnostic foundation implemented in Kinetic Car, the automated evidence available, and the capabilities that remain unverified. It is an engineering status record, 
+This document records the Android-native diagnostic foundation implemented in Kinetic Car, the automated evidence available, and the capabilities that remain unverified. It is an engineering status record for the V6.0.1 audit branch.
 
-The Android work is additive to the existing application. V6.0.1 is the current stable source baseline on `main`. Build #377 and earlier PR references in this document are historical engineering evidence, not current release identifiers.
+The Android work is additive to the existing application. V6.0.1 remains the stable source baseline on `main`; this draft branch advances the Android candidate to V6.0.1. Build #377 and earlier PR references in this document are historical engineering evidence, not current release identifiers.
 
 ## 2. Current implementation
 
@@ -24,7 +24,7 @@ The repository contains an Android Gradle application module:
 - Compile / target SDK: 35
 - Minimum SDK: 26
 - Java toolchain in CI: JDK 17
-- Android version: `V6.0.1` (`versionCode` 17)
+- Android version on this branch: `V6.0.1` (`versionCode` 18); `main` remains V6.0.1 until merge
 - Stable application ID: `com.kineticcar.app` (`namespace`: `com.kineticcar.app`)
 - Debug preview application ID suffix: `.preview574.test165`
 
@@ -86,7 +86,7 @@ The command gate is intentionally strict: `canSendDiagnosticCommands` is true on
 
 ## 5. Android Bluetooth permissions and UI
 
-The Android manifest includes legacy Bluetooth permissions with their SDK bounds and the Android 12+ connect permission. The current Android launcher hosts the app-owned Kinetic web UI in a restricted WebView. The Android bridge can list already-paired Classic devices and initiate a standard SPP connection. The ELM327 protocol handshake must complete before the session becomes ready. A paired-device listing alone does not prove adapter compatibility.
+The Android manifest retains the Bluetooth permissions needed for paired Classic device access and Android 12+ Bluetooth Connect. Unused BLE scanning and location permissions were removed because BLE discovery is not exposed by the current bridge. The Android launcher hosts the app-owned Kinetic web UI in a restricted WebView. The Android bridge lists already-paired Classic devices and initiates standard SPP connections. The ELM327 protocol handshake must complete before the session becomes ready. A paired-device listing alone does not prove adapter compatibility.
 
 The user interface reports session/transport states and does not fabricate live vehicle data or DTC results.
 
@@ -94,19 +94,25 @@ The user interface reports session/transport states and does not fabricate live 
 
 GitHub Actions workflow: `.github/workflows/android-build.yml`
 
-The workflow uses JDK 17 and Android SDK 35 and runs:
+The workflow uses JDK 17 and Android SDK 35 and now runs:
 
-1. `:app:testDebugUnitTest`
-2. `:app:assembleDebug`
-3. Debug APK artifact upload.
+1. Deno type-check and lint for all three FCM Edge Functions.
+2. Android/WebView version metadata consistency check.
+3. WebView zoom, Android asset, light-theme and OBD decoder JavaScript regression tests.
+4. `:app:lintDebug`.
+5. `:app:testDebugUnitTest`.
+6. `:app:assembleDebug` and debug APK artifact upload.
+7. Release APK assembly and signature/manifest verification when release-signing secrets are available.
 
-### Latest verified run
+### Historical verified run (not V6.0.1)
 
 - Run: [Android build #55](https://github.com/ALFAQIHR-lgtm/Kinetic/actions/runs/52187893807)
 - Commit: `b9e651c09285c45c3456e9e65103559e2e9b67c8`
 - Result: **success**
 - Verified steps: diagnostic session JVM unit tests, debug APK assembly and artifact upload.
 - Artifact: `KineticCar-debug-apk` (approximately 1.31 MB).
+
+The historical run above is not evidence that the current V6.0.1 audit branch passes. Current branch validation is tracked by PR #102.
 
 ### Test coverage represented in this branch
 
@@ -138,7 +144,7 @@ Before treating the ELM327-compatible OBD2 path as field-validated:
 |---|---|
 | Android Gradle project and native launcher | Implemented; latest verified CI build passes |
 | Android WebView host for the packaged Kinetic UI | Implemented in source; physical-device validation pending |
-| Paired Bluetooth device inventory | Native foundation exists; not exposed through the WebView bridge |
+| Paired Bluetooth device inventory | Exposed through the native WebView bridge; paired Classic devices only |
 | Generic RFCOMM transport abstraction | Implemented |
 | Asynchronous connection manager | Implemented |
 | Timeout, cancellation and stale-callback protections | Implemented with JVM tests |
@@ -159,7 +165,7 @@ The trusted local WebView exposes a versioned native bridge named `KineticNative
 - opaque local-reminder schedule synchronization and diagnostics;
 - native backup file open/save handoff;
 - FCM token status and refresh;
-- paired Bluetooth Classic device listing, permission requests, connection and disconnection;
+- paired Bluetooth Classic device listing, Bluetooth Connect permission requests, connection and disconnection;
 - diagnostic command execution through the native ELM327 protocol engine, gated by a verified `SESSION_READY` state;
 - a native confirmation step for the destructive Mode 04 clear-codes operation.
 
@@ -180,7 +186,7 @@ The bridge does not expose arbitrary socket access, caller-selected UUIDs, raw t
 - The current Android bridge supports paired Bluetooth Classic SPP connection and routes diagnostic requests through the native ELM327 protocol engine.
 - Diagnostic commands are rejected until the adapter handshake/protocol verification succeeds and the session reaches `SESSION_READY`.
 - Clearing DTCs requires an explicit native confirmation and a short-lived approval token.
-- BLE native connection is not implemented in the current bridge.
+- BLE discovery and connection are not exposed by the current bridge; unused native BLE scan code and scan/location permissions were removed in the V6.0.1 audit branch.
 - Do not infer compatibility with every adapter or vehicle ECU from a successful generic ELM327 handshake.
 
 ## 14. Build #317 verification and next regression gates
@@ -200,11 +206,12 @@ The user's visual approval does not by itself validate every Bluetooth adapter, 
 - Follow-up hardening now aborts protocol fallback after a missing prompt/stream desynchronization and moves the FCM test cooldown to a database-backed atomic RPC. The migration and Edge Function changes are **not deployed**; they require migration review, deployment approval and integration verification.
 
 
-## 16. V6.0.1 current release alignment
+## 16. V6.0.1 audit branch alignment
 
-- Stable Android `versionName`: `V6.0.1`.
-- Stable Android `versionCode`: `17`.
-- Stable package / namespace: `com.kineticcar.app`.
-- Current `main` commit: `bee8654dfe6df7f35c8e7e426a1ed1f9254169c4`.
-- Android CI Run #437 passed: https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53220241080.
-- V6.0.0-beta.349 / Build #377 details above are retained solely as historical test evidence and must not be presented as the current release version.
+- Stable `main` baseline: `V6.0.1`, `versionCode 17`.
+- Draft Android candidate on `fix/v6.0.1-audit-hardening`: `V6.0.1`, `versionCode 18`.
+- Stable package / namespace remains `com.kineticcar.app`.
+- The branch adds Android bridge, ELM327 stream, reminder, notification, backup, biometric, maintenance and FCM hardening.
+- CI checks for the current branch are tracked in [PR #102](https://github.com/ALFAQIHR-lgtm/Kinetic/pull/102). Do not describe the candidate as validated until the latest run completes successfully.
+- The FCM cooldown-release migration is repository code only; it has not been deployed to Supabase and requires staging/concurrency verification.
+- V6.0.0-beta.349 / Build #377 details above remain historical test evidence and must not be presented as the current release.
