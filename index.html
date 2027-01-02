@@ -4042,10 +4042,8 @@ function home() {
   el('p', 'KINETIC CAR • Vehicle care, simplified', app, 'legal');
 }
 
-function vehicleNowAssistant(v, back) {
-  app.textContent = '';
-  scrollTo(0, 0);
-  renderTopBar(L('مساعد Kinetic الذكي', 'Kinetic Smart Assistant'), back);
+function vehicleNowAssistant(v, back, embedded = false) {
+  if (!embedded) { app.textContent = ''; scrollTo(0, 0); renderTopBar(L('مساعد Kinetic الذكي', 'Kinetic Smart Assistant'), back); }
   const intro = el('section', null, app, 'card');
   el('div', L('مساعدك المرتبط بالمركبة المختارة', 'Your assistant for the selected vehicle'), intro, 'card-title');
   el('p', L('يمكنك الاستفسار عن بيانات الزيت والوثائق المسجلة لهذه السيارة.', 'Ask about the oil and document records for this vehicle.'), intro, 'note-text');
@@ -4064,7 +4062,7 @@ function vehicleNowAssistant(v, back) {
     b.onclick = () => { output.textContent = response; };
   };
   ask(L('كم تبقى على تغيير الزيت؟', 'How long until the oil change?'),
-    oil.left <= 0 ? L('موعد تغيير الزيت مستحق أو متأخر. سجّل تغيير الزيت بعد تنفيذه لتحديث المؤشر.', 'The oil change is due or overdue. Record the change after servicing to update the indicator.')
+    !(v.lastDate || Number(v.lastService) > 0) ? L('لم يتم تسجيل تغيير زيت لهذه المركبة بعد.', 'No oil change has been recorded for this vehicle yet.') : oil.left <= 0 ? L('موعد تغيير الزيت مستحق أو متأخر. سجّل تغيير الزيت بعد تنفيذه لتحديث المؤشر.', 'The oil change is due or overdue. Record the change after servicing to update the indicator.')
       : L('المتبقي المقدر: ' + fmt(oil.left) + ' ' + u(v) + ' (' + fmt(100 - oil.pct) + '% من الفترة).', 'Estimated remaining: ' + fmt(oil.left) + ' ' + u(v) + ' (' + fmt(100 - oil.pct) + '% of the interval).'));
   ask(L('ما حالة وثائقي؟', 'What is my document status?'),
     docs.map(([key, label]) => { const d=docDaysLabel(v.docs[key]); return label + ': ' + (d.days===null ? L('لم يُسجل تاريخ الانتهاء', 'expiry date not recorded') : d.days<0 ? L('منتهية منذ ', 'expired ') + (-d.days) + L(' يوم', ' days') : d.days===0 ? L('تنتهي اليوم', 'expires today') : L('متبقي ', '') + d.days + L(' يوم', ' days remaining')); }).join(' • '));
@@ -4139,7 +4137,7 @@ function vehicleNowScreen(v, back = home) {
   const docsCard=el('section',null,app,'card');
   el('div',L('الوثائق','Documents'),docsCard,'card-title');
   [['insurance',L('التأمين','Insurance')],['inspection',L('الفحص الفني','Technical inspection')],['registration',L('الرخصة','Registration')]].forEach(([key,label])=>{const info=docDaysLabel(v.docs[key]);const row=el('div',null,docsCard,'info-row');el('span',label,row);el('b',info.days===null?L('غير محدد','Not set'):info.text,row);});
-  vehicleNowAssistant(v,back);
+  vehicleNowAssistant(v,back,true);
 }
 
 function openObd2FromHome() {
