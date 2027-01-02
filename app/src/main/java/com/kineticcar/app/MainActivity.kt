@@ -28,6 +28,7 @@ import android.widget.TextView
 import org.json.JSONObject
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
+import java.util.concurrent.Executors
 
 private class EdgeSwipeWebView(
     context: Context,
@@ -112,6 +113,7 @@ class MainActivity : FragmentActivity() {
     private val backupOpenRequestCode = 7404
     private var systemBackCallback: OnBackInvokedCallback? = null
     private var pendingBackupContent: String? = null
+    private val backupIoExecutor = Executors.newSingleThreadExecutor()
     private var pendingNotificationRoute: String? = null
     private var pendingNotificationId: String? = null
 
@@ -392,37 +394,47 @@ class MainActivity : FragmentActivity() {
         if (requestCode == backupSaveRequestCode) {
             val content = pendingBackupContent
             pendingBackupContent = null
-            val success = resultCode == RESULT_OK && data?.data != null && content != null && try {
-                contentResolver.openOutputStream(data.data!!, "w")?.bufferedWriter(Charsets.UTF_8)?.use { it.write(content) } ?: throw IllegalStateException("Unable to open destination")
-                true
-            } catch (_: Exception) { false }
-            notifyBackupSaveResult(success)
+            val destination = data?.data
+            if (resultCode != RESULT_OK || destination == null || content == null) {
+                notifyBackupSaveResult(false)
+                return
+            }
+            backupIoExecutor.execute {
+                val success = try {
+                    contentResolver.openOutputStream(destination, "w")?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(content)
+                    } ?: throw IllegalStateException("Unable to open destination")
+                    true
+                } catch (_: Exception) { false }
+                runOnUiThread { notifyBackupSaveResult(success) }
+            }
             return
         }
         if (requestCode == backupOpenRequestCode) {
-            if (resultCode != RESULT_OK || data?.data == null) {
+            val source = data?.data
+            if (resultCode != RESULT_OK || source == null) {
                 notifyBackupOpenResult(null)
                 return
             }
-            val content = try {
-                contentResolver.openInputStream(data.data!!)?.use { input ->
-                    // Enforce the limit while reading so a huge file cannot exhaust memory.
-                    val out = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        if (out.size() + count > 10 * 1024 * 1024) {
-                            throw IllegalStateException("Backup exceeds 10 MB")
+            backupIoExecutor.execute {
+                val content = try {
+                    contentResolver.openInputStream(source)?.use { input ->
+                        // Enforce the limit while reading so a huge file cannot exhaust memory.
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            if (out.size() + count > 10 * 1024 * 1024) {
+                                throw IllegalStateException("Backup exceeds 10 MB")
+                            }
+                            out.write(buffer, 0, count)
                         }
-                        out.write(buffer, 0, count)
-                    }
-                    String(out.toByteArray(), Charsets.UTF_8)
-                } ?: throw IllegalStateException("Unable to read selected backup")
-            } catch (_: Exception) {
-                null
+                        String(out.toByteArray(), Charsets.UTF_8)
+                    } ?: throw IllegalStateException("Unable to read selected backup")
+                } catch (_: Exception) { null }
+                runOnUiThread { notifyBackupOpenResult(content) }
             }
-            notifyBackupOpenResult(content)
             return
         }
         if (requestCode != fileChooserRequestCode) return
