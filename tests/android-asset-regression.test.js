@@ -39,8 +39,10 @@ assert.doesNotMatch(html, /function servicesScreen\s*\(/,
   'The redundant Services screen must be removed');
 assert.doesNotMatch(html, /key:'services'[\s\S]{0,160}label:L\('الخدمات','Services'\)/,
   'The redundant Services destination must not appear in primary navigation');
-assert.match(html, /function addMainNavigation\(activeKey\)[\s\S]*?\{key:'vehicles'[\s\S]*?\{key:'home'[\s\S]*?\{key:'notifications'[\s\S]*?\{key:'reports'/,
-  'Primary navigation must retain vehicles, home, notifications, and reports');
+const mainNavigation = html.match(/function addMainNavigation\(activeKey\)[\s\S]*?\n\}/)?.[0] || '';
+const navOrder = ['vehicles', 'notifications', 'home', 'reports', 'settings'].map(key => mainNavigation.indexOf(`{key:'${key}'`));
+assert.ok(navOrder.every((position, index) => position >= 0 && (index === 0 || position > navOrder[index - 1])),
+  'Primary navigation must place Home in the exact center between the other four destinations');
 for (const feature of ['function preTrip(', 'function docsScreen(', 'function partsScreen(', 'function maintGate(', 'function obd2Screen(']) {
   assert.ok(html.includes(feature), `Removing Services must preserve ${feature}`);
 }
