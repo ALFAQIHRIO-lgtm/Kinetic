@@ -242,7 +242,7 @@ class KineticWebBridge(
      */
     @JavascriptInterface
     fun rotateFcmTokenForDiagnostics(): String {
-        if (!BuildConfig.DEBUG) return "unavailable"
+        if ((activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return "unavailable"
         return try {
             FirebaseMessaging.getInstance().deleteToken()
                 .addOnSuccessListener {
