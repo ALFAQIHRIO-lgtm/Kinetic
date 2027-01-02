@@ -466,7 +466,7 @@ class KineticWebBridge(
 
     @JavascriptInterface
     fun requestClearCodesConfirmation(): String {
-        clearCodesApprovalExpiresAt = 0L
+        synchronized(diagnosticCommandLock) { clearCodesApprovalExpiresAt = 0L }
         activity.runOnUiThread {
             if (activity.isFinishing || activity.isDestroyed) {
                 onClearCodesConfirmation(false)
@@ -477,7 +477,9 @@ class KineticWebBridge(
                 .setMessage("سيُرسل أمر Mode 04 إلى وحدة التحكم وقد يمسح Freeze Frame وبيانات الجاهزية. هل تريد المتابعة؟")
                 .setNegativeButton("إلغاء") { _, _ -> onClearCodesConfirmation(false) }
                 .setPositiveButton("تأكيد المسح") { _, _ ->
-                    clearCodesApprovalExpiresAt = SystemClock.elapsedRealtime() + 60_000L
+                    synchronized(diagnosticCommandLock) {
+                        clearCodesApprovalExpiresAt = SystemClock.elapsedRealtime() + 60_000L
+                    }
                     onClearCodesConfirmation(true)
                 }
                 .setOnCancelListener { onClearCodesConfirmation(false) }
