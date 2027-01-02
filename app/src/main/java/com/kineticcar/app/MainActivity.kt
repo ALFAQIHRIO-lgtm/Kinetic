@@ -150,6 +150,7 @@ class MainActivity : FragmentActivity() {
     private val trustedHost = "appassets.androidplatform.net"
     private val trustedPrefix = "https://$trustedHost/assets/kinetic/"
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag") // API 33+ uses RECEIVER_NOT_EXPORTED; older releases do not expose receiver flags.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingBackupFilePath = savedInstanceState?.getString(STATE_PENDING_BACKUP_FILE_PATH)
