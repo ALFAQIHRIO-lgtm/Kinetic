@@ -12,27 +12,27 @@ const gradleVersion = gradle.match(/versionName = "([^"]+)"/);
 assert.ok(appVersion && gradleVersion, 'Android and WebView version metadata must exist');
 assert.equal(appVersion[1], gradleVersion[1], 'Android and WebView versions must match');
 
-assert.doesNotMatch(html, /KineticNative\\.connectClassic\\s*\\(/,
+assert.doesNotMatch(html, /KineticNative\.connectClassic\s*\(/,
   'The legacy raw-address Classic Bluetooth bridge must not be exposed');
-assert.match(html, /KineticNative\\.connectPairedClassic\\s*\\(/,
+assert.match(html, /KineticNative\.connectPairedClassic\s*\(/,
   'The opaque paired-device handle path must remain available');
-assert.doesNotMatch(html, /manifest\\.webmanifest|apple-touch-icon-180\\.png|icon-192\\.png|serviceWorker\\.register\\s*\\(/,
+assert.doesNotMatch(html, /manifest\.webmanifest|apple-touch-icon-180\.png|icon-192\.png|serviceWorker\.register\s*\(/,
   'Native Android assets must not request missing PWA-only resources');
 
-assert.match(html, /Distance \\(' \\+ u\\(v\\) \\+ '\\)/,
+assert.match(html, /Distance \(' \+ u\(v\) \+ '\)/,
   'Custom maintenance intervals must use the selected odometer unit');
 assert.match(html, /monthlyDistance/,
   'Distance-based due dates must use the vehicle reading history');
-assert.match(html, /expiredDocuments[\\s\\S]*soonDocuments/,
+assert.match(html, /expiredDocuments[\s\S]*soonDocuments/,
   'Health score must distinguish expired documents from upcoming documents');
 assert.match(html, /explicitOdo/,
   'Voice odometer parsing must support explicitly labeled readings below 1000');
-assert.match(html, /previousOil[\\s\\S]*history:/,
+assert.match(html, /previousOil[\s\S]*history:/,
   'Voice oil-change records must update the maintenance history');
 
-assert.match(html, /scheduleLocalReminderDiagnosticTest\\(AR \\? 'ar' : 'en'\\)/,
+assert.match(html, /scheduleLocalReminderDiagnosticTest\(AR \? 'ar' : 'en'\)/,
   'The local reminder diagnostic test must follow the selected language');
-assert.match(html, /KineticBiometric\\.authenticate\\(AR \\? 'ar' : 'en'\\)/,
+assert.match(html, /KineticBiometric\.authenticate\(AR \? 'ar' : 'en'\)/,
   'Native biometric prompts must follow the selected language');
 
 console.log('ok Android asset regression guards cover version, Bluetooth, maintenance, voice, and localization');
