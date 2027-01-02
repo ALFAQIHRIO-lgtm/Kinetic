@@ -79,14 +79,30 @@ Deno.serve(async (req: Request) => {
       return json({ error: "unauthorized" }, 401);
     }
 
-    // Claim the per-user cooldown in PostgreSQL. Use REST directly so new
-    // sb_secret_* keys are sent only as apikey; legacy JWT service_role keys
-    // additionally need the Authorization bearer header.
+    // Check for a registered device before claiming the cooldown. A user with
+    // no target device should be able to retry after registering one immediately.
     const rateLimitHeaders: Record<string, string> = {
       apikey: serviceKey,
       "Content-Type": "application/json",
     };
     if (legacyServiceKey) rateLimitHeaders.Authorization = "Bearer " + serviceKey;
+    const devicesResponse = await fetch(
+      supabaseUrl + "/rest/v1/user_fcm_tokens?user_id=eq." + encodeURIComponent(userId) + "&select=token&limit=1",
+      { method: "GET", headers: rateLimitHeaders },
+    );
+    if (!devicesResponse.ok) {
+      console.error("FCM test device lookup failed", devicesResponse.status);
+      return json({ error: "device_lookup_unavailable" }, 503);
+    }
+    const registeredDevices: unknown = await devicesResponse.json().catch(() => null);
+    if (!Array.isArray(registeredDevices)) {
+      return json({ error: "device_lookup_unavailable" }, 503);
+    }
+    if (registeredDevices.length === 0) {
+      return json({ sent: 0, failed: 0, reason: "no_registered_devices" });
+    }
+
+    // Claim the per-user cooldown atomically in PostgreSQL.
     const rateLimitResponse = await fetch(
       supabaseUrl + "/rest/v1/rpc/claim_fcm_test_rate_limit",
       {
