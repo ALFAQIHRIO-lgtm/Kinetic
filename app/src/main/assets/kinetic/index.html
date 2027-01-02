@@ -3708,13 +3708,6 @@ function renderTopBar(titleText, back, { isHome = false, showSettings = isHome }
   }
 
   const actions = el('div', null, bar, 'topbar-actions');
-  if (showSettings && !isHome && titleText !== L('الإعدادات', 'Settings')) {
-    const settingsBtn = el('button', '⚙️', actions, 'icon-btn');
-    settingsBtn.type = 'button';
-    settingsBtn.title = L('الإعدادات', 'Settings');
-    settingsBtn.setAttribute('aria-label', L('الإعدادات', 'Settings'));
-    settingsBtn.onclick = () => settings(typeof window.__kineticBackHandler === 'function' ? window.__kineticBackHandler : home);
-  }
   return bar;
 }
 
@@ -3917,7 +3910,7 @@ function openMainVehicleSection() {
 }
 
 function addMainNavigation(activeKey) {
-  // Four primary destinations. Settings stays in the top bar.
+  // Five primary destinations. Settings is available in the persistent navigation.
   window.__kineticEdgeHomeSection = activeKey === 'reports';
   mainNav.replaceChildren();
   mainNav.hidden = false;
@@ -3928,7 +3921,8 @@ function addMainNavigation(activeKey) {
     {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => pick()},
     {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
     {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => notices()},
-    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection()}
+    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection()},
+    {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:() => settings(home)}
   ].forEach(item => {
     const b = el('button', null, mainNav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
     b.type = 'button';
@@ -3957,33 +3951,7 @@ function home() {
   const primary = getActiveVehicle();
   const unread = unreadNotificationCount() + remoteUnreadCount();
 
-  // Header second row: utility controls stay at the upper left; greeting stays at the upper right.
   const headerRow = el('div', null, app, 'kc-home-header-row');
-  const homeActions = el('div', null, headerRow, 'kc-home-header-actions');
-  const settingsAction = el('button', '⚙️', homeActions, 'icon-btn');
-  settingsAction.type = 'button';
-  settingsAction.title = L('الإعدادات', 'Settings');
-  settingsAction.setAttribute('aria-label', L('الإعدادات', 'Settings'));
-  settingsAction.onclick = () => settings(home);
-  const langAction = el('button', AR ? 'EN' : 'AR', homeActions, 'icon-btn lang-btn');
-  langAction.type = 'button';
-  langAction.title = L('تغيير اللغة', 'Switch language');
-  langAction.setAttribute('aria-label', L('تغيير اللغة', 'Switch language'));
-  langAction.onclick = () => {
-    AR = !AR;
-    try { localStorage.setItem(LANG_KEY, AR ? 'ar' : 'en'); } catch {}
-    setDir();
-    home();
-  };
-  const noticeAction = el('button', '🔔', homeActions, 'icon-btn kc-home-bell');
-  noticeAction.type = 'button';
-  noticeAction.title = L('الإشعارات', 'Notifications');
-  noticeAction.setAttribute('aria-label', L('الإشعارات', 'Notifications'));
-  noticeAction.onclick = notices;
-  if (unread > 0) {
-    const badge = el('span', String(unread > 99 ? '99+' : unread), noticeAction, 'badge-count');
-    badge.setAttribute('aria-hidden', 'true');
-  }
   const greeting = el('section', null, headerRow, 'kc-ref-greeting');
   el('h1', L('مرحباً بك.. كل أدواتك هنا جاهزة', 'Welcome — everything you need is here'), greeting);
 
@@ -4021,7 +3989,6 @@ function home() {
     {icon:'📊',title:L('تقارير الصيانة','Maintenance reports'),sub:L('المصاريف والأداء','Costs & performance'),fn:fleet},
     {icon:'🔔',title:L('الإشعارات','Notifications'),sub:unread ? L(unread + ' غير مقروء','' + unread + ' unread') : L('التنبيهات والتحديثات','Alerts and updates'),fn:notices},
     {icon:'📅',title:L('مواعيد الصيانة','Maintenance schedule'),sub:L('التقويم والتذكيرات','Calendar and reminders'),fn:reminders},
-    {icon:'⚙️',title:L('الإعدادات','Settings'),sub:L('إعدادات التطبيق والتفضيلات','App settings and preferences'),fn:()=>settings(home)}
   ];
   items.forEach(item => {
     const b = el('button', null, tiles, 'kc-ref-tile');
@@ -5885,7 +5852,7 @@ function settings(returnTo = home) {
   addMenuRow(list, { icon:'🔐', title:L('الأمان والخزنة','Security & Vault'), sub:L('إدارة الخزنة والدخول بالبصمة','Manage the vault and biometric unlock'), onclick:() => settingsSecurity(returnTo) });
   addMenuRow(list, { icon:'🔔', title:L('الإشعارات','Notifications'), sub:L('طريقة الوصول والتفضيلات والاختبارات','Delivery, preferences and diagnostics'), onclick:() => settingsNotifications(returnTo) });
   addMenuRow(list, { icon:'💾', title:L('التخزين','Storage'), sub:L('الاتصال السحابي والنسخ الاحتياطي','Cloud connection and backup'), onclick:() => settingsStorage(returnTo) });
-  addMainNavigation(null);
+  addMainNavigation('settings');
 }
 
 function settingsSubpage(title, back, render) {
@@ -5894,7 +5861,7 @@ function settingsSubpage(title, back, render) {
   // Use the immediate parent screen for both the in-app and Android system back actions.
   renderTopBar(title, back);
   render();
-  addMainNavigation(null);
+  addMainNavigation('settings');
 }
 
 function settingsGeneral(returnTo = home) {
