@@ -18,9 +18,9 @@ The Android work is additive to the existing application. V6.0.1 is the current 
 The repository contains an Android Gradle application module:
 
 - Application ID / namespace: `com.kineticcar.app`
-- Kotlin: 2.0.21
+- Kotlin Gradle Plugin: 2.2.21
 - Android Gradle Plugin: 8.7.3
-- Gradle: 8.9
+- Gradle: 8.14.8
 - Compile / target SDK: 35
 - Minimum SDK: 26
 - Java toolchain in CI: JDK 17
