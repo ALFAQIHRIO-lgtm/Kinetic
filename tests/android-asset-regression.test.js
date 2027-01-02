@@ -39,8 +39,10 @@ assert.doesNotMatch(html, /function servicesScreen\s*\(/,
   'The redundant Services screen must be removed');
 assert.doesNotMatch(html, /key:'services'[\s\S]{0,160}label:L\('الخدمات','Services'\)/,
   'The redundant Services destination must not appear in primary navigation');
-assert.match(html, /function addMainNavigation\(activeKey\)[\s\S]*?\{key:'vehicles'[\s\S]*?\{key:'home'[\s\S]*?\{key:'notifications'[\s\S]*?\{key:'reports'/,
-  'Primary navigation must retain vehicles, home, notifications, and reports');
+const mainNavigation = html.match(/function addMainNavigation\(activeKey\)[\s\S]*?\n\}/)?.[0] || '';
+const navOrder = ['vehicles', 'notifications', 'home', 'reports', 'settings'].map(key => mainNavigation.indexOf(`{key:'${key}'`));
+assert.ok(navOrder.every((position, index) => position >= 0 && (index === 0 || position > navOrder[index - 1])),
+  'Primary navigation must place Home in the exact center between the other four destinations');
 for (const feature of ['function preTrip(', 'function docsScreen(', 'function partsScreen(', 'function maintGate(', 'function obd2Screen(']) {
   assert.ok(html.includes(feature), `Removing Services must preserve ${feature}`);
 }
@@ -56,4 +58,42 @@ assert.doesNotMatch(html, /\{icon:'⚙️',title:L\('الإعدادات','Settin
 assert.doesNotMatch(html, /settingsBtn = el\('button', '⚙️'/,
   'Secondary top bars must not show a duplicate Settings shortcut');
 
-console.log('ok Android asset regression guards cover version, Bluetooth, maintenance, voice, and localization');
+
+assert.match(html, /function renderVehicleNowCard\(v\)/, 'Home must render the live vehicle summary card');
+assert.match(html, /renderVehicleNowCard\(primary\)/, 'The vehicle card must sit between greeting and pre-trip inspection');
+assert.match(html, /title:L\('فحص ما قبل السفر','Pre-trip inspection'\)/, 'Pre-trip inspection must be a compact tile in the home grid');
+assert.match(html, /main\.home-layout\{height:100dvh;max-height:100dvh;overflow:hidden/, 'Home dashboard must fit a single viewport without vertical scrolling');
+assert.match(html, /main\.vehicle-now-layout\{height:100dvh;max-height:100dvh;overflow:hidden/, 'Vehicle detail screen must fit a single viewport without vertical scrolling');
+assert.match(html, /function vehicleNowScreen\(v, back = home\)/, 'The vehicle card must open its interactive detail screen');
+assert.match(html, /function vehicleNowAssistant\(v, back(?:, embedded = false)?\)/, 'The vehicle detail screen must provide contextual assistant prompts');
+assert.ok(html.includes("['insurance',L('التأمين','Insurance')]") && html.includes("['inspection',L('الفحص الفني','Inspection')]") && html.includes("['registration',L('الرخصة','Registration')]"), 'The vehicle card must summarize insurance, inspection, and registration independently');
+assert.match(html, /100 - oil\.pct/, 'Oil remaining percentage must be calculated as the inverse of used interval');
+assert.match(html, /setActiveVehicle\(selected\)/, 'Changing the selected vehicle must persist the active vehicle');
+
+assert.match(html, /body:has\(> main\.home-layout\)[\s\S]*?touch-action:none/,
+  'Home must lock document panning and zoom gestures like a native app screen');
+assert.match(html, /main\.home-layout\{[\s\S]*?position:fixed!important[\s\S]*?overflow:hidden!important/,
+  'Home must remain fixed to the viewport instead of behaving like a scrolling web page');
+assert.match(html, /grid-template-columns:repeat\(5,minmax\(0,1fr\)\)!important/,
+  'The five bottom navigation destinations must occupy stable equal-width slots');
+assert.match(html, /\.kc-home-nav-item:active[\s\S]*?transform:none!important/,
+  'Bottom navigation items must not scale or shift when tapped');
+assert.match(html, /0 0 12px rgba\(226,183,77,\.20\)/,
+  'The vehicle card must have a visible but restrained gold glow');
+
+assert.match(html, /main\.home-layout>\.kc-ref-obd\{[\s\S]*?flex:0 1 132px[\s\S]*?min-height:104px[\s\S]*?max-height:132px/,
+  'The home OBD2 card must stay within a compact height and avoid overlapping the version line or bottom navigation');
+assert.match(html, /main\.home-layout>\.kc-home-app-version\{[\s\S]*?flex:none/,
+  'The small application version line must remain compact below the expanded OBD2 card');
+assert.match(html, /main\.home-layout>\.kc-ref-obd \.kc-ref-obd-copy\{[\s\S]*?translateY\(-3px\)/,
+  'The OBD2 copy must be shifted slightly upward without changing its font or icon size');
+assert.match(html, /main\.home-layout>\.kc-home-app-version\{[\s\S]*?translateY\(6px\)/,
+  'The home version line must sit a little lower below the OBD2 card');
+assert.doesNotMatch(html, /main\.home-layout\{[^}]*box-shadow:[^}]*inset 0 0 0 1\.25px/,
+  'The home viewport must not receive a page-wide gold frame');
+assert.match(html, /main\.home-layout>\.kc-ref-trip,[\s\S]*?0 0 15px rgba\(226,183,77,\.30\)/,
+  'Existing home panel edges must have a stronger gold glow');
+
+
+console.log('ok Android asset regression guards cover version, Bluetooth, maintenance, vehicle overview, and localization');
+
