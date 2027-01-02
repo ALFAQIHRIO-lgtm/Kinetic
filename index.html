@@ -2446,6 +2446,20 @@ html[data-theme="light"] .kc-vehicle-now-empty{color:#557582!important}
 html[data-theme="light"] .kc-vehicle-now-doc{background:#ffffffb8!important;border-color:#c5dce3!important;color:#173b4b!important}
 html[data-theme="light"] .kc-vehicle-now-assistant{border-top-color:#bfd6de!important}
 html[data-theme="light"] .kc-vehicle-now-assistant>span:last-child{color:#087f91!important}
+
+/* Build #V6.0.1 — give the pre-trip inspection a prominent full-width home tile. */
+.kc-ref-tile.kc-ref-pretrip{
+  grid-column:1 / -1;
+  min-height:clamp(82px,11vh,104px);
+  padding:12px 16px;
+  gap:13px;
+}
+.kc-ref-tile.kc-ref-pretrip .kc-ref-tile-icon{
+  width:52px;height:52px;font-size:29px;border-radius:16px;
+}
+.kc-ref-tile.kc-ref-pretrip .kc-ref-tile-copy{gap:5px}
+.kc-ref-tile.kc-ref-pretrip .kc-ref-tile-copy b{font-size:16px;line-height:1.35}
+.kc-ref-tile.kc-ref-pretrip .kc-ref-tile-copy small{font-size:12px;line-height:1.4}
 </style>
 <!-- KINETIC_PWA_WEB_ONLY_START -->
 <link rel="manifest" href="./manifest.webmanifest">
@@ -4300,7 +4314,7 @@ function home() {
     {icon:'🔌',title:L('تشخيص OBD2 مباشر','Live OBD2 diagnostics'),sub:L('اتصال بالسيارة • فحص الأعطال والبيانات الحية','Connect to vehicle • fault scan and live data'),fn:openObd2FromHome},
   ];
   items.forEach(item => {
-    const b = el('button', null, tiles, 'kc-ref-tile');
+    const b = el('button', null, tiles, 'kc-ref-tile' + (item.title === L('فحص ما قبل السفر','Pre-trip inspection') ? ' kc-ref-pretrip' : ''));
     b.type = 'button'; b.onclick = item.fn; b.disabled = Boolean(item.disabled);
     el('span', item.icon, b, 'kc-ref-tile-icon');
     const tx = el('span', null, b, 'kc-ref-tile-copy');
