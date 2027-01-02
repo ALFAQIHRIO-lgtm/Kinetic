@@ -1,5 +1,6 @@
 package com.kineticcar.app
 
+import android.annotation.SuppressLint
 import androidx.fragment.app.FragmentActivity
 import android.content.BroadcastReceiver
 import android.content.Context
