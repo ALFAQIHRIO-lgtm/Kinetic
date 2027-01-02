@@ -599,6 +599,7 @@ class MainActivity : FragmentActivity() {
             destroy()
         }
         webView = null
+        backupIoExecutor.shutdown()
         super.onDestroy()
     }
 }
