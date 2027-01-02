@@ -159,6 +159,8 @@ class LocalReminderSchedulerTest {
     @Test
     fun sentFingerprintHistoryKeepsNewestEntriesInChronologicalOrder() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("kinetic_local_reminder_schedule", android.content.Context.MODE_PRIVATE)
+            .edit().clear().commit()
         val first = "rf-" + 1.toString(16).padStart(24, '0')
         val second = "rf-" + 2.toString(16).padStart(24, '0')
         LocalReminderScheduler.rememberSentFingerprint(context, first)
