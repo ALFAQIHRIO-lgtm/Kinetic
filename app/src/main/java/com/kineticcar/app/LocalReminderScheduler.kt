@@ -289,7 +289,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
                     CHANNEL_ID, "تنبيهات المركبة", NotificationManager.IMPORTANCE_DEFAULT
                 ).apply { description = "تذكيرات محلية للصيانة والزيت والوثائق" })
             }
-            val notificationId = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
+            val notificationId = (KineticNotificationIds.idFor(applicationContext, id) and 0x7fffffff).coerceAtLeast(1)
             val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_kinetic)
                 .setContentTitle("اختبار التنبيهات المحلية")
@@ -344,7 +344,7 @@ internal class LocalReminderWorker(context: Context, parameters: WorkerParameter
         }
         val stored = KineticNotificationStore.add(applicationContext, title, body, category, "notifications")
         applicationContext.sendBroadcast(Intent(KineticNotificationStore.ACTION).setPackage(applicationContext.packageName))
-        val notificationId = (id.hashCode() and 0x7fffffff).coerceAtLeast(1)
+        val notificationId = (KineticNotificationIds.idFor(applicationContext, id) and 0x7fffffff).coerceAtLeast(1)
         val launch = applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)?.apply {
             putExtra("kinetic_notification_route", "notifications")
             putExtra("kinetic_notification_id", stored.optString("id"))
