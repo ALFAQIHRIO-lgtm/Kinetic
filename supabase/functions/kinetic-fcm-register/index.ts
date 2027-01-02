@@ -9,14 +9,19 @@ const corsHeaders = {
 const json = (body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
 function getSecretKey(): string {
-  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
-  if (raw) {
-    const parsed = JSON.parse(raw);
-    const key = parsed.default ?? Object.values(parsed)[0];
-    if (typeof key === "string" && key.length > 20) return key;
-  }
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (legacy) return legacy;
+  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (raw) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(raw); } catch { throw new Error("Supabase secret-key configuration is invalid"); }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      throw new Error("Supabase secret-key configuration is invalid");
+    }
+    const keys = parsed as Record<string, unknown>;
+    const key = keys.default ?? keys.service_role;
+    if (typeof key === "string" && key.length > 20) return key;
+  }
   throw new Error("Supabase server secret key is not available");
 }
 
@@ -34,9 +39,20 @@ Deno.serve(async (req: Request) => {
   const action = body.action ?? "register";
   if (action !== "register" && action !== "unregister") return json({ error: "invalid_action" }, 400);
   try {
-    const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}");
-    const publishableKey = keys.default ?? Object.values(keys)[0];
-    if (typeof publishableKey !== "string") throw new Error("Publishable key missing");
+    const directPublishableKey = Deno.env.get("SUPABASE_ANON_KEY") ??
+      Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+    let publishableKey = directPublishableKey;
+    if (!publishableKey) {
+      const rawKeys = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}";
+      let keys: unknown;
+      try { keys = JSON.parse(rawKeys); } catch { throw new Error("Publishable-key configuration is invalid"); }
+      if (typeof keys !== "object" || keys === null || Array.isArray(keys)) {
+        throw new Error("Publishable-key configuration is invalid");
+      }
+      const candidate = (keys as Record<string, unknown>).default;
+      if (typeof candidate === "string") publishableKey = candidate;
+    }
+    if (publishableKey.length < 20) throw new Error("Publishable key missing");
     const userClient = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: userData, error: userError } = await userClient.auth.getUser(match[1]);
     if (userError || !userData.user) return json({ error: "invalid_user_session" }, 401);
