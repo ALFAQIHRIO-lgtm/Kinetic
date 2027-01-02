@@ -89,7 +89,7 @@ class KineticNotificationStoreTest {
         val first = KineticNotificationIds.idFor(context, "FB")
         val second = KineticNotificationIds.idFor(context, "Ea")
 
-        assertNotSame(first, second)
+        assertTrue(first != second)
         assertEquals(first, KineticNotificationIds.idFor(context, "FB"))
         assertEquals(second, KineticNotificationIds.idFor(context, "Ea"))
     }
