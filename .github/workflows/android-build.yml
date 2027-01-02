@@ -41,10 +41,18 @@ jobs:
         uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with:
           deno-version: v2.9.10
-      - name: Type-check FCM test Edge Function
-        run: deno check supabase/functions/kinetic-fcm-test/index.ts
-      - name: Lint FCM test Edge Function
-        run: deno lint supabase/functions/kinetic-fcm-test/index.ts
+      - name: Type-check all FCM Edge Functions
+        run: |
+          set -euo pipefail
+          for function in kinetic-fcm-register kinetic-fcm-send kinetic-fcm-test; do
+            deno check "supabase/functions/$function/index.ts"
+          done
+      - name: Lint all FCM Edge Functions
+        run: |
+          set -euo pipefail
+          for function in kinetic-fcm-register kinetic-fcm-send kinetic-fcm-test; do
+            deno lint "supabase/functions/$function/index.ts"
+          done
       - name: Set up JDK 17
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
@@ -66,6 +74,8 @@ jobs:
         run: node tests/theme-regression.test.js
       - name: Run OBD decoder tests
         run: node tests/obd-decoder.test.js
+      - name: Run Android lint
+        run: gradle :app:lintDebug --warning-mode all
       - name: Run diagnostic session unit tests
         run: gradle :app:testDebugUnitTest --warning-mode all
       - name: Assemble debug APK
@@ -115,8 +125,11 @@ jobs:
           test -n "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='com.kineticcar.app' versionCode='17' versionName='V6.0.1'"
-          grep -F "const APP_VERSION = 'V6.0.1';" app/src/main/assets/kinetic/index.html
+          VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode = \\([0-9][0-9]*\\).*/\\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\\([^"]*\\)".*/\\1/p' app/build.gradle.kts | head -n 1)"
+          test -n "$VERSION_CODE" && test -n "$VERSION_NAME"
+          echo "$BADGING" | grep -F "package: name='com.kineticcar.app' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          grep -F "const APP_VERSION = '$VERSION_NAME';" app/src/main/assets/kinetic/index.html
           if echo "$BADGING" | grep -q "application-debuggable"; then
             echo "Release APK must not be debuggable"
             exit 1
