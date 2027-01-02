@@ -2374,6 +2374,39 @@ main.home-layout{
   .kc-vehicle-now{min-height:122px;padding:9px 10px}
 }
 
+
+/* Build #522 — expand the home OBD2 panel into the free viewport area. */
+main.home-layout>.kc-ref-obd{
+  flex:1 1 0;
+  min-height:clamp(112px,15vh,180px);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  padding:18px 14px;
+  text-align:center;
+}
+main.home-layout>.kc-ref-obd .kc-ref-obd-icon{
+  font-size:clamp(38px,6vh,54px);
+}
+main.home-layout>.kc-ref-obd .kc-ref-obd-copy{
+  align-items:center;
+  gap:6px;
+  text-align:center;
+}
+main.home-layout>.kc-ref-obd .kc-ref-obd-copy b{font-size:clamp(15px,2.2vh,18px)}
+main.home-layout>.kc-ref-obd .kc-ref-obd-copy small{font-size:clamp(10px,1.5vh,12px);line-height:1.5}
+main.home-layout>.kc-home-app-version{
+  flex:none;
+  margin:0 0 2px;
+  padding:0 0 1px;
+}
+@media(max-height:720px){
+  main.home-layout>.kc-ref-obd{min-height:96px;gap:7px;padding:10px}
+  main.home-layout>.kc-ref-obd .kc-ref-obd-icon{font-size:34px}
+  main.home-layout>.kc-home-app-version{font-size:7px}
+}
 </style>
 <!-- KINETIC_PWA_WEB_ONLY_START -->
 <link rel="manifest" href="./manifest.webmanifest">
