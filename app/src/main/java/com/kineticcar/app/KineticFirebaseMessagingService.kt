@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -24,6 +26,8 @@ internal object NotificationDeliveryPolicy {
 }
 
 class KineticFirebaseMessagingService : FirebaseMessagingService() {
+    @Volatile private var soundPlayer: MediaPlayer? = null
+
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -56,10 +60,45 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
     }
 
     private fun playSoundOnly() {
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+        val player = MediaPlayer()
         try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
-            RingtoneManager.getRingtone(applicationContext, uri)?.play()
-        } catch (_: Exception) { }
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            player.setDataSource(applicationContext, uri)
+            player.setOnCompletionListener { completed ->
+                if (soundPlayer === completed) soundPlayer = null
+                completed.release()
+            }
+            player.setOnErrorListener { failed, _, _ ->
+                if (soundPlayer === failed) soundPlayer = null
+                failed.release()
+                true
+            }
+            player.prepare()
+            soundPlayer?.let { previous ->
+                try { previous.stop() } catch (_: Exception) { }
+                previous.release()
+            }
+            soundPlayer = player
+            player.start()
+        } catch (_: Exception) {
+            if (soundPlayer === player) soundPlayer = null
+            try { player.release() } catch (_: Exception) { }
+        }
+    }
+
+    override fun onDestroy() {
+        soundPlayer?.let { player ->
+            try { player.stop() } catch (_: Exception) { }
+            try { player.release() } catch (_: Exception) { }
+        }
+        soundPlayer = null
+        super.onDestroy()
     }
 
     private fun showNotification(title: String, body: String, notificationId: String, route: String, silent: Boolean) {
@@ -68,7 +107,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId, if (silent) "Kinetic Car — صامت" else "Kinetic Car",
-                NotificationManager.IMPORTANCE_HIGH
+                NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Kinetic Car remote notifications"
                 if (silent) setSound(null, null)
