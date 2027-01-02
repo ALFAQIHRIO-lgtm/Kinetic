@@ -13,7 +13,7 @@ function sharedApplicationSource(source) {
   return source.replace(
     /<!-- KINETIC_PWA_WEB_ONLY_START -->[\s\S]*?<!-- KINETIC_PWA_WEB_ONLY_END -->\s*/g,
     ''
-  );
+  ).trimEnd();
 }
 
 assert.equal(
