@@ -81,5 +81,11 @@ assert.match(html, /\.kc-home-nav-item:active[\s\S]*?transform:none!important/,
 assert.match(html, /0 0 12px rgba\(226,183,77,\.20\)/,
   'The vehicle card must have a visible but restrained gold glow');
 
+assert.match(html, /main\.home-layout>\.kc-ref-obd\{[\s\S]*?flex:1 1 0[\s\S]*?min-height:clamp/,
+  'The home OBD2 card must expand into the available viewport space');
+assert.match(html, /main\.home-layout>\.kc-home-app-version\{[\s\S]*?flex:none/,
+  'The small application version line must remain compact below the expanded OBD2 card');
+
+
 console.log('ok Android asset regression guards cover version, Bluetooth, maintenance, vehicle overview, and localization');
 
