@@ -9,10 +9,20 @@ const androidPath = path.join(__dirname, '..', 'app/src/main/assets/kinetic/inde
 const rootSource = fs.readFileSync(rootPath, 'utf8');
 const androidSource = fs.readFileSync(androidPath, 'utf8');
 
-assert.equal(
-  rootSource,
-  androidSource,
-  'The web entry point and Android WebView asset must be byte-identical. Edit the Android asset as the canonical source, then sync index.html.'
-);
+function sharedApplicationSource(source) {
+  return source.replace(
+    /<!-- KINETIC_PWA_WEB_ONLY_START -->[\s\S]*?<!-- KINETIC_PWA_WEB_ONLY_END -->\s*/g,
+    ''
+  );
+}
 
-console.log('ok web entry point and Android WebView asset use the same canonical source');
+assert.equal(
+  sharedApplicationSource(rootSource),
+  sharedApplicationSource(androidSource),
+  'The shared application source must remain byte-identical after excluding explicitly marked web-only PWA integration.'
+);
+assert.match(rootSource, /<link rel="manifest" href="\.\/manifest\.webmanifest">/);
+assert.match(rootSource, /navigator\.serviceWorker\.register\('\.\/sw\.js'/);
+assert.doesNotMatch(androidSource, /manifest\.webmanifest|serviceWorker\.register/);
+
+console.log('ok shared application source is identical; PWA integration is web-only');
