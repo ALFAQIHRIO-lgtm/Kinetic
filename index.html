@@ -2107,10 +2107,12 @@ main.home-layout{height:100dvh;max-height:100dvh;overflow:hidden;gap:clamp(4px,.
 main.home-layout>.legal{display:none}
 main.vehicle-now-layout{height:100dvh;max-height:100dvh;overflow:hidden;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:8px;padding:10px 12px 12px}
 main.vehicle-now-layout>.topbar{grid-column:1/-1;min-height:40px;margin:0}
-main.vehicle-now-layout>.card:nth-of-type(1),
-main.vehicle-now-layout>.card:nth-of-type(4),
-main.vehicle-now-layout>.card:nth-of-type(5),
+main.vehicle-now-layout>.kc-vehicle-now-selector,
+main.vehicle-now-layout>.kc-vehicle-now-intro,
+main.vehicle-now-layout>.kc-vehicle-now-answer,
 main.vehicle-now-layout>.menu-list{grid-column:1/-1}
+main.vehicle-now-layout>.kc-vehicle-now-oil-detail{grid-column:1}
+main.vehicle-now-layout>.kc-vehicle-now-docs-detail{grid-column:2}
 main.vehicle-now-layout>.card{padding:10px;min-width:0}
 main.vehicle-now-layout .card-title{margin-bottom:6px;font-size:13px}
 main.vehicle-now-layout .note-text{font-size:11px;line-height:1.35}
@@ -4096,7 +4098,7 @@ function home() {
 
 function vehicleNowAssistant(v, back, embedded = false) {
   if (!embedded) { app.textContent = ''; scrollTo(0, 0); renderTopBar(L('مساعد Kinetic الذكي', 'Kinetic Smart Assistant'), back); }
-  const intro = el('section', null, app, 'card');
+  const intro = el('section', null, app, 'card kc-vehicle-now-intro');
   el('div', L('مساعدك المرتبط بالمركبة المختارة', 'Your assistant for the selected vehicle'), intro, 'card-title');
   el('p', L('يمكنك الاستفسار عن بيانات الزيت والوثائق المسجلة لهذه السيارة.', 'Ask about the oil and document records for this vehicle.'), intro, 'note-text');
   const oil = oilInfo(v);
@@ -4105,7 +4107,7 @@ function vehicleNowAssistant(v, back, embedded = false) {
     ['inspection', L('الفحص الفني', 'Technical inspection')],
     ['registration', L('الرخصة', 'Registration')]
   ];
-  const answer = el('section', null, app, 'card');
+  const answer = el('section', null, app, 'card kc-vehicle-now-answer');
   const output = el('p', L('اختر سؤالاً لعرض ملخص مبني على بيانات المركبة المسجلة.', 'Choose a question to see an answer based on this vehicle’s saved data.'), answer, 'note-text');
   const prompts = el('div', null, app, 'menu-list');
   const ask = (question, response) => {
@@ -4173,21 +4175,21 @@ function vehicleNowScreen(v, back = home) {
   scrollTo(0, 0);
   renderTopBar(L('سيارتك الآن', 'Your vehicle now'), back);
   app.classList.add('vehicle-now-layout');
-  const selector = el('div', null, app, 'card');
+  const selector = el('div', null, app, 'card kc-vehicle-now-selector');
   el('div', L('المركبة المعروضة', 'Vehicle shown'), selector, 'card-title');
   const choose = el('select', null, selector, 'field');
   cars.forEach(car => { const option=el('option',carTitle(car),choose); option.value=String(car.id); option.selected=String(car.id)===String(v.id); });
   choose.onchange = () => { const selected=cars.find(car=>String(car.id)===choose.value); if(selected){setActiveVehicle(selected);vehicleNowScreen(selected,back);} };
   const oil=oilInfo(v);
   const hasOilRecord = Boolean(v.lastDate || Number(v.lastService) > 0);
-  const oilCard=el('section',null,app,'card');
+  const oilCard=el('section',null,app,'card kc-vehicle-now-oil-detail');
   el('div',L('زيت المحرك','Engine oil'),oilCard,'card-title');
   const oilLine=el('div',null,oilCard,'stats-grid');
   oilLine.style.gridTemplateColumns='1fr 1fr';
   [[L('النسبة المتبقية','Remaining'),hasOilRecord?Math.round(100-oil.pct)+'%':'—'],[L('المسافة المتبقية','Distance left'),hasOilRecord?fmt(Math.max(0,oil.left))+' '+u(v):'—']].forEach(([label,value])=>{const cell=el('div',null,oilLine,'stat-cell');el('span',label,cell,'s-lbl');el('b',value,cell);});
   const ring=el('div',null,oilCard,'progress-bar');ring.style.marginTop='12px';
   const fill=el('i',null,ring);fill.style.width=(hasOilRecord?100-oil.pct:0)+'%';fill.style.background=oil.color;
-  const docsCard=el('section',null,app,'card');
+  const docsCard=el('section',null,app,'card kc-vehicle-now-docs-detail');
   el('div',L('الوثائق','Documents'),docsCard,'card-title');
   [['insurance',L('التأمين','Insurance')],['inspection',L('الفحص الفني','Technical inspection')],['registration',L('الرخصة','Registration')]].forEach(([key,label])=>{const info=docDaysLabel(v.docs[key]);const row=el('div',null,docsCard,'info-row');el('span',label,row);el('b',info.days===null?L('غير محدد','Not set'):info.text,row);});
   vehicleNowAssistant(v,back,true);
