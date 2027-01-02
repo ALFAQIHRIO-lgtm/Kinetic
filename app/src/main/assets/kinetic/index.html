@@ -5814,7 +5814,7 @@ function vaultManagementScreen() {
         return;
       }
       enable.disabled = true;
-      window.KineticBiometric.enroll(kcVaultSecret);
+      window.KineticBiometric.enroll(kcVaultSecret, AR ? 'ar' : 'en');
     };
   }
   el('p', L('كلمة مرور الخزنة تظل متاحة كطريقة بديلة. تغيير البصمة أو حذفها من الهاتف لا يحذف بيانات مركباتك.', 'The vault password remains available as a fallback. Changing or removing fingerprints on the phone does not delete vehicle data.'), card, 'note-text');
@@ -6592,7 +6592,7 @@ function kcVaultGate() {
     const bioLogin = el('button', L('الدخول بالبصمة','Unlock with biometrics'), card, 'btn ghost');
     bioLogin.style.width='100%'; bioLogin.style.marginTop='10px';
     bioLogin.disabled = !biometricStatus.available;
-    bioLogin.onclick = () => { bioLogin.disabled=true; window.KineticBiometric.authenticate(); };
+    bioLogin.onclick = () => { bioLogin.disabled=true; window.KineticBiometric.authenticate(AR ? 'ar' : 'en'); };
     if (!biometricStatus.available) el('p', L('البصمة غير متاحة مؤقتاً. استخدم كلمة المرور للمتابعة.','Biometrics are temporarily unavailable. Use your password to continue.'), card, 'note-text');
   }
 
