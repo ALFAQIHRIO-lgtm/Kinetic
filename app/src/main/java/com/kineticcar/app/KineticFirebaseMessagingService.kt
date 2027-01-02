@@ -120,7 +120,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         val pending = launch?.let {
-            PendingIntent.getActivity(this, notificationId.hashCode(), it,
+            PendingIntent.getActivity(this, KineticNotificationIds.idFor(this, notificationId), it,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
         val notification = NotificationCompat.Builder(this, channelId)
@@ -131,7 +131,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
             .setAutoCancel(true)
             .apply { if (pending != null) setContentIntent(pending) }
             .build()
-        manager.notify(notificationId.hashCode(), notification)
+        manager.notify(KineticNotificationIds.idFor(this, notificationId), notification)
     }
 
     companion object {
