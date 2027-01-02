@@ -25,9 +25,53 @@ internal object NotificationDeliveryPolicy {
     fun playSoundOnly(mode: String): Boolean = mode == SOUND_ONLY
 }
 
-class KineticFirebaseMessagingService : FirebaseMessagingService() {
-    @Volatile private var soundPlayer: MediaPlayer? = null
+object KineticSoundOnlyPlayer {
+    private val lock = Any()
+    @Volatile private var player: MediaPlayer? = null
 
+    fun play(context: Context) {
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
+        val next = MediaPlayer()
+        try {
+            next.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            next.setDataSource(context.applicationContext, uri)
+            next.setOnCompletionListener { completed ->
+                synchronized(lock) {
+                    if (player === completed) player = null
+                }
+                completed.release()
+            }
+            next.setOnErrorListener { failed, _, _ ->
+                synchronized(lock) {
+                    if (player === failed) player = null
+                }
+                failed.release()
+                true
+            }
+            next.prepare()
+            synchronized(lock) {
+                player?.let { previous ->
+                    try { previous.stop() } catch (_: Exception) { }
+                    previous.release()
+                }
+                player = next
+                next.start()
+            }
+        } catch (_: Exception) {
+            synchronized(lock) {
+                if (player === next) player = null
+            }
+            try { next.release() } catch (_: Exception) { }
+        }
+    }
+}
+
+class KineticFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -53,52 +97,10 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         sendBroadcast(Intent(KineticNotificationStore.ACTION).setPackage(packageName))
 
         when (mode) {
-            NotificationDeliveryPolicy.SOUND_ONLY -> playSoundOnly()
+            NotificationDeliveryPolicy.SOUND_ONLY -> KineticSoundOnlyPlayer.play(applicationContext)
             NotificationDeliveryPolicy.VISUAL_SILENT -> showNotification(safeTitle, safeBody, stored.optString("id"), route, silent = true)
             else -> showNotification(safeTitle, safeBody, stored.optString("id"), route, silent = false)
         }
-    }
-
-    private fun playSoundOnly() {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
-        val player = MediaPlayer()
-        try {
-            player.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
-            player.setDataSource(applicationContext, uri)
-            player.setOnCompletionListener { completed ->
-                if (soundPlayer === completed) soundPlayer = null
-                completed.release()
-            }
-            player.setOnErrorListener { failed, _, _ ->
-                if (soundPlayer === failed) soundPlayer = null
-                failed.release()
-                true
-            }
-            player.prepare()
-            soundPlayer?.let { previous ->
-                try { previous.stop() } catch (_: Exception) { }
-                previous.release()
-            }
-            soundPlayer = player
-            player.start()
-        } catch (_: Exception) {
-            if (soundPlayer === player) soundPlayer = null
-            try { player.release() } catch (_: Exception) { }
-        }
-    }
-
-    override fun onDestroy() {
-        soundPlayer?.let { player ->
-            try { player.stop() } catch (_: Exception) { }
-            try { player.release() } catch (_: Exception) { }
-        }
-        soundPlayer = null
-        super.onDestroy()
     }
 
     private fun showNotification(title: String, body: String, notificationId: String, route: String, silent: Boolean) {
