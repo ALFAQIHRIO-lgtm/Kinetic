@@ -114,7 +114,7 @@ class KineticWebBridge(
             val pendingIntent = launchIntent?.let {
                 android.app.PendingIntent.getActivity(
                     activity,
-                    notificationId.hashCode(),
+                    KineticNotificationIds.idFor(activity, notificationId),
                     it,
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or
                         if (Build.VERSION.SDK_INT >= 23) android.app.PendingIntent.FLAG_IMMUTABLE else 0
@@ -128,7 +128,7 @@ class KineticWebBridge(
                 .setAutoCancel(true)
                 .apply { if (pendingIntent != null) setContentIntent(pendingIntent) }
                 .build()
-            manager.notify(notificationId.hashCode(), notification)
+            manager.notify(KineticNotificationIds.idFor(activity, notificationId), notification)
             "shown"
         } catch (_: SecurityException) {
             "permission_required"
@@ -151,7 +151,7 @@ class KineticWebBridge(
         if (notificationId.isBlank() || notificationId.length > 128) return "rejected"
         return try {
             activity.getSystemService(android.app.NotificationManager::class.java)
-                .cancel(notificationId.hashCode())
+                .cancel(KineticNotificationIds.idFor(activity, notificationId))
             "cancelled"
         } catch (_: Exception) {
             "failed"
