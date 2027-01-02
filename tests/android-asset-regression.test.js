@@ -35,4 +35,14 @@ assert.match(html, /scheduleLocalReminderDiagnosticTest\(AR \? 'ar' : 'en'\)/,
 assert.match(html, /KineticBiometric\.authenticate\(AR \? 'ar' : 'en'\)/,
   'Native biometric prompts must follow the selected language');
 
+assert.doesNotMatch(html, /function servicesScreen\s*\(/,
+  'The redundant Services screen must be removed');
+assert.doesNotMatch(html, /key:'services'[\s\S]{0,160}label:L\('الخدمات','Services'\)/,
+  'The redundant Services destination must not appear in primary navigation');
+assert.match(html, /function addMainNavigation\(activeKey\)[\s\S]*?\{key:'vehicles'[\s\S]*?\{key:'home'[\s\S]*?\{key:'notifications'[\s\S]*?\{key:'reports'/,
+  'Primary navigation must retain vehicles, home, notifications, and reports');
+for (const feature of ['function preTrip(', 'function docsScreen(', 'function partsScreen(', 'function maintGate(', 'function obd2Screen(']) {
+  assert.ok(html.includes(feature), `Removing Services must preserve ${feature}`);
+}
+
 console.log('ok Android asset regression guards cover version, Bluetooth, maintenance, voice, and localization');
