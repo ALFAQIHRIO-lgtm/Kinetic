@@ -3196,7 +3196,23 @@ function itemState(v, c) {
   const mo = ov.months > 0 ? ov.months : c.mo;
   const next = last !== null && dist ? last + dist : null;
   const rem = next === null ? null : next - v.current;
-  const dueDate = at ? (mo ? addM(at, mo) : dist ? addM(at, Math.max(1, Math.round(dist / Math.max(1, toU(v, 1000))))) : null) : null;
+  const readings = [...(v.readings || [])]
+    .filter(reading => Number.isFinite(+reading.t) && Number.isFinite(+reading.odo))
+    .sort((a, b) => a.t - b.t);
+  const firstRateReading = readings.find(reading => readings.length && readings[readings.length - 1].t - reading.t >= 7 * DAY);
+  const latestRateReading = readings[readings.length - 1];
+  const rateDays = firstRateReading && latestRateReading
+    ? (latestRateReading.t - firstRateReading.t) / DAY
+    : 0;
+  const monthlyDistance = firstRateReading && latestRateReading && rateDays >= 7 &&
+    latestRateReading.odo > firstRateReading.odo
+      ? ((latestRateReading.odo - firstRateReading.odo) / rateDays) * 30.4375
+      : 0;
+  const dueDate = at ? (mo
+    ? addM(at, mo)
+    : dist && monthlyDistance > 0
+      ? addM(at, Math.max(1, Math.round(dist / monthlyDistance)))
+      : null) : null;
   const days = at && mo && dueDate ? Math.ceil((dueDate - Date.now()) / DAY) : null;
   const soonRatio = linked ? 0.2 : 0.12;
   const st = (rem === null && days === null)
@@ -3242,10 +3258,20 @@ function docDaysLabel(t) {
 }
 
 function healthScore(v) {
+  const now = Date.now();
   const o = oilInfo(v);
-  const docsSoon = Object.values(v.docs).filter(d => d && (d - Date.now()) <= 30 * DAY).length;
-  const urgentTasks = maintTasks(v).filter(x => x.urgent && x.recorded).length;
-  return Math.max(0, 100 - (o.over ? 35 : o.soon ? 15 : 0) - urgentTasks * 8 - docsSoon * 15);
+  const documents = Object.values(v.docs).filter(d => Number.isFinite(+d) && +d > 0).map(Number);
+  const expiredDocuments = documents.filter(d => d < now).length;
+  const soonDocuments = documents.filter(d => d >= now && d - now <= 30 * DAY).length;
+  const tasks = maintTasks(v).filter(task => task.recorded);
+  const dueTasks = tasks.filter(task => task.due).length;
+  const soonTasks = tasks.filter(task => task.urgent && !task.due).length;
+  return Math.max(
+    0,
+    100 - (o.over ? 35 : o.soon ? 15 : 0) -
+      dueTasks * 8 - soonTasks * 4 -
+      expiredDocuments * 15 - soonDocuments * 8
+  );
 }
 
 function fuelEconomy(v) {
@@ -4763,10 +4789,13 @@ function maintItem(v, c, back) {
     onclick: () => {
       const o = v.customIntervals[c.id] || {};
       showForm(L('تخصيص الفترة', 'Custom interval'), [
-        { key: 'mi', label: L('أميال (0 = افتراضي)', 'Miles (0 = default)'), type: 'number', value: String(o.mi || 0) },
+        { key: 'mi', label: L('المسافة (' + u(v) + ') (0 = افتراضي)', 'Distance (' + u(v) + ') (0 = default)'), type: 'number', value: String(o.mi ? toU(v, o.mi) : 0) },
         { key: 'months', label: L('أشهر (0 = افتراضي)', 'Months (0 = default)'), type: 'number', value: String(o.months || 0) }
       ], me, r => {
-        if (r.mi || r.months) v.customIntervals[c.id] = r;
+        const enteredDistance = Math.max(0, Number(r.mi) || 0);
+        const storedMiles = v.unit === 'MI' ? enteredDistance : enteredDistance / KM_PER_MI;
+        const months = Math.max(0, Number(r.months) || 0);
+        if (storedMiles || months) v.customIntervals[c.id] = { mi: storedMiles, months };
         else delete v.customIntervals[c.id];
         save();
         me();
@@ -6326,7 +6355,8 @@ function parseVoice(v, raw) {
   const nums = (s.match(/\d+(\.\d+)?/g) || []).map(Number);
   const pick = re => { const m = s.match(re); return m ? +m[1] : null; };
   const cost = pick(/(\d+(?:\.\d+)?)\s*(?:دينار|دنانير|دولار|ريال|جنيه)/) ?? pick(/(?:بسعر|بقيمة|تكلفة|ب)\s*(\d+(?:\.\d+)?)/) ?? pick(/(?:oil\s*change|cost|for)\s*(\d+(?:\.\d+)?)(?!\d)/i) ?? pick(/lit(?:er|re)s?\s+(\d+(?:\.\d+)?)/i) ?? 0;
-  const odo = nums.find(n => n >= 1000 && n !== cost) ?? null;
+  const explicitOdo = pick(/(?:العداد|قراءة العداد|odometer|mileage)\\s*(?:هو|يساوي|is|:)?\\s*(\\d+(?:\\.\\d+)?)/i);
+  const odo = explicitOdo ?? nums.find(n => n >= 1000 && n !== cost) ?? null;
   const at = odo ?? v.current;
   const big = at - v.current > 5000 ? '\n' + L('⚠️ الفرق كبير، تأكد من الرقم', '⚠️ Large jump — double-check') : '';
 
@@ -6350,8 +6380,20 @@ function parseVoice(v, raw) {
       run: () => {
         if (at > v.current) setOdo(v, at);
         const prev = [v.lastService, v.lastDate];
+        const changedAt = Date.now();
         v.lastService = at;
-        v.lastDate = Date.now();
+        v.lastDate = changedAt;
+        const previousOil = v.maintenanceItems?.oil || {};
+        v.maintenanceItems = {
+          ...v.maintenanceItems,
+          oil: {
+            ...previousOil,
+            lastOdo: at,
+            installedAt: changedAt,
+            cost,
+            history: [...(previousOil.history || []), { t: changedAt, odo: at, cost, note: '' }].slice(-15)
+          }
+        };
         addLog(v, 'Oil change', at, cost).prev = prev;
       }
     };
