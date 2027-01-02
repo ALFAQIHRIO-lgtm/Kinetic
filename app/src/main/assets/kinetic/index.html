@@ -2072,6 +2072,73 @@ html[data-theme="light"] .kc-ref-tile{background:linear-gradient(145deg,#fff,#e8
 html[data-theme="light"] .kc-ref-tile-copy small,html[data-theme="light"] .kc-ref-obd-copy small{color:#496b78}
 html[data-theme="light"] .kc-ref-obd{background:linear-gradient(120deg,#e9f7fa,#d7edf3);color:#102b3b;border-color:#a5d4df}
 
+/* Compact single-viewport home dashboard and vehicle detail screen. */
+main.home-layout{height:100dvh;max-height:100dvh;overflow:hidden;gap:clamp(4px,.8vh,8px);padding:7px 12px calc(70px + env(safe-area-inset-bottom,0px))}
+.kc-home-brand-block{min-height:54px;padding:0;gap:2px}
+.kc-home-brand-title{font-size:clamp(24px,6.4vw,30px)!important;line-height:1}
+.kc-home-brand-tagline{font-size:9px!important;line-height:1.15}
+.kc-home-brand-version{font-size:9px!important;padding:1px 7px}
+.kc-home-header-row{margin:0 0 1px}
+.kc-ref-greeting h1{font-size:clamp(13px,3.5vw,15px)!important;line-height:1.25}
+.kc-vehicle-now{min-height:0;margin:0;padding:7px 9px;gap:4px 8px;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-areas:"head head" "oil docs" "assistant assistant"}
+.kc-vehicle-now-head{grid-area:head}
+.kc-vehicle-now-oil{grid-area:oil;gap:6px}
+.kc-vehicle-now-ring{width:36px;height:36px}
+.kc-vehicle-now-ring:before{inset:3px}
+.kc-vehicle-now-docs{grid-area:docs;gap:4px}
+.kc-vehicle-now-doc{padding:4px 3px}
+.kc-vehicle-now-doc b{font-size:9px}
+.kc-vehicle-now-doc small{font-size:8px}
+.kc-vehicle-now-assistant{grid-area:assistant;padding-top:3px}
+.kc-vehicle-now-assistant b{font-size:10px}
+.kc-vehicle-now-assistant small{font-size:9px}
+.kc-ref-tiles{gap:6px}
+.kc-ref-tile{min-height:clamp(62px,8.2vh,74px);padding:7px 8px;gap:7px}
+.kc-ref-tile-icon{width:35px;height:35px;font-size:20px;border-radius:11px}
+.kc-ref-tile-copy{gap:2px}
+.kc-ref-tile-copy b{font-size:12px;line-height:1.2}
+.kc-ref-tile-copy small{font-size:9px;line-height:1.2}
+.kc-ref-tile:disabled{opacity:.58;cursor:not-allowed}
+.kc-ref-obd{min-height:52px;padding:6px 10px;gap:9px}
+.kc-ref-obd-icon{font-size:29px}
+.kc-ref-obd-copy{gap:2px}
+.kc-ref-obd-copy b{font-size:13px}
+.kc-ref-obd-copy small{font-size:9px;line-height:1.2}
+main.home-layout>.legal{display:none}
+main.vehicle-now-layout{height:100dvh;max-height:100dvh;overflow:hidden;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:8px;padding:10px 12px 12px}
+main.vehicle-now-layout>.topbar{grid-column:1/-1;min-height:40px;margin:0}
+main.vehicle-now-layout>.card:nth-of-type(1),
+main.vehicle-now-layout>.card:nth-of-type(4),
+main.vehicle-now-layout>.card:nth-of-type(5),
+main.vehicle-now-layout>.menu-list{grid-column:1/-1}
+main.vehicle-now-layout>.card{padding:10px;min-width:0}
+main.vehicle-now-layout .card-title{margin-bottom:6px;font-size:13px}
+main.vehicle-now-layout .note-text{font-size:11px;line-height:1.35}
+main.vehicle-now-layout .stats-grid{gap:6px}
+main.vehicle-now-layout .stat-cell{padding:7px}
+main.vehicle-now-layout .info-row{padding:6px 0;font-size:11px}
+main.vehicle-now-layout>.menu-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+main.vehicle-now-layout .menu-row{min-height:42px;padding:6px;font-size:10px;line-height:1.25}
+@media(max-height:720px){
+ main.home-layout{gap:4px;padding-top:4px;padding-bottom:66px}
+ .kc-home-brand-block{min-height:47px}
+ .kc-vehicle-now{padding:5px 8px;gap:3px 6px}
+ .kc-vehicle-now-ring{width:32px;height:32px}
+ .kc-ref-tiles{gap:5px}
+ .kc-ref-tile{min-height:58px;padding:5px 7px}
+ .kc-ref-tile-icon{width:31px;height:31px;font-size:18px}
+ .kc-ref-obd{min-height:46px;padding:4px 8px}
+ main.vehicle-now-layout{gap:5px;padding:6px 10px}
+ main.vehicle-now-layout>.card{padding:8px}
+}
+@media(max-width:360px){
+ .kc-vehicle-now-doc b{font-size:8px}
+ .kc-vehicle-now-doc small{font-size:7px}
+ .kc-ref-tile-copy b{font-size:11px}
+ main.vehicle-now-layout>.menu-list{grid-template-columns:1fr}
+}
+
+
 
 /* Home header hierarchy follows the approved paper layout. */
 main.home-layout>.topbar{display:none!important}
@@ -3713,6 +3780,7 @@ function renderTopBar(titleText, back, { isHome = false, showSettings = isHome }
   // Edge-swipe and Android system-back share the same screen-level handler.
   window.__kineticHandleEdgeBack = () => window.__kineticHandleSystemBack();
   app.classList.toggle('home-layout', isHome);
+  app.classList.remove('vehicle-now-layout');
   // Hide the persistent navigation on secondary screens without destroying it.
   mainNav.hidden = true;
   app.classList.remove('main-nav-visible');
@@ -3992,23 +4060,6 @@ function home() {
 
   renderVehicleNowCard(primary);
 
-  const trip = el('button', null, app, 'kc-ref-trip');
-  trip.type = 'button';
-  // Pre-trip is never an entry point for vehicle registration.
-  // Without an active vehicle, keep this action unavailable; registration stays on its own home tile.
-  trip.disabled = !primary;
-  trip.setAttribute('aria-disabled', primary ? 'false' : 'true');
-  if (primary) trip.onclick = () => preTrip(primary, home);
-  const visual = el('div', null, trip, 'kc-ref-trip-visual');
-  el('span', '🚘', visual, 'kc-ref-car-art');
-  el('span', '✓', visual, 'kc-ref-shield');
-  const copy = el('div', null, trip, 'kc-ref-trip-copy');
-  el('b', L('فحص ما قبل السفر', 'Pre-trip inspection'), copy);
-  el('span', L('تحقق من جاهزية سيارتك للرحلات الطويلة', 'Check your vehicle before a long journey'), copy);
-  const action = el('span', null, copy, 'kc-ref-trip-action');
-  el('span', L('ابدأ الفحص السريع', 'Start quick check'), action);
-  el('span', '←', action);
-
   const tiles = el('section', null, app, 'kc-ref-tiles');
   const items = [
     {icon:'🚘',title:L('مركباتي','My vehicles'),sub:L('إدارة مركباتك','Manage your vehicles'),fn:pick},
@@ -4016,10 +4067,11 @@ function home() {
     {icon:'📊',title:L('تقارير الصيانة','Maintenance reports'),sub:L('المصاريف والأداء','Costs & performance'),fn:fleet},
     {icon:'🔔',title:L('الإشعارات','Notifications'),sub:unread ? L(unread + ' غير مقروء','' + unread + ' unread') : L('التنبيهات والتحديثات','Alerts and updates'),fn:notices},
     {icon:'📅',title:L('مواعيد الصيانة','Maintenance schedule'),sub:L('التقويم والتذكيرات','Calendar and reminders'),fn:reminders},
+    {icon:'🛡️',title:L('فحص ما قبل السفر','Pre-trip inspection'),sub:L('ابدأ الفحص السريع','Start quick check'),fn:()=>primary ? preTrip(primary, home) : null,disabled:!primary},
   ];
   items.forEach(item => {
     const b = el('button', null, tiles, 'kc-ref-tile');
-    b.type = 'button'; b.onclick = item.fn;
+    b.type = 'button'; b.onclick = item.fn; b.disabled = Boolean(item.disabled);
     el('span', item.icon, b, 'kc-ref-tile-icon');
     const tx = el('span', null, b, 'kc-ref-tile-copy');
     el('b', item.title, tx);
@@ -4115,6 +4167,7 @@ function vehicleNowScreen(v, back = home) {
   app.textContent = '';
   scrollTo(0, 0);
   renderTopBar(L('سيارتك الآن', 'Your vehicle now'), back);
+  app.classList.add('vehicle-now-layout');
   const selector = el('div', null, app, 'card');
   el('div', L('المركبة المعروضة', 'Vehicle shown'), selector, 'card-title');
   const choose = el('select', null, selector, 'field');
