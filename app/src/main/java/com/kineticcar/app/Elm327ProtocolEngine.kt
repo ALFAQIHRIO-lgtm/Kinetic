@@ -105,7 +105,7 @@ class Elm327ProtocolEngine(
                     it.contains("BUFFER FULL", true) ||
                     it.equals("STOPPED", ignoreCase = true)
             }) {
-            throw IOException("قارئ OBD2 تعذر عليه تنفيذ الاتصال: ${lines.joinToString(" ")}")
+            throw IOException("قارئ OBD2 لم يقبل الأمر أو تعذر عليه تنفيذ الاتصال: ${lines.joinToString(" ")}")
         }
         return Elm327Reply(normalized, raw, lines)
     }
