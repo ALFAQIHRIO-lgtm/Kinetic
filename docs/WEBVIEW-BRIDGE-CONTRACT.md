@@ -1,8 +1,9 @@
 # Kinetic Car — WebView Bridge Contract
 
-**Status:** Implemented Android bridge, version 3. Build #377 is the current user-approved Android baseline; physical-device touch/zoom, notifications and backup/restore checks passed. OBD2 adapter interoperability remains a separate hardware gate.  
+**Status:** Implemented Android bridge, version 3. The current stable application release is V6.0.1 (`versionCode` 17); latest Android CI Run #437 passed. Historical physical-device acceptance evidence for Build #377 is retained in section 7. OBD2 adapter interoperability remains a separate hardware gate.  
 **Platform:** Android Native / Kotlin  
-**User-tested baseline:** Build #377 (`V6.0.0-beta.349`, versionCode `15`)
+**Current stable release:** `V6.0.1`, versionCode `17`, application ID `com.kineticcar.app`  
+**Latest Android CI:** [Run #437](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53220241080)
 
 ## 1. Purpose and trust boundary
 
@@ -97,7 +98,7 @@ Before release, validate on a physical Android device:
 6. diagnostic commands only after verified session readiness, including cancellation of clear-codes confirmation;
 7. exact adapter identity and protocol compatibility before claiming support for a named vendor device.
 
-Build #317 is historical evidence only. Build #377 is the current user-approved baseline. The user's physical-device acceptance of notifications and backup/restore is recorded below; it does not establish adapter/ECU protocol compatibility.
+Builds #317 and #377 are historical evidence only; V6.0.1 is the current stable release baseline. The user's physical-device acceptance of notifications and backup/restore is recorded below; it does not establish adapter/ECU protocol compatibility.
 
 
 ## 7. Latest physical-device acceptance
@@ -109,4 +110,4 @@ The user confirmed successful Android-device review of:
 
 Preserve these accepted behaviors and require targeted regression tests for any change affecting them. These results do not establish Bluetooth adapter or ECU protocol compatibility. Generic ELM327 operation remains subject to physical adapter/ECU validation.
 
-PR #90 remains a Draft pending completion of code review, CI and required OBD2 hardware validation. The database-backed FCM test rate-limit migration is not deployed and must not be treated as active until deployment and integration checks are completed.
+PR #90 and its Build #349 integration work are historical references; use the live GitHub PR state for any current review status. The database-backed FCM test rate-limit migration is not deployed and must not be treated as active until deployment and integration checks are completed.
