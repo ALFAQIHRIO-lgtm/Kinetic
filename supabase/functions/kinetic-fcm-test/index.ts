@@ -173,6 +173,7 @@ Deno.serve(async (req: Request) => {
         title: "Kinetic Car",
         body: "هذا إشعار تجريبي، تم تفعيل استقبال الإشعارات بنجاح.",
         data: { type: "fcm_test" },
+      }),
       });
     } catch (error) {
       await releaseClaim();
