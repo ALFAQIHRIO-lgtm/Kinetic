@@ -4105,8 +4105,8 @@ function addMainNavigation(activeKey) {
   const unread = unreadNotificationCount() + remoteUnreadCount();
   [
     {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => pick()},
-    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
     {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => notices()},
+    {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
     {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection()},
     {key:'settings',icon:'⚙️',label:L('الإعدادات','Settings'),fn:() => settings(home)}
   ].forEach(item => {
