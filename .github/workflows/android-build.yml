@@ -81,6 +81,8 @@ jobs:
 
       - name: Run WebView zoom regression tests
         run: node tests/webview-zoom-regression.test.js
+      - name: Run Android asset regression tests
+        run: node tests/android-asset-regression.test.js
       - name: Run light theme regression tests
         run: node tests/theme-regression.test.js
       - name: Run OBD decoder tests
