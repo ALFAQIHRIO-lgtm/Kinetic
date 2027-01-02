@@ -75,7 +75,11 @@ jobs:
       - name: Run OBD decoder tests
         run: node tests/obd-decoder.test.js
       - name: Run Android lint
-        run: gradle :app:lintDebug --warning-mode all
+        run: |
+          if ! gradle :app:lintDebug --warning-mode all; then
+            cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
+            exit 1
+          fi
       - name: Run diagnostic session unit tests
         run: gradle :app:testDebugUnitTest --warning-mode all
       - name: Assemble debug APK
