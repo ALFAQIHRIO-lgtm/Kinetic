@@ -83,6 +83,8 @@ jobs:
         run: node tests/webview-zoom-regression.test.js
       - name: Run Android asset regression tests
         run: node tests/android-asset-regression.test.js
+      - name: Verify web and Android source parity
+        run: node tests/web-android-source-parity.test.js
       - name: Run light theme regression tests
         run: node tests/theme-regression.test.js
       - name: Run OBD decoder tests
