@@ -4073,10 +4073,12 @@ function vehicleNowAssistant(v, back) {
 }
 
 function renderVehicleNowCard(v) {
-  const card = el('button', null, app, 'kc-vehicle-now');
-  card.type = 'button';
+  const card = el('section', null, app, 'kc-vehicle-now');
+  card.setAttribute('role', 'button');
+  card.setAttribute('tabindex', '0');
   card.setAttribute('aria-label', L('سيارتك الآن، اضغط لعرض التفاصيل والمساعد الذكي', 'Your vehicle now. Open details and smart assistant'));
-  card.onclick = () => vehicleNowScreen(getActiveVehicle(), home);
+  card.onclick = event => { if (event.target.closest('select')) return; vehicleNowScreen(getActiveVehicle(), home); };
+  card.onkeydown = event => { if (event.target === card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); vehicleNowScreen(getActiveVehicle(), home); } };
   const head = el('div', null, card, 'kc-vehicle-now-head');
   el('b', L('سيارتك الآن', 'Your vehicle now'), head, 'kc-vehicle-now-title');
   if (v && cars.length > 1) {
@@ -4093,13 +4095,14 @@ function renderVehicleNowCard(v) {
     return;
   }
   const oil = oilInfo(v);
+  const hasOilRecord = Boolean(v.lastDate || Number(v.lastService) > 0);
   const oilRow = el('div', null, card, 'kc-vehicle-now-oil');
   const ring = el('span', null, oilRow, 'kc-vehicle-now-ring');
-  ring.style.setProperty('--oil-progress', (100 - oil.pct) + '%');
-  el('b', Math.round(100 - oil.pct) + '%', ring);
+  ring.style.setProperty('--oil-progress', (hasOilRecord ? 100 - oil.pct : 0) + '%');
+  el('b', hasOilRecord ? Math.round(100 - oil.pct) + '%' : '—', ring);
   const oilCopy = el('span', null, oilRow, 'kc-vehicle-now-oil-copy');
   el('b', L('المتبقي من الزيت', 'Oil remaining'), oilCopy);
-  el('small', oil.left <= 0 ? L('موعد التغيير مستحق', 'Oil change due') : fmt(oil.left) + ' ' + u(v) + ' ' + L('متبقية', 'left'), oilCopy);
+  el('small', !hasOilRecord ? L('لم يُسجل تغيير الزيت', 'No oil change recorded') : oil.left <= 0 ? L('موعد التغيير مستحق', 'Oil change due') : fmt(oil.left) + ' ' + u(v) + ' ' + L('متبقية', 'left'), oilCopy);
   const docsBox = el('div', null, card, 'kc-vehicle-now-docs');
   [['insurance',L('التأمين','Insurance')],['inspection',L('الفحص الفني','Inspection')],['registration',L('الرخصة','Registration')]].forEach(([key,label])=>{
     const info=docDaysLabel(v.docs[key]);
@@ -4125,13 +4128,14 @@ function vehicleNowScreen(v, back = home) {
   cars.forEach(car => { const option=el('option',carTitle(car),choose); option.value=String(car.id); option.selected=String(car.id)===String(v.id); });
   choose.onchange = () => { const selected=cars.find(car=>String(car.id)===choose.value); if(selected){setActiveVehicle(selected);vehicleNowScreen(selected,back);} };
   const oil=oilInfo(v);
+  const hasOilRecord = Boolean(v.lastDate || Number(v.lastService) > 0);
   const oilCard=el('section',null,app,'card');
   el('div',L('زيت المحرك','Engine oil'),oilCard,'card-title');
   const oilLine=el('div',null,oilCard,'stats-grid');
   oilLine.style.gridTemplateColumns='1fr 1fr';
-  [[L('النسبة المتبقية','Remaining'),Math.round(100-oil.pct)+'%'],[L('المسافة المتبقية','Distance left'),fmt(Math.max(0,oil.left))+' '+u(v)]].forEach(([label,value])=>{const cell=el('div',null,oilLine,'stat-cell');el('span',label,cell,'s-lbl');el('b',value,cell);});
+  [[L('النسبة المتبقية','Remaining'),hasOilRecord?Math.round(100-oil.pct)+'%':'—'],[L('المسافة المتبقية','Distance left'),hasOilRecord?fmt(Math.max(0,oil.left))+' '+u(v):'—']].forEach(([label,value])=>{const cell=el('div',null,oilLine,'stat-cell');el('span',label,cell,'s-lbl');el('b',value,cell);});
   const ring=el('div',null,oilCard,'progress-bar');ring.style.marginTop='12px';
-  const fill=el('i',null,ring);fill.style.width=(100-oil.pct)+'%';fill.style.background=oil.color;
+  const fill=el('i',null,ring);fill.style.width=(hasOilRecord?100-oil.pct:0)+'%';fill.style.background=oil.color;
   const docsCard=el('section',null,app,'card');
   el('div',L('الوثائق','Documents'),docsCard,'card-title');
   [['insurance',L('التأمين','Insurance')],['inspection',L('الفحص الفني','Technical inspection')],['registration',L('الرخصة','Registration')]].forEach(([key,label])=>{const info=docDaysLabel(v.docs[key]);const row=el('div',null,docsCard,'info-row');el('span',label,row);el('b',info.days===null?L('غير محدد','Not set'):info.text,row);});
