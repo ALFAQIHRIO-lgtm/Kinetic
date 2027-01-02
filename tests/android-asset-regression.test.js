@@ -69,5 +69,17 @@ assert.match(html, /function vehicleNowAssistant\(v, back(?:, embedded = false)?
 assert.ok(html.includes("['insurance',L('التأمين','Insurance')]") && html.includes("['inspection',L('الفحص الفني','Inspection')]") && html.includes("['registration',L('الرخصة','Registration')]"), 'The vehicle card must summarize insurance, inspection, and registration independently');
 assert.match(html, /100 - oil\.pct/, 'Oil remaining percentage must be calculated as the inverse of used interval');
 assert.match(html, /setActiveVehicle\(selected\)/, 'Changing the selected vehicle must persist the active vehicle');
+
+assert.match(html, /body:has\(> main\.home-layout\)[\s\S]*?touch-action:none/,
+  'Home must lock document panning and zoom gestures like a native app screen');
+assert.match(html, /main\.home-layout\{[\s\S]*?position:fixed!important[\s\S]*?overflow:hidden!important/,
+  'Home must remain fixed to the viewport instead of behaving like a scrolling web page');
+assert.match(html, /grid-template-columns:repeat\(5,minmax\(0,1fr\)\)!important/,
+  'The five bottom navigation destinations must occupy stable equal-width slots');
+assert.match(html, /\.kc-home-nav-item:active[\s\S]*?transform:none!important/,
+  'Bottom navigation items must not scale or shift when tapped');
+assert.match(html, /0 0 12px rgba\(226,183,77,\.20\)/,
+  'The vehicle card must have a visible but restrained gold glow');
+
 console.log('ok Android asset regression guards cover version, Bluetooth, maintenance, vehicle overview, and localization');
 
