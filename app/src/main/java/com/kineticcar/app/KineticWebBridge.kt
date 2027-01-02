@@ -496,7 +496,8 @@ class KineticWebBridge(
         return "requested"
     }
 
-    private fun consumeClearCodesApproval(): String = synchronized(diagnosticCommandLock) {
+    @JavascriptInterface
+    fun consumeClearCodesApproval(): String = synchronized(diagnosticCommandLock) {
         val approved = clearCodesApprovalExpiresAt >= SystemClock.elapsedRealtime()
         clearCodesApprovalExpiresAt = 0L
         if (approved) "approved" else "denied"
