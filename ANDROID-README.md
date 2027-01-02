@@ -9,8 +9,8 @@ This repository contains the Kinetic Car web application and an additive native 
 - Android namespace: `com.kineticcar.app`
 - Release version: `V6.0.2`
 - Version code: `19`
-- Release branch: `release/android-v6.0.2` (pending CI and merge)
-- Previous main build CI Run #544: [successful](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53320513133); V6.0.2 PR checks are required before merge.
+- Release baseline: `main` at commit `ca37b211ce8d60233438bce7a6c4e45e8f6cc60b` (merged)
+- Post-merge CI Run #546: [successful](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53321599947), including Android lint, unit/regression tests, signed Release APK assembly, and APK signature/manifest verification.
 - Release notes: [`RELEASE_NOTES_V6.0.2.md`](RELEASE_NOTES_V6.0.2.md)
 - Compile / target SDK: 35; minimum SDK: 26
 - Java / Kotlin target: 17
@@ -55,7 +55,7 @@ GitHub Actions runs:
 5. APK signature verification and manifest/version/package assertions.
 6. Release APK artifact upload.
 
-The preceding main commit containing the accepted full-width pre-trip tile passed Android CI Run #544: [workflow](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53320513133). V6.0.2 must pass its own PR and post-merge workflows before release. Historical Build #349 / Run #400 evidence is retained in the V6.0.0 acceptance record. Automated checks do not replace physical-device acceptance of the current APK.
+The accepted full-width pre-trip tile passed Android CI Run #544: [workflow](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53320513133). V6.0.2 was merged to `main` at `ca37b211ce8d60233438bce7a6c4e45e8f6cc60b`; its post-merge CI Run #546 [completed successfully](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53321599947), including signed Release APK assembly and signature/manifest verification. The workflow artifact is temporary and expires after 14 days; a durable GitHub Release attachment is still required. Historical Build #349 / Run #400 evidence is retained in the V6.0.0 acceptance record. Automated checks do not replace physical-device acceptance of the current APK.
 
 ## Release acceptance gates
 
@@ -64,6 +64,7 @@ The preceding main commit containing the accepted full-width pre-trip tile passe
 - [ ] Verify local reminders and all three notification modes in foreground, background and after process restart.
 - [ ] Complete the isolated FCM database concurrency test before any production migration or Edge Function deployment.
 - [ ] Verify final stable application ID, versionName, versionCode, Firebase package match, signing identity and non-debuggable manifest in the release APK.
-- [ ] Create a signed release artifact and GitHub Release after the candidate passes the required checks.
+- [x] Merge V6.0.2 to `main` and pass post-merge CI, including signed APK assembly and signature/manifest verification (Run #546).
+- [ ] Create Git tag `v6.0.2` pointing to `ca37b211ce8d60233438bce7a6c4e45e8f6cc60b` and publish a GitHub Release with the signed APK attached. The current GitHub Actions artifact is temporary.
 
 OTP SMS delivery has already been physically tested and confirmed by the user. ELM327 hardware compatibility is a separate post-merge field-validation item, not a merge blocker.
