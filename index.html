@@ -3904,60 +3904,26 @@ function setActiveVehicle(v) {
   try { localStorage.setItem(ACTIVE_VEHICLE_KEY, String(v.id)); } catch (_) {}
 }
 
-function openMainVehicleSection(section) {
+function openMainVehicleSection() {
   const v = getActiveVehicle();
   if (!v) {
     app.textContent = '';
     scrollTo(0, 0);
-    renderTopBar(section === 'reports' ? L('التقارير', 'Reports') : L('الخدمات', 'Services'), home, { showSettings: true });
+    renderTopBar(L('التقارير', 'Reports'), home, { showSettings: true });
     const empty = el('section', null, app, 'card empty-state');
-    el('span', '🚘', empty, 'e-ico');
+    el('span', '📊', empty, 'e-ico');
     el('h3', L('أضف مركبة أولاً', 'Add a vehicle first'), empty);
-    el('p', L('أضف سيارة حتى تتمكن من عرض تقاريرها واستخدام خدماتها.', 'Add a vehicle to view its reports and use its services.'), empty);
+    el('p', L('أضف سيارة حتى تتمكن من عرض تقاريرها.', 'Add a vehicle to view its reports.'), empty);
     el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
-    addMainNavigation(section);
+    addMainNavigation('reports');
     return;
   }
-  if (section === 'reports') reportsScreen(v, 'all', home);
-  else servicesScreen(v);
-}
-
-function servicesScreen(v = getActiveVehicle()) {
-  app.textContent = '';
-  scrollTo(0, 0);
-  renderTopBar(L('الخدمات', 'Services'), home, { showSettings: true });
-
-  if (!v) {
-    const empty = el('section', null, app, 'card empty-state');
-    el('span', '🧰', empty, 'e-ico');
-    el('h3', L('لا توجد مركبة محددة', 'No vehicle selected'), empty);
-    el('p', L('أضف مركبة أولاً للوصول إلى خدمات الصيانة والتشخيص.', 'Add a vehicle to access maintenance and diagnostic services.'), empty);
-    el('button', L('＋ إضافة سيارة', '＋ Add vehicle'), empty, 'btn primary').onclick = () => editVehicle();
-    addMainNavigation('services');
-    return;
-  }
-
-  const context = el('section', null, app, 'card');
-  const contextHead = el('div', null, context, 'card-title');
-  el('b', L('المركبة النشطة', 'Active vehicle'), contextHead);
-  el('span', carTitle(v), contextHead);
-  el('p', L('تُفتح الخدمات وتُحفظ نتائجها لهذه المركبة تلقائياً.', 'Services and their results are linked to this vehicle automatically.'), context, 'note-text');
-  const changeVehicle = el('button', L('تغيير المركبة النشطة', 'Change active vehicle'), context, 'btn sm ghost');
-  changeVehicle.type = 'button';
-  changeVehicle.onclick = () => pick();
-
-  const list = el('div', null, app, 'menu-list');
-  addMenuRow(list, { icon:'🛠️', title:L('الصيانة الدورية','Maintenance'), sub:L('متابعة بنود الصيانة وتسجيل الاستبدال','Track maintenance items and replacements'), onclick:() => maintGate(v, () => servicesScreen(v)) });
-  addMenuRow(list, { icon:'🔌', title:L('تشخيص الأعطال (OBD2)','OBD2 diagnostics'), sub:L('الاتصال بالقارئ وقراءة الأعطال والبيانات الحية','Connect an adapter and read faults and live data'), onclick:() => obd2Screen(v, () => servicesScreen(v)) });
-  addMenuRow(list, { icon:'🧭', title:L('فحص ما قبل السفر','Pre-trip check'), sub:L('قائمة فحص السلامة والاستعداد للرحلة','Safety and trip-readiness checklist'), onclick:() => preTrip(v, () => servicesScreen(v)) });
-  addMenuRow(list, { icon:'📄', title:L('الوثائق والتأمين','Documents & insurance'), sub:L('متابعة تواريخ انتهاء الوثائق','Track document expiry dates'), onclick:() => docsScreen(v, () => servicesScreen(v)) });
-  addMenuRow(list, { icon:'🔩', title:L('سجل القطع (OEM)','Parts & OEM'), sub:L('إدارة القطع وأرقامها وتكاليفها','Manage parts, OEM numbers and costs'), onclick:() => partsScreen(v, () => servicesScreen(v)) });
-  addMainNavigation('services');
+  reportsScreen(v, 'all', home);
 }
 
 function addMainNavigation(activeKey) {
-  // Five primary destinations. Settings stays in the top bar.
-  window.__kineticEdgeHomeSection = activeKey === 'reports' || activeKey === 'services';
+  // Four primary destinations. Settings stays in the top bar.
+  window.__kineticEdgeHomeSection = activeKey === 'reports';
   mainNav.replaceChildren();
   mainNav.hidden = false;
   mainNav.setAttribute('aria-label', L('التنقل الرئيسي', 'Main navigation'));
@@ -3965,10 +3931,9 @@ function addMainNavigation(activeKey) {
   const unread = unreadNotificationCount() + remoteUnreadCount();
   [
     {key:'vehicles',icon:'🚘',label:L('مركباتي','My cars'),fn:() => pick()},
-    {key:'services',icon:'🧰',label:L('الخدمات','Services'),fn:() => openMainVehicleSection('services')},
     {key:'home',icon:'⌂',label:L('الرئيسية','Home'),fn:() => home()},
     {key:'notifications',icon:'🔔',label:L('الإشعارات','Notifications'),fn:() => notices()},
-    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection('reports')}
+    {key:'reports',icon:'▥',label:L('التقارير','Reports'),fn:() => openMainVehicleSection()}
   ].forEach(item => {
     const b = el('button', null, mainNav, 'kc-home-nav-item' + (item.key === activeKey ? ' active' : ''));
     b.type = 'button';
