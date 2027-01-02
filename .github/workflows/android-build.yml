@@ -68,6 +68,17 @@ jobs:
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: "8.14.8"
+      - name: Verify Android and WebView version metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_CODE="$(sed -n 's/^[[:space:]]*versionCode = \\([0-9][0-9]*\\).*/\\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\\([^"]*\\)".*/\\1/p' app/build.gradle.kts | head -n 1)"
+          WEB_VERSION="$(sed -n "s/.*const APP_VERSION = '\\([^']*\\)'.*/\\1/p" app/src/main/assets/kinetic/index.html | head -n 1)"
+          test -n "$VERSION_CODE" && test -n "$VERSION_NAME" && test -n "$WEB_VERSION"
+          test "$VERSION_NAME" = "$WEB_VERSION"
+          echo "Verified Android version $VERSION_NAME (versionCode $VERSION_CODE) matches WebView."
+
       - name: Run WebView zoom regression tests
         run: node tests/webview-zoom-regression.test.js
       - name: Run light theme regression tests
