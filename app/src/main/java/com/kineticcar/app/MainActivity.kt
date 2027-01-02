@@ -166,6 +166,10 @@ class MainActivity : FragmentActivity() {
                 .putString("fcm_token", token)
                 .putLong("fcm_token_updated_at", System.currentTimeMillis())
                 .remove("fcm_token_error").apply()
+            sendBroadcast(
+                Intent(KineticFirebaseMessagingService.ACTION_FCM_TOKEN_CHANGED)
+                    .setPackage(packageName)
+            )
         }
         if (Build.VERSION.SDK_INT >= 33) {
             systemBackCallback = OnBackInvokedCallback { dispatchSystemBack() }
