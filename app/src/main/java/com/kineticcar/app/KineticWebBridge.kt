@@ -6,6 +6,7 @@ import android.app.Activity
 import android.bluetooth.BluetoothManager
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.webkit.JavascriptInterface
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONArray
@@ -353,8 +354,7 @@ class KineticWebBridge(
     }
 
     /** Starts a Classic SPP connection to a paired device; protocol verification runs off the UI thread. */
-    @JavascriptInterface
-    fun connectClassic(deviceAddress: String): String = synchronized(diagnosticCommandLock) {
+    private fun connectClassic(deviceAddress: String): String = synchronized(diagnosticCommandLock) {
         // Android's picker normally supplies a colon-separated MAC. Normalize harmless
         // formatting differences (surrounding whitespace / hyphen separators) before
         // validation so a valid paired adapter is not rejected by the bridge.
@@ -468,12 +468,16 @@ class KineticWebBridge(
     fun requestClearCodesConfirmation(): String {
         clearCodesApprovalExpiresAt = 0L
         activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) {
+                onClearCodesConfirmation(false)
+                return@runOnUiThread
+            }
             AlertDialog.Builder(activity)
                 .setTitle("تأكيد مسح أكواد الأعطال")
                 .setMessage("سيُرسل أمر Mode 04 إلى وحدة التحكم وقد يمسح Freeze Frame وبيانات الجاهزية. هل تريد المتابعة؟")
                 .setNegativeButton("إلغاء") { _, _ -> onClearCodesConfirmation(false) }
                 .setPositiveButton("تأكيد المسح") { _, _ ->
-                    clearCodesApprovalExpiresAt = System.currentTimeMillis() + 60_000L
+                    clearCodesApprovalExpiresAt = SystemClock.elapsedRealtime() + 60_000L
                     onClearCodesConfirmation(true)
                 }
                 .setOnCancelListener { onClearCodesConfirmation(false) }
@@ -482,9 +486,8 @@ class KineticWebBridge(
         return "requested"
     }
 
-    @JavascriptInterface
-    fun consumeClearCodesApproval(): String = synchronized(this) {
-        val approved = clearCodesApprovalExpiresAt >= System.currentTimeMillis()
+    private fun consumeClearCodesApproval(): String = synchronized(diagnosticCommandLock) {
+        val approved = clearCodesApprovalExpiresAt >= SystemClock.elapsedRealtime()
         clearCodesApprovalExpiresAt = 0L
         if (approved) "approved" else "denied"
     }
@@ -514,7 +517,7 @@ class KineticWebBridge(
             else JSONObject().put("ok", true).put("command", reply.command)
                 .put("raw", reply.raw).put("lines", JSONArray(reply.lines)).toString()
         } catch (error: Exception) {
-            if (error.message?.contains("لم تصل نهاية الاستجابة السابقة") == true) {
+            if (error is StreamDesynchronizedException) {
                 // The adapter stream is no longer synchronized. End the session
                 // and require a fresh connection rather than risking misattributed replies.
                 disconnectInternal()
