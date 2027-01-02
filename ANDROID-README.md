@@ -2,16 +2,16 @@
 
 This repository contains the Kinetic Car web application and an additive native Android application module. The Android package hosts its own reviewed UI copy under `app/src/main/assets/kinetic/`; it is intentionally not assumed byte-identical to the root web `index.html`.
 
-## Current stable release identity — V6.0.1
+## Release identity — V6.0.2
 
 - Product: **Kinetic Car**
 - Android application ID: `com.kineticcar.app`
 - Android namespace: `com.kineticcar.app`
-- Release version: `V6.0.1`
-- Version code: `17`
-- Current main commit: `bee8654dfe6df7f35c8e7e426a1ed1f9254169c4`
-- Android CI Run #437: [successful](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53220241080)
-- Release notes: [`RELEASE_NOTES_V6.0.1.md`](RELEASE_NOTES_V6.0.1.md)
+- Release version: `V6.0.2`
+- Version code: `19`
+- Release branch: `release/android-v6.0.2` (pending CI and merge)
+- Previous main build CI Run #544: [successful](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53320513133); V6.0.2 PR checks are required before merge.
+- Release notes: [`RELEASE_NOTES_V6.0.2.md`](RELEASE_NOTES_V6.0.2.md)
 - Compile / target SDK: 35; minimum SDK: 26
 - Java / Kotlin target: 17
 - Android Gradle Plugin: 8.7.3
@@ -19,7 +19,7 @@ This repository contains the Kinetic Car web application and an additive native 
 - Gradle: 8.14.8
 - Firebase Android configuration includes the canonical `com.kineticcar.app` client as well as the side-by-side preview client `com.kineticcar.app.preview574.test165`.
 
-Build #349 / CI Run #400 and its `V6.0.0-beta.349` preview APK are historical evidence only. The current stable release is `com.kineticcar.app`, `V6.0.1`, versionCode 17. The debug build retains the side-by-side preview suffix `com.kineticcar.app.preview574.test165`.
+Build #349 / CI Run #400 and its `V6.0.0-beta.349` preview APK are historical evidence only. The V6.0.2 candidate retains the stable package ID `com.kineticcar.app` and uses versionCode 19. The debug build retains the side-by-side preview suffix `com.kineticcar.app.preview574.test165`.
 
 Preview and stable application IDs are different Android packages. Android does not automatically share private app data between them. Use Kinetic's encrypted backup/export and restore path when moving data between the preview and stable package. Do not uninstall the previous app until the restored data has been checked.
 
@@ -55,7 +55,7 @@ GitHub Actions runs:
 5. APK signature verification and manifest/version/package assertions.
 6. Release APK artifact upload.
 
-The current V6.0.1 main commit (`bee8654dfe6df7f35c8e7e426a1ed1f9254169c4`) passed Android CI Run #437: [workflow](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53220241080). Historical Build #349 / Run #400 evidence is retained in the V6.0.0 acceptance record. Automated checks do not replace physical-device acceptance of the current APK.
+The preceding main commit containing the accepted full-width pre-trip tile passed Android CI Run #544: [workflow](https://github.com/ALFAQIHRIO-lgtm/Kinetic/actions/runs/53320513133). V6.0.2 must pass its own PR and post-merge workflows before release. Historical Build #349 / Run #400 evidence is retained in the V6.0.0 acceptance record. Automated checks do not replace physical-device acceptance of the current APK.
 
 ## Release acceptance gates
 
