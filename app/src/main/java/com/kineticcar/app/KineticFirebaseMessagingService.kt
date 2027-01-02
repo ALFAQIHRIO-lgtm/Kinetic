@@ -107,7 +107,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId, if (silent) "Kinetic Car — صامت" else "Kinetic Car",
-                NotificationManager.IMPORTANCE_DEFAULT
+                if (silent) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Kinetic Car remote notifications"
                 if (silent) setSound(null, null)
@@ -137,7 +137,7 @@ class KineticFirebaseMessagingService : FirebaseMessagingService() {
     companion object {
         const val CHANNEL_ID = "kinetic_general_notifications"
         private const val SOUND_CHANNEL_ID = "kinetic_fcm_sound"
-        private const val SILENT_CHANNEL_ID = "kinetic_fcm_silent"
+        private const val SILENT_CHANNEL_ID = "kinetic_fcm_silent_v2"
         private const val PREFERENCES = "kinetic_fcm"
         private const val KEY_TOKEN = "fcm_token"
         private const val KEY_UPDATED = "fcm_token_updated_at"
