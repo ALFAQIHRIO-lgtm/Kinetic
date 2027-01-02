@@ -220,7 +220,7 @@ internal object LocalReminderScheduler {
             .put("workStates", states).toString()
     }
 
-    fun scheduleDiagnosticTest(context: Context): String {
+    fun scheduleDiagnosticTest(context: Context, arabic: Boolean = true): String {
         val app = context.applicationContext
         val permissionGranted = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
