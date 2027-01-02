@@ -11,7 +11,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 18
-        versionName = "V6.0.2"
+        versionName = "V6.0.1"
     }
     signingConfigs {
         val stableStorePath = System.getenv("KINETIC_ANDROID_KEYSTORE_PATH")
