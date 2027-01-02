@@ -76,6 +76,28 @@ class Elm327ProtocolEngineTest {
         }
     }
 
+    @Test fun toleratesUnsupportedOptionalAdapterFormattingCommand() {
+        val channel = FakeChannel(listOf(
+            "ELM327 v1.5\\r>",
+            "OK\\r>",
+            "?\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "OK\\r>",
+            "41 00 BE 3E B8 13\\r>"
+        ))
+        val engine = Elm327ProtocolEngine(channel)
+
+        val reply = engine.verifyAdapter()
+
+        assertEquals("0100", reply.command)
+        assertEquals(
+            listOf("ATZ\\r", "ATE0\\r", "ATL0\\r", "ATS0\\r", "ATH0\\r", "ATSP0\\r", "0100\\r"),
+            channel.writes
+        )
+        assertEquals("0", engine.verifiedProtocol)
+    }
+
     @Test fun verifiesAdapterOnlyAfterValidVehiclePidResponse() {
         val channel = FakeChannel(listOf(
             "ELM327 v1.5\r>",
