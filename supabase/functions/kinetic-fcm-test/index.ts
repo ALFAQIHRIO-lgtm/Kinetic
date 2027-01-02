@@ -162,19 +162,22 @@ Deno.serve(async (req: Request) => {
     // Fixed test content; the client cannot choose a recipient or message.
     let dispatchResponse: Response;
     try {
-      dispatchResponse = await fetch(supabaseUrl + "/functions/v1/kinetic-fcm-send", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-fcm-dispatch-secret": await secretFingerprint(dispatchSecret),
-      },
-      body: JSON.stringify({
-        user_id: userId,
-        title: "Kinetic Car",
-        body: "هذا إشعار تجريبي، تم تفعيل استقبال الإشعارات بنجاح.",
-        data: { type: "fcm_test" },
-      }),
-      });
+      dispatchResponse = await fetch(
+        supabaseUrl + "/functions/v1/kinetic-fcm-send",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-fcm-dispatch-secret": await secretFingerprint(dispatchSecret),
+          },
+          body: JSON.stringify({
+            user_id: userId,
+            title: "Kinetic Car",
+            body: "هذا إشعار تجريبي، تم تفعيل استقبال الإشعارات بنجاح.",
+            data: { type: "fcm_test" },
+          }),
+        },
+      );
     } catch (error) {
       await releaseClaim();
       console.error("FCM test dispatch request failed", error instanceof Error ? error.message : "unknown");
