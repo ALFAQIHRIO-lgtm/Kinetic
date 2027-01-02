@@ -2375,20 +2375,18 @@ main.home-layout{
 }
 
 
-/* Build #522 — expand the home OBD2 panel into the free viewport area. */
+/* Build #527 — keep the home OBD2 panel compact and clear of the version/footer. */
 main.home-layout>.kc-ref-obd{
-  flex:1 1 0;
-  min-height:clamp(112px,15vh,180px);
+  flex:0 1 132px;
+  min-height:104px;
+  max-height:132px;
   display:flex;
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:12px;
-  padding:18px 14px;
+  gap:8px;
+  padding:12px 14px;
   text-align:center;
-}
-main.home-layout>.kc-ref-obd .kc-ref-obd-icon{
-  font-size:clamp(38px,6vh,54px);
 }
 main.home-layout>.kc-ref-obd .kc-ref-obd-copy{
   align-items:center;
@@ -2403,8 +2401,7 @@ main.home-layout>.kc-home-app-version{
   padding:0 0 1px;
 }
 @media(max-height:720px){
-  main.home-layout>.kc-ref-obd{min-height:96px;gap:7px;padding:10px}
-  main.home-layout>.kc-ref-obd .kc-ref-obd-icon{font-size:34px}
+  main.home-layout>.kc-ref-obd{flex-basis:108px;min-height:92px;max-height:108px;gap:6px;padding:9px 10px}
   main.home-layout>.kc-home-app-version{font-size:7px}
 }
 </style>
